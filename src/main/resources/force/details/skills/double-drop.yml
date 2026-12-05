@@ -1,0 +1,19 @@
+# 드롭 배수: blocks 에 해당하는 블록(* 와일드카드)을 캘 때 chance % 확률로 드롭이 multiplier 배
+targets:
+  pickaxe:
+    level: max
+    blocks: ["*_ORE", "ANCIENT_DEBRIS"]
+    chance: 100
+    multiplier: 2
+    lore: { description: ["광물 드롭이 <multiplier>배가 됩니다."] }
+  hoe:
+    level: max
+    blocks: [WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART, MELON, PUMPKIN, SWEET_BERRY_BUSH, COCOA]
+    chance: 100
+    multiplier: 2
+    lore: { description: ["작물 드롭이 <multiplier>배가 됩니다."] }
+
+lore:
+  name: "드롭 배수"
+  description:
+    - "드롭이 <multiplier>배가 됩니다."

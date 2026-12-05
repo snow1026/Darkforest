@@ -1,0 +1,13 @@
+# 질풍: 신발을 신고 있는 동안 계속 이동 속도 증가. (PASSIVE는 config.yml의 passive-interval-ticks 주기로 실행)
+display-name:
+  default: "Swiftness"
+  ko_kr: "질풍"
+max-level: 3
+weight: 6
+anvil-cost: 3
+supported-items: BOOTS
+active-slots: feet
+triggers:
+  - on: PASSIVE
+    effects:
+      - { type: POTION, target: SELF, potion: speed, duration: 60, amplifier: [0, 1, 2], particles: false }

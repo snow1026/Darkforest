@@ -1,0 +1,8 @@
+# 채굴 효율 증가 (attribute: block_break_speed, 메인핸드 틱 검사)
+# 공통 형식은 attack-speed.yml 참고
+attribute: block_break_speed
+targets:
+  tools:
+    groups: [pickaxe, shovel, hoe]
+    mode: percent
+    total: 100

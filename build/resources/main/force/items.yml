@@ -1,0 +1,27 @@
+# 강화 가능한 아이템 그룹.
+#  match : 아이템 이름 패턴. * 와일드카드 사용 (예: "*_SWORD", "TRIDENT")
+#  max-level, chances : 생략하면 force.yml의 값 사용 (chances는 단계별로 덮어씀)
+# 나중에 그룹별 능력치(stats)도 여기에 추가할 예정
+groups:
+  sword:          { match: ["*_SWORD"] }
+  spear:          { match: ["*_SPEAR"] }
+  axe:            { match: ["*_AXE"] }
+  pickaxe:        { match: ["*_PICKAXE"] }
+  shovel:         { match: ["*_SHOVEL"] }
+  hoe:            { match: ["*_HOE"] }
+  trident:        { match: ["TRIDENT"] }
+  mace:           { match: ["MACE"] }
+  bow:            { match: ["BOW"] }
+  crossbow:       { match: ["CROSSBOW"] }
+  helmet:         { match: ["*_HELMET"] }          # 거북이 모자 포함
+  chestplate:     { match: ["*_CHESTPLATE"] }
+  leggings:       { match: ["*_LEGGINGS"] }
+  boots:          { match: ["*_BOOTS"] }
+  horse-armor:    { match: ["*_HORSE_ARMOR"] }
+  nautilus-armor: { match: ["*_NAUTILUS_ARMOR"] }
+  elytra:
+    match: ["ELYTRA"]
+    # 이 그룹만 다르게 하고 싶을 때:
+    # max-level: 5
+    # chances:
+    #   "1-5": { success: 70, down: 10 }

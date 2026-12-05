@@ -1,0 +1,6 @@
+# 피해 감소: 장착 중 받는 모든 피해를 percent % 줄임 (탈것의 BODY 슬롯 포함)
+targets:
+  mount-armor:
+    groups: [horse-armor, nautilus-armor]
+    level: max
+    percent: 25

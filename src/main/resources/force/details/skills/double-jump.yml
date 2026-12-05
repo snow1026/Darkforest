@@ -1,0 +1,17 @@
+# 날기(이중 점프): 공중에서 점프 키를 한 번 더 누르면 바라보는 방향으로 짧게 돌진 (allowFlight 미사용)
+#  power: 수평 속도, vertical: 수직 속도, cooldown-ticks: 재사용 대기
+#  damage-lock-ticks: 피해를 입은 뒤 사용 불가 시간 (30틱 = 1.5초)
+targets:
+  boots:
+    level: max
+    power: 1.2
+    vertical: 0.45
+    cooldown-ticks: 20
+    damage-lock-ticks: 30
+    sound: "entity.bat.takeoff"
+
+lore:
+  name: "날기"
+  description:
+    - "공중에서 점프를 한 번 더 누르면 앞으로 도약합니다."
+    - "피해를 입으면 <math:'damage_lock_ticks/20':1>초간 사용할 수 없습니다."

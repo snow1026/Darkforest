@@ -1,0 +1,11 @@
+# 이동속도 증가 (attribute: movement_speed)
+# 공통 형식은 attack-speed.yml 참고
+attribute: movement_speed
+targets:
+  boots:
+    mode: percent
+    total: 50
+
+lore:
+  name: "이동 속도 증가"
+  unit: "%"

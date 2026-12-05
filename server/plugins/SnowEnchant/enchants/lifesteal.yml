@@ -1,0 +1,20 @@
+# 흡혈: 검으로 때리면 일정 확률로 체력을 회복합니다.
+# 파일 이름(lifesteal)이 곧 인챈트 ID이며, 게임 안에서는 snowenchant:lifesteal 입니다.
+display-name:
+  default: "Lifesteal"
+  ko_kr: "흡혈"
+  ja_jp: "吸血"
+max-level: 3
+weight: 10
+anvil-cost: 2
+supported-items: SWORDS        # 별칭(SWORDS, AXES, BOOTS ...) 또는 #minecraft:태그, 또는 아이템 ID 목록
+active-slots: mainhand         # mainhand, offhand, head, chest, legs, feet, armor, any
+min-cost: { base: 5, per-level: 10 }
+max-cost: { base: 25, per-level: 10 }
+triggers:
+  - on: ATTACK
+    conditions:
+      - { type: CHANCE, value: [15, 25, 35] }     # 레벨별 값은 리스트, 한 값만 쓰면 모든 레벨에 같게 적용
+    effects:
+      - { type: HEAL, target: SELF, amount: [1, 2, 3] }
+      - { type: PARTICLE, target: SELF, particle: HEART, count: 4 }

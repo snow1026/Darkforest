@@ -1,0 +1,12 @@
+# 번개 일격: 투사체가 적중한 곳에 번개 연출 + 추가 피해
+#  include-extra: 투사체 개수 증가로 생긴 추가 투사체에도 발동할지
+targets:
+  trident:
+    level: max
+    damage: 6
+    include-extra: false
+
+lore:
+  name: "번개 일격"
+  description:
+    - "적중 시 번개와 함께 <damage>의 추가 피해를 줍니다."

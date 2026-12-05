@@ -1,0 +1,9 @@
+# 기절: 한 번에 대상 최대 체력의 damage-percent % 이상 피해를 주면 duration-ticks 동안 기절
+#  이동속도/점프력 -100% (attribute, 포션 효과 미사용)
+#  block-actions: 기절한 대상의 공격/상호작용 차단 (이 파일 최상단 설정)
+block-actions: true
+targets:
+  mace:
+    level: max
+    damage-percent: 30
+    duration-ticks: 20

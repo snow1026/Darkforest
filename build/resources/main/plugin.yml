@@ -1,0 +1,19 @@
+name: Darkforest
+version: '1.0.0-SNAPSHOT'
+
+main: io.github.lumpq.darkforest.Darkforest
+api-version: '26.3'
+load: POSTWORLD
+
+authors: [ Lumpq ]
+
+commands:
+  darkforest:
+    description: 다크포레스트 명령어
+    usage: /<command> <reload|open>
+    aliases: [df]
+permissions:
+  darkforest.admin:
+    default: op
+  darkforest.use:
+    default: true

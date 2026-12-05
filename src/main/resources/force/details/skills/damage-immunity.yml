@@ -1,0 +1,17 @@
+# 피해 면역: 장착 중 causes 에 해당하는 피해 원인을 무효화 (EntityDamageEvent.DamageCause 이름)
+targets:
+  elytra:
+    level: max
+    causes: [FALL, FLY_INTO_WALL]
+    lore: { description: ["낙하 및 벽 충돌 피해를 받지 않습니다."] }
+  leggings:
+    level: max
+    causes: [FIRE, FIRE_TICK, LAVA, HOT_FLOOR]
+    lore: { description: ["화염, 용암 피해를 받지 않습니다."] }
+  helmet:
+    level: max
+    causes: [DROWNING]
+    lore: { description: ["익사 피해를 받지 않습니다."] }
+
+lore:
+  name: "피해 면역"

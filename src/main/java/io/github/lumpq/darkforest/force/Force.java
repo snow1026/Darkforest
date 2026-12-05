@@ -1,0 +1,283 @@
+package io.github.lumpq.darkforest.force;
+
+import io.github.lumpq.darkforest.force.cost.CostConfig;
+import io.github.lumpq.darkforest.force.lore.LoreRenderer;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+
+public final class Force {
+    public enum Result {
+        SUCCESS, FAIL, DOWN, DESTROY;
+        public String key() { return name().toLowerCase(Locale.ROOT); }
+    }
+
+    private static final String FORCE_FILE = "force/force.yml";
+    private static final String ITEMS_FILE = "force/items.yml";
+    private static final String COSTS_FILE = "force/costs.yml";
+
+    private static final MiniMessage MM = MiniMessage.miniMessage();
+    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
+
+    private static Plugin plugin;
+    private static ForceConfig cfg;
+    private static CostConfig costs = CostConfig.EMPTY;
+    private static NamespacedKey LEVEL_KEY;
+    private static NamespacedKey LINE_KEY;   // 우리가 추가한 lore 블록(줄마다 평문, \n 으로 연결)을 기억해서 나중에 정확히 지움
+
+    private Force() {}
+
+    public static void init(Plugin p) {
+        plugin = p;
+        LEVEL_KEY = new NamespacedKey(p, "enhance_level");
+        LINE_KEY = new NamespacedKey(p, "enhance_line");
+        reload();
+    }
+
+    /** force/force.yml, force/items.yml 다시 읽기. 실패하면 예외가 나고 기존 설정이 유지됨 */
+    public static void reload() {
+        YamlConfiguration force = loadYaml(FORCE_FILE);
+        YamlConfiguration items = loadYaml(ITEMS_FILE);
+        cfg = ForceConfig.load(plugin.getLogger(), force, items);
+    }
+
+    /**
+     * force/costs.yml 다시 읽기. 비용 종류(ForceApi.registerCostType)가 등록된 뒤에 호출해야 하며,
+     * warn = false 면 아직 등록되지 않은 종류에 대한 경고를 내지 않음
+     */
+    public static void reloadCosts(boolean warn) {
+        try {
+            YamlConfiguration yaml = loadYaml(COSTS_FILE);
+            costs = CostConfig.load(plugin.getLogger(), yaml, warn);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("costs.yml 로드 실패: " + e.getMessage());
+        }
+    }
+
+    /** 파일이 없으면 jar 안의 기본 파일을 복사하고, 빠진 키는 jar의 기본값으로 대체 */
+    private static YamlConfiguration loadYaml(String path) {
+        File file = new File(plugin.getDataFolder(), path);
+        if (!file.exists()) plugin.saveResource(path, false);
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        try (InputStream in = plugin.getResource(path)) {
+            if (in != null) {
+                yaml.setDefaults(YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(in, StandardCharsets.UTF_8)));
+            }
+        } catch (IOException ignored) { }
+        return yaml;
+    }
+
+    public static ForceConfig config() { return cfg; }
+    public static CostConfig costs() { return costs; }
+
+    /** 플러그인 네임스페이스의 키 (PDC 용) */
+    public static NamespacedKey key(String name) { return new NamespacedKey(plugin, name); }
+
+    // ------------------------------------------------------------ 아이템 / 레벨
+    public static ForceConfig.Rule ruleOf(ItemStack item) {
+        if (item == null || item.getType().isAir()) return null;
+        return cfg.ruleOf(item.getType());
+    }
+
+    public static boolean isEnhanceable(ItemStack item) { return ruleOf(item) != null; }
+
+    public static int getLevel(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return 0;
+        Integer v = item.getItemMeta().getPersistentDataContainer()
+                .get(LEVEL_KEY, PersistentDataType.INTEGER);
+        return v == null ? 0 : v;
+    }
+
+    /** 레벨 저장 + lore 블록 갱신 (기존 lore는 유지) */
+    public static void setLevel(ItemStack item, int level) {
+        ForceConfig.Rule rule = ruleOf(item);
+        final int max = rule != null ? rule.maxLevel() : cfg.maxLevel();
+        final int lv = Math.clamp(level, 0, max);
+        final List<Component> block = lv <= 0 ? List.of()
+                : rule != null ? LoreRenderer.build(rule, lv, item)
+                : List.of(levelLine(lv, max));
+
+        item.editMeta(meta -> {
+            var pdc = meta.getPersistentDataContainer();
+            String old = pdc.get(LINE_KEY, PersistentDataType.STRING);
+
+            List<Component> lore = meta.hasLore() ? new ArrayList<>(Objects.requireNonNull(meta.lore())) : new ArrayList<>();
+            if (old != null && !old.isEmpty()) removeBlock(lore, old);
+
+            if (lv <= 0) {
+                pdc.remove(LEVEL_KEY);
+                pdc.remove(LINE_KEY);
+            } else {
+                pdc.set(LEVEL_KEY, PersistentDataType.INTEGER, lv);
+                pdc.set(LINE_KEY, PersistentDataType.STRING, joinPlain(block));
+                if (cfg.lore().top()) lore.addAll(0, block); else lore.addAll(block);
+            }
+            meta.lore(lore.isEmpty() ? null : lore);
+        });
+    }
+
+    /** 이 아이템의 lore 를 현재 설정으로 다시 만든다. 바뀌었으면 true */
+    public static boolean refresh(ItemStack item) {
+        ForceConfig.Rule rule = ruleOf(item);
+        if (rule == null) return false;
+        int lv = getLevel(item);
+        if (lv <= 0) return false;
+        int clamped = Math.min(lv, rule.maxLevel());
+        String now = joinPlain(LoreRenderer.build(rule, clamped, item));
+        String stored = item.getItemMeta().getPersistentDataContainer().get(LINE_KEY, PersistentDataType.STRING);
+        if (clamped == lv && now.equals(stored)) return false;
+        setLevel(item, lv);
+        return true;
+    }
+
+    /** 플레이어 인벤토리(장비 포함)의 강화 아이템 lore 를 갱신. 바뀐 개수를 반환 */
+    public static int refreshInventory(Player p) {
+        int n = 0;
+        PlayerInventory inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            if (it != null && refresh(it)) {
+                inv.setItem(i, it);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static String joinPlain(List<Component> lines) {
+        return lines.stream().map(PLAIN::serialize).collect(Collectors.joining("\n"));
+    }
+
+    /** 저장해 둔 블록과 같은 줄들이 연속으로 있으면 통째로 제거, 없으면 비어 있지 않은 같은 줄만 제거 */
+    private static void removeBlock(List<Component> lore, String stored) {
+        List<String> old = List.of(stored.split("\n", -1));
+        List<String> plain = new ArrayList<>(lore.size());
+        for (Component c : lore) plain.add(PLAIN.serialize(c));
+        int idx = Collections.indexOfSubList(plain, old);
+        if (idx >= 0) {
+            for (int i = 0; i < old.size(); i++) lore.remove(idx);
+            return;
+        }
+        Set<String> set = new HashSet<>(old);
+        set.remove("");
+        lore.removeIf(c -> set.contains(PLAIN.serialize(c)));
+    }
+
+    /** display 설정(별/숫자)으로 만든 레벨 줄 */
+    public static Component levelLine(int lv, int max) {
+        ForceConfig.DisplayCfg d = cfg.display();
+        int shown = Math.min(lv, max);
+        String s;
+        if (d.mode() == ForceConfig.Mode.STAR) {
+            s = d.starFilled().repeat(shown)
+                    + (d.showEmpty() ? d.starEmpty().repeat(Math.max(0, max - shown)) : "");
+        } else {
+            s = d.numberFormat();
+        }
+        return mm(s, Placeholder.unparsed("level", String.valueOf(lv)),
+                Placeholder.unparsed("max", String.valueOf(max)));
+    }
+
+    /** 최대 강화 달성 시: 이름 변경(선택) + 전체 메시지(선택). 아이템을 수정하므로 인벤토리에 다시 넣기 전에 호출 */
+    public static void onMaxLevel(Player p, ItemStack item, int level, int max) {
+        ForceConfig.Legendary lg = cfg.legendary();
+        Component baseName = item.effectiveName();
+        if (lg.renameOn()) {
+            TagResolver res = placeholders(p, item, level, level - 1, max, null);
+            item.editMeta(m -> m.displayName(mm(lg.renameText(), res)));
+        }
+        if (lg.broadcastOn()) {
+            TagResolver res = TagResolver.resolver(placeholders(p, item, level, level - 1, max, null),
+                    Placeholder.component("base", baseName));
+            Bukkit.broadcast(mm(lg.broadcastText(), res));
+        }
+    }
+
+    // ------------------------------------------------------------ 확률
+    public static ForceConfig.Chance chance(ForceConfig.Rule rule, int target) {
+        return cfg.chanceFor(rule, target);
+    }
+
+    public static Result roll(ForceConfig.Chance c) {
+        double r = ThreadLocalRandom.current().nextDouble() * 100.0;
+        if (r < c.success()) return Result.SUCCESS;
+        r -= c.success();
+        if (r < c.down()) return Result.DOWN;
+        r -= c.down();
+        if (r < c.destroy()) return Result.DESTROY;
+        return Result.FAIL;
+    }
+
+    // ------------------------------------------------------------ 텍스트 / 메시지 / 사운드
+    public static Component mm(String s, TagResolver... resolvers) {
+        return MM.deserialize(s, resolvers).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+    }
+
+    /** item, chance 는 null 가능 */
+    public static TagResolver placeholders(Player p, ItemStack item, int level, int prev, int max,
+                                           ForceConfig.Chance c) {
+        List<TagResolver> l = new ArrayList<>();
+        l.add(Placeholder.unparsed("player", p.getName()));
+        l.add(item != null ? Placeholder.component("item", item.effectiveName())
+                : Placeholder.unparsed("item", ""));
+        l.add(Placeholder.unparsed("level", String.valueOf(level)));
+        l.add(Placeholder.unparsed("prev", String.valueOf(prev)));
+        l.add(Placeholder.unparsed("next", String.valueOf(level + 1)));
+        l.add(Placeholder.unparsed("max", String.valueOf(max)));
+        if (c != null) {
+            l.add(Placeholder.unparsed("success", fmt(c.success())));
+            l.add(Placeholder.unparsed("down", fmt(c.down())));
+            l.add(Placeholder.unparsed("destroy", fmt(c.destroy())));
+            l.add(Placeholder.unparsed("fail", fmt(c.fail())));
+        }
+        return TagResolver.resolver(l);
+    }
+
+    private static String fmt(double d) {
+        return d == Math.floor(d) ? String.valueOf((long) d) : String.format(Locale.ROOT, "%.2f", d);
+    }
+
+    public static void send(Player p, String key, TagResolver res, int level) {
+        ForceConfig.Msg m = cfg.messages().get(key);
+        if (m == null) return;
+        if (m.chat() != null) p.sendMessage(mm(m.chat(), res));
+        if (m.actionbar() != null) p.sendActionBar(mm(m.actionbar(), res));
+        if (m.title() != null || m.subtitle() != null) {
+            p.showTitle(Title.title(
+                    m.title() != null ? mm(m.title(), res) : Component.empty(),
+                    m.subtitle() != null ? mm(m.subtitle(), res) : Component.empty()));
+        }
+        if (m.broadcast() != null && level >= m.broadcastMinLevel()) {
+            Bukkit.broadcast(mm(m.broadcast(), res));
+        }
+    }
+
+    public static void play(Player p, String key) {
+        ForceConfig.SoundCfg s = cfg.sounds().get(key);
+        if (s == null) return;
+        p.playSound(Sound.sound(s.key(), Sound.Source.MASTER, s.volume(), s.pitch()), Sound.Emitter.self());
+    }
+}

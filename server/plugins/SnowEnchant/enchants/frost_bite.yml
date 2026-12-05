@@ -1,0 +1,17 @@
+# 냉기: 맞은 대상에게 구속을 걸고 눈꽃 파티클을 뿌립니다. 벼락과 함께 붙일 수 없습니다.
+display-name:
+  default: "Frost Bite"
+  ko_kr: "냉기"
+max-level: 3
+weight: 8
+anvil-cost: 2
+supported-items: SWORDS
+active-slots: mainhand
+exclusive-with: [thunder_strike]   # 이 설정 파일의 다른 인챈트 ID 또는 minecraft:sharpness 같은 전체 ID
+triggers:
+  - on: ATTACK
+    conditions:
+      - { type: CHANCE, value: [30, 40, 50] }
+    effects:
+      - { type: POTION, target: TARGET, potion: slowness, duration: [60, 100, 140], amplifier: [0, 1, 1] }
+      - { type: PARTICLE, target: TARGET, particle: SNOWFLAKE, count: 12, offset: 0.4 }

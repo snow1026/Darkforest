@@ -1,0 +1,25 @@
+# 광폭화: 도끼를 들고 체력이 절반 이하일 때 피해가 증가합니다. 알림 메시지는 언어별로 표시됩니다.
+display-name:
+  default: "Berserker"
+  ko_kr: "광폭화"
+max-level: 3
+weight: 5
+anvil-cost: 3
+supported-items: AXES
+active-slots: mainhand
+triggers:
+  - on: ATTACK
+    conditions:
+      - { type: HEALTH_BELOW, of: SELF, value: 50 }
+    effects:
+      - { type: MODIFY_DAMAGE, mode: MULTIPLY, amount: [1.2, 1.35, 1.5] }
+  - on: ATTACK
+    cooldown: 10
+    conditions:
+      - { type: HEALTH_BELOW, of: SELF, value: 50 }
+    effects:
+      - type: MESSAGE
+        where: ACTIONBAR
+        text:
+          default: "<red>Berserk!"
+          ko_kr: "<red>광폭화 발동!"

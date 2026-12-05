@@ -1,0 +1,5 @@
+# 방어력 무시: 대상 방어력을 amount 만큼 무시하고 피해를 계산합니다. (근사 계산)
+targets:
+  axe:
+    level: max
+    amount: 5

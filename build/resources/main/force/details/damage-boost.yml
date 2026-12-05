@@ -1,0 +1,27 @@
+# 공격피해 증가
+#  kind: melee  = 근접 (손에 든 아이템 기준)
+#        ranged = 활/쇠뇌/삼지창 투척 (발사 순간의 수치가 투사체에 기록됨 - 이후 아이템을 바꿔도 변함 없음)
+#  mode: percent = 피해 % 증가 / flat = 고정 수치 증가
+#   melee  + flat    -> attribute(attack_damage) 로 적용 (메인핸드 틱 검사)
+#   melee  + percent -> 피해 이벤트에서 적용 (메인핸드 확인)
+#   ranged + 둘 다   -> 피해 이벤트에서 투사체에 기록된 값 적용
+# 그 외 공통 형식은 attack-speed.yml 참고
+attribute: attack_damage
+targets:
+  bow:
+    groups: [bow, crossbow]
+    kind: ranged
+    mode: percent
+    total: 100
+  axe:
+    kind: melee
+    mode: flat
+    total: 10
+  mace:
+    kind: melee
+    mode: percent
+    total: 50
+  spear:
+    kind: melee
+    mode: flat
+    total: 10

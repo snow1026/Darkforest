@@ -1,0 +1,71 @@
+# ============================================================
+# 강화 비용 설정 (force/costs.yml)
+# 비용 종류(type): item | exp-level | exp-points | food | health | money(Vault)
+#                  + 외부 플러그인이 등록한 종류. 사용 여부는 config.yml 의 registry.costs 에서 설정
+# 비용은 강화 시도 시 먼저 차감되고, 아래 refund 비율만큼 결과에 따라 돌려받을 수 있습니다.
+# ============================================================
+enabled: true
+
+# 결과별 환급 비율(%): 아이템/경험치 비용에 적용됩니다.
+refund:
+  success: 0
+  fail: 0
+  down: 0
+  destroy: 0
+
+# 강화 창 안내 아이템의 <costs> 자리에 들어가는 줄 형식
+#  치환자: <name> <amount> <unit> <have>(보유량) <status> <type>
+lines:
+  header: "<gray>필요 비용:"
+  format: "<gray>- <name> <white><amount><unit> <status>"
+  free: ""
+  status-ok: "<green>✔"
+  status-no: "<red>✘"
+
+# 커스텀 아이템 정의: 비용으로 쓰고, /darkforest give <플레이어> <id> [수량] 으로 지급할 수 있음
+#  material           : 필수
+#  name / lore        : MiniMessage
+#  custom-model-data  : 숫자 또는 숫자 목록 (1.21.4+ 의 float 목록)
+#  custom-model-data-strings : 문자열 목록
+#  item-model         : "네임스페이스:이름"
+#  glow               : true/false
+#  pdc                : { "네임스페이스:키": "값" }  (문자열 PDC 값, 다른 플러그인 아이템과 연동할 때)
+#  match              : 비용으로 인정할 때 검사할 항목. 기본 [material, custom-model-data, item-model]
+#                       선택: material | custom-model-data | item-model | marker(우리가 붙이는 식별자) | name | pdc
+items:
+  enhance-stone:
+    material: PRISMARINE_SHARD
+    name: "<aqua>강화석"
+    lore:
+      - "<gray>장비를 강화할 때 사용합니다."
+    custom-model-data: 1001
+    glow: true
+    match: [material, custom-model-data]
+  # high-stone:
+  #   material: AMETHYST_SHARD
+  #   name: "<light_purple>고급 강화석"
+  #   item-model: "darkforest:high_stone"
+  #   match: [marker]
+
+# 단계별 비용. 키는 "목표 강화 단계"입니다. ("7" = 6강 -> 7강 시도, "1-5" 범위 가능)
+#  - 항목이 없는 단계는 비용 없음. 빈 목록 [] 은 명시적으로 무료.
+#  - groups 의 키는 items.yml 그룹 이름(쉼표로 여러 개 가능). 해당 단계에 정의가 있으면 default 대신 사용
+#  - 각 항목: type, amount, (item 은 item: <id> 또는 material/custom-model-data 를 직접 적음)
+#             name: 표시 이름 덮어쓰기, unit: 단위 덮어쓰기
+costs:
+  default:
+    "1-10": []          # 지금은 전부 무료 (아래 예시를 참고해 바꾸세요)
+    # "1-5":
+    #   - { type: item, item: enhance-stone, amount: 1 }
+    # "6-9":
+    #   - { type: item, item: enhance-stone, amount: 3 }
+    #   - { type: exp-level, amount: 5 }
+    # "10":
+    #   - { type: item, item: enhance-stone, amount: 5 }
+    #   - { type: exp-level, amount: 10 }
+    #   - { type: money, amount: 10000, name: "<gold>골드" }
+  groups:
+  # "sword,axe":
+  #   "10":
+  #     - { type: item, material: NETHER_STAR, amount: 1, name: "<yellow>네더의 별" }
+  #     - { type: health, amount: 4, name: "<red>체력" }

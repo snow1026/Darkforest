@@ -1,0 +1,23 @@
+# 공격속도 증가 (attribute: attack_speed) - 틱마다 장비를 검사해 attribute modifier 로 적용 (포션 효과 미사용)
+#
+# [공통 형식 - 다른 능력치 파일도 동일]
+#  targets 의 키        : items.yml 그룹 이름. groups: [a, b] 로 여러 그룹에 한 번에 적용, "*" 는 전체
+#  enabled: false       : 해당 그룹에만 적용하지 않음 ("*" 와 함께 쓰면 예외 처리 가능)
+#  mode                 : percent(기본값의 % 증가) | flat(수치 그대로 더함)
+#  from-level           : 이 단계부터 적용 (기본 1)
+#  to-level             : 이 단계에서 total 에 도달 (생략하면 아이템의 최대 강화)
+#  total                : to-level 에서의 누적 수치. 단계별로 직선 증가
+#  levels               : 단계별 누적 수치를 직접 지정 (지정하면 total 대신 사용)
+#                         예) levels: { "1-5": 10, "6-9": 25, "10": 100 }
+#  slots                : 효과가 적용되는 장착 위치 (HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, BODY)
+#                         생략하면 장비의 기본 위치 (무기=HAND, 투구=HEAD, 말 갑옷=BODY ...)
+attribute: attack_speed   # (고급) 다른 attribute 로 바꿀 수 있음
+targets:
+  sword:
+    mode: percent
+    from-level: 1
+    total: 100
+  # spear:
+  #   mode: percent
+  #   from-level: 3
+  #   total: 30

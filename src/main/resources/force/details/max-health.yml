@@ -1,0 +1,14 @@
+# 체력 증가 (attribute: max_health, 값 20 = 하트 10칸)
+# 공통 형식은 attack-speed.yml 참고
+attribute: max_health
+targets:
+  body-armor:
+    groups: [chestplate, leggings, elytra]
+    mode: flat
+    total: 20
+
+lore:
+  name: "최대 체력 증가"
+  unit: "♥"
+  scale: 0.5
+  decimals: 1

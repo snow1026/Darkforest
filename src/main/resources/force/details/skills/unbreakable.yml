@@ -1,0 +1,12 @@
+# 파괴 불가: 내구도가 닳지 않음. 기본은 전체 장비, 특정 그룹만 빼려면 아래처럼 enabled: false
+targets:
+  all:
+    groups: ["*"]
+    level: max
+  # sword:
+  #   enabled: false
+
+lore:
+  name: "파괴 불가"
+  description:
+    - "내구도가 닳지 않습니다."

@@ -1,0 +1,8 @@
+# 방패 삭제: 방패로 막으면 상대 방패를 처리합니다.
+#  action: DELETE(삭제) | BREAK(삭제 + 파괴 효과음) | DISABLE(cooldown-ticks 동안 사용 불가)
+targets:
+  ranged:
+    groups: [bow, crossbow]
+    level: max
+    action: DELETE
+    cooldown-ticks: 100
