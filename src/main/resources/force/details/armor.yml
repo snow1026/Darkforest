@@ -1,12 +1,15 @@
-# 체력 증가 (attribute: max_health, 값 20 = 하트 10칸)
+# 방어력 증가 (attribute: armor)
+# 말 갑옷/앵무조개 갑옷은 탑승 중인 탈것의 방어력에 적용됩니다.
 # 공통 형식은 attack-speed.yml 참고
-attribute: max_health
-targets:
-  body-armor:
-    groups: [chestplate, leggings, elytra]
-    mode: flat
-    total: 20
-
+attribute: armor
 lore:
   name: "방어력 증가"
   decimals: 1
+targets:
+  helmet:               # 거북이 모자 포함
+    mode: flat
+    total: 5
+  mount-armor:
+    groups: [horse-armor, nautilus-armor]
+    mode: flat
+    total: 10

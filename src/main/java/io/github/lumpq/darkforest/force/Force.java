@@ -10,8 +10,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.title.Title;
-import org.bukkit.Bukkit;
-import org.bukkit.NamespacedKey;
+import org.bukkit.*;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -24,10 +23,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
+/** 강화 시스템의 중심 유틸: 설정 로드, 강화 단계/lore, 확률, 메시지/사운드/이펙트, 기록 */
 public final class Force {
     public enum Result {
         SUCCESS, FAIL, DOWN, DESTROY;
@@ -37,9 +41,11 @@ public final class Force {
     private static final String FORCE_FILE = "force/force.yml";
     private static final String ITEMS_FILE = "force/items.yml";
     private static final String COSTS_FILE = "force/costs.yml";
+    private static final String LOG_FILE = "force/enhance-log.txt";
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private static Plugin plugin;
     private static ForceConfig cfg;
@@ -65,12 +71,19 @@ public final class Force {
 
     /**
      * force/costs.yml 다시 읽기. 비용 종류(ForceApi.registerCostType)가 등록된 뒤에 호출해야 하며,
-     * warn = false 면 아직 등록되지 않은 종류에 대한 경고를 내지 않음
+     * warn = true 면 알 수 없는 비용 종류/그룹 이름에 대한 경고도 출력
      */
     public static void reloadCosts(boolean warn) {
         try {
             YamlConfiguration yaml = loadYaml(COSTS_FILE);
             costs = CostConfig.load(plugin.getLogger(), yaml, warn);
+            if (warn && cfg != null) {
+                for (String g : costs.groupNames()) {
+                    if (cfg.ruleByName(g) == null) {
+                        plugin.getLogger().warning("[costs.yml] items.yml 에 없는 그룹 이름이 있습니다: " + g);
+                    }
+                }
+            }
         } catch (RuntimeException e) {
             plugin.getLogger().warning("costs.yml 로드 실패: " + e.getMessage());
         }
@@ -95,6 +108,11 @@ public final class Force {
 
     /** 플러그인 네임스페이스의 키 (PDC 용) */
     public static NamespacedKey key(String name) { return new NamespacedKey(plugin, name); }
+
+    /** config.yml 의 debug: true 일 때만 콘솔에 출력 */
+    public static void debug(String message) {
+        if (plugin.getConfig().getBoolean("debug", false)) plugin.getLogger().info("[debug] " + message);
+    }
 
     // ------------------------------------------------------------ 아이템 / 레벨
     public static ForceConfig.Rule ruleOf(ItemStack item) {
@@ -153,8 +171,10 @@ public final class Force {
         return true;
     }
 
-    /** 플레이어 인벤토리(장비 포함)의 강화 아이템 lore 를 갱신. 바뀐 개수를 반환 */
-    public static int refreshInventory(Player p) {
+    /**
+     * 플레이어 인벤토리(장비 포함)의 강화 아이템 lore 를 갱신. 바뀐 개수를 반환
+     */
+    public static void refreshInventory(Player p) {
         int n = 0;
         PlayerInventory inv = p.getInventory();
         for (int i = 0; i < inv.getSize(); i++) {
@@ -164,7 +184,6 @@ public final class Force {
                 n++;
             }
         }
-        return n;
     }
 
     private static String joinPlain(List<Component> lines) {
@@ -201,7 +220,7 @@ public final class Force {
                 Placeholder.unparsed("max", String.valueOf(max)));
     }
 
-    /** 최대 강화 달성 시: 이름 변경(선택) + 전체 메시지(선택). 아이템을 수정하므로 인벤토리에 다시 넣기 전에 호출 */
+    /** 최대 강화 달성 시: 이름 변경(선택) + 전체 메시지/사운드(선택) + 번개/파티클 연출. 인벤토리에 다시 넣기 전에 호출 */
     public static void onMaxLevel(Player p, ItemStack item, int level, int max) {
         ForceConfig.Legendary lg = cfg.legendary();
         Component baseName = item.effectiveName();
@@ -213,7 +232,14 @@ public final class Force {
             TagResolver res = TagResolver.resolver(placeholders(p, item, level, level - 1, max, null),
                     Placeholder.component("base", baseName));
             Bukkit.broadcast(mm(lg.broadcastText(), res));
+            ForceConfig.SoundCfg s = lg.broadcastSound();
+            if (s != null) {
+                Sound sound = Sound.sound(s.key(), Sound.Source.MASTER, s.volume(), s.pitch());
+                for (Player o : Bukkit.getOnlinePlayers()) o.playSound(sound, Sound.Emitter.self());
+            }
         }
+        if (lg.lightning()) p.getWorld().strikeLightningEffect(p.getLocation());
+        playEffect(p, "legendary");
     }
 
     // ------------------------------------------------------------ 확률
@@ -231,7 +257,7 @@ public final class Force {
         return Result.FAIL;
     }
 
-    // ------------------------------------------------------------ 텍스트 / 메시지 / 사운드
+    // ------------------------------------------------------------ 텍스트 / 메시지 / 사운드 / 이펙트
     public static Component mm(String s, TagResolver... resolvers) {
         return MM.deserialize(s, resolvers).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
@@ -279,5 +305,36 @@ public final class Force {
         ForceConfig.SoundCfg s = cfg.sounds().get(key);
         if (s == null) return;
         p.playSound(Sound.sound(s.key(), Sound.Source.MASTER, s.volume(), s.pitch()), Sound.Emitter.self());
+    }
+
+    /** force.yml effects 의 파티클을 플레이어 위치에 표시 (잘못된 이름이면 조용히 무시) */
+    public static void playEffect(Player p, String key) {
+        ForceConfig.ParticleCfg pc = cfg.effects().get(key);
+        if (pc == null) return;
+        try {
+            Particle particle = Registry.PARTICLE_TYPE.get(NamespacedKey.minecraft(pc.name()));
+            if (particle == null) return;
+            Location loc = p.getLocation().add(0, 1.0, 0);
+            p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());
+        } catch (RuntimeException ignored) { }
+    }
+
+    // ------------------------------------------------------------ 기록
+    /** config.yml logging.enhance-results: true 일 때 force/enhance-log.txt 에 한 줄 기록 (비동기) */
+    public static void logEnhance(Player p, ItemStack item, int from, int to, Result result, boolean protectedUsed) {
+        if (!plugin.getConfig().getBoolean("logging.enhance-results", false)) return;
+        String line = String.format("%s | %s (%s) | %s | %d -> %d | %s%s%n",
+                LocalDateTime.now().format(TS), p.getName(), p.getUniqueId(), item.getType(), from, to,
+                result, protectedUsed ? " (protected)" : "");
+        File file = new File(plugin.getDataFolder(), LOG_FILE);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            try {
+                file.getParentFile().mkdirs();
+                Files.writeString(file.toPath(), line, StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            } catch (IOException e) {
+                plugin.getLogger().warning("강화 기록을 저장하지 못했습니다: " + e.getMessage());
+            }
+        });
     }
 }

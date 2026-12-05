@@ -1,28 +1,33 @@
 # ============================================================
-# 강화 비용 설정 (force/costs.yml)
+# 강화 비용 / 보호 아이템 설정 (force/costs.yml)
 # 비용 종류(type): item | exp-level | exp-points | food | health | money(Vault)
 #                  + 외부 플러그인이 등록한 종류. 사용 여부는 config.yml 의 registry.costs 에서 설정
 # 비용은 강화 시도 시 먼저 차감되고, 아래 refund 비율만큼 결과에 따라 돌려받을 수 있습니다.
 # ============================================================
 enabled: true
 
-# 결과별 환급 비율(%): 아이템/경험치 비용에 적용됩니다.
+# 결과별 환급 비율(%): 아이템/경험치/돈 비용에 적용됩니다. (보호 아이템이 사용된 경우는 fail 로 계산)
 refund:
   success: 0
   fail: 0
   down: 0
   destroy: 0
 
-# 강화 창 안내 아이템의 <costs> 자리에 들어가는 줄 형식
-#  치환자: <name> <amount> <unit> <have>(보유량) <status> <type>
+# 강화 창 lore 의 <costs> / <protections> 자리에 들어가는 줄 형식
+#  costs 치환자: <name> <amount> <unit> <have>(보유량) <status> <type>
+#  protection 치환자: <name> <amount> <have> <protects>
 lines:
   header: "<gray>필요 비용:"
   format: "<gray>- <name> <white><amount><unit> <status>"
-  free: ""
+  free: ""                      # 비용이 없을 때 표시할 줄 (빈 값 = 표시 안 함)
   status-ok: "<green>✔"
   status-no: "<red>✘"
+  protection: "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"
+  protect-names:                # 보호 대상 이름 (destroy / down)
+    destroy: "파괴"
+    down: "하락"
 
-# 커스텀 아이템 정의: 비용으로 쓰고, /darkforest give <플레이어> <id> [수량] 으로 지급할 수 있음
+# 커스텀 아이템 정의: 비용/보호 아이템으로 쓰고, /darkforest give <플레이어> <id> [수량] 으로 지급할 수 있음
 #  material           : 필수
 #  name / lore        : MiniMessage
 #  custom-model-data  : 숫자 또는 숫자 목록 (1.21.4+ 의 float 목록)
@@ -41,11 +46,37 @@ items:
     custom-model-data: 1001
     glow: true
     match: [material, custom-model-data]
+  protect-stone:
+    material: AMETHYST_SHARD
+    name: "<light_purple>보호석"
+    lore:
+      - "<gray>강화 실패로 인한 파괴/하락을 한 번 막아줍니다."
+    custom-model-data: 1002
+    glow: true
+    match: [material, custom-model-data]
   # high-stone:
   #   material: AMETHYST_SHARD
   #   name: "<light_purple>고급 강화석"
   #   item-model: "darkforest:high_stone"
   #   match: [marker]
+
+# 보호 아이템: 파괴(destroy) / 하락(down) 결과가 나왔을 때 보유 중이면 자동으로 소모되어 결과를 "실패(단계 유지)"로 바꿉니다.
+# 성공하거나 일반 실패일 때는 소모되지 않습니다.
+#  item     : items: 에 정의한 id (또는 material 등을 직접 적을 수 있음)
+#  amount   : 한 번에 소모할 개수
+#  protects : [destroy, down]
+#  levels   : 적용되는 "목표 강화 단계" ("6-10", "10" 등. 생략하면 전체)
+#  groups   : 적용 그룹 (비우면 전체)
+#  name     : 표시 이름 (생략하면 아이템 이름)
+#  enabled  : false 면 사용 안 함
+protections:
+  destroy-guard:
+    enabled: true
+    item: protect-stone
+    amount: 1
+    protects: [destroy, down]
+    levels: "6-10"
+    groups: []
 
 # 단계별 비용. 키는 "목표 강화 단계"입니다. ("7" = 6강 -> 7강 시도, "1-5" 범위 가능)
 #  - 항목이 없는 단계는 비용 없음. 빈 목록 [] 은 명시적으로 무료.
@@ -65,7 +96,7 @@ costs:
     #   - { type: exp-level, amount: 10 }
     #   - { type: money, amount: 10000, name: "<gold>골드" }
   groups:
-  # "sword,axe":
-  #   "10":
-  #     - { type: item, material: NETHER_STAR, amount: 1, name: "<yellow>네더의 별" }
-  #     - { type: health, amount: 4, name: "<red>체력" }
+    # "sword,axe":
+    #   "10":
+    #     - { type: item, material: NETHER_STAR, amount: 1, name: "<yellow>네더의 별" }
+    #     - { type: health, amount: 4, name: "<red>체력" }

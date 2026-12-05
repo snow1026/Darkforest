@@ -29,6 +29,8 @@ import org.bukkit.plugin.Plugin;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.function.Function;
@@ -36,7 +38,8 @@ import java.util.function.Function;
 /**
  * 다크포레스트 강화 효과 API.
  * 외부 플러그인은 ForceStat / ForceSkill 을 상속해서 만든 뒤 registerStat / registerSkill 로 등록하면 됩니다.
- * 그 밖에: 강화 비용 종류(registerCostType), lore 치환자(registerLorePlaceholder), lore 섹션(registerLoreSection)
+ * 그 밖에: 강화 비용 종류(registerCostType), lore 치환자(registerLorePlaceholder), lore 섹션(registerLoreSection),
+ * 강화 이벤트(api.event.ForceEnhanceEvent / ForceEnhancedEvent)
  * (plugin.yml 에 depend: [Darkforest] 필요. 등록한 플러그인이 꺼지면 자동으로 해제됩니다)
  */
 public final class ForceApi {
@@ -77,6 +80,22 @@ public final class ForceApi {
     public static void shutdown() {
         for (ForceEffect e : all()) unregister(e);
         COSTS.clear();
+    }
+
+    // ------------------------------------------------------------ 간편 조회 (아이템 강화 정보)
+    public static boolean isEnhanceable(ItemStack item) { return Force.isEnhanceable(item); }
+
+    public static int getLevel(ItemStack item) { return Force.getLevel(item); }
+
+    /** 강화 단계를 직접 설정 (lore 도 함께 갱신). 강화할 수 없는 아이템이면 아무것도 하지 않음 */
+    public static void setLevel(ItemStack item, int level) {
+        if (Force.isEnhanceable(item)) Force.setLevel(item, level);
+    }
+
+    /** 아이템의 최대 강화 단계 (강화할 수 없으면 0) */
+    public static int maxLevel(ItemStack item) {
+        ForceConfig.Rule r = Force.ruleOf(item);
+        return r != null ? r.maxLevel() : 0;
     }
 
     // ------------------------------------------------------------ 능력치 / 특수 능력 등록
@@ -174,10 +193,34 @@ public final class ForceApi {
         File file = new File(plugin.getDataFolder(), "force/" + e.folder() + "/" + e.id() + ".yml");
         if (!file.exists() && e.defaultResource() != null) copyDefault(e, file);
         YamlConfiguration yaml = file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
+        applyDefaults(e, yaml);
         try {
             e.load(yaml, plugin.getLogger());
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("[" + e.id() + "] 설정 로드 실패: " + ex.getMessage());
+            return;
+        }
+        validateGroups(e);
+    }
+
+    /** 서버의 설정 파일에 빠진 키는 jar 안의 기본값으로 대체 (파일은 수정하지 않음) */
+    private static void applyDefaults(ForceEffect e, YamlConfiguration yaml) {
+        if (e.defaultResource() == null) return;
+        try (InputStream in = e.owner().getResource(e.defaultResource())) {
+            if (in != null) {
+                yaml.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+            }
+        } catch (IOException ignored) { }
+    }
+
+    /** targets 에 items.yml 에 없는 그룹 이름(오타 등)이 있으면 경고 */
+    private static void validateGroups(ForceEffect e) {
+        ForceConfig cfg = Force.config();
+        if (cfg == null) return;
+        for (String g : e.groups()) {
+            if (!g.equals("*") && cfg.ruleByName(g) == null) {
+                plugin.getLogger().warning("[" + e.id() + "] targets 에 items.yml 에 없는 그룹이 있습니다: " + g);
+            }
         }
     }
 
@@ -192,8 +235,7 @@ public final class ForceApi {
 
             Files.copy(in, target.toPath());
         } catch (IOException ex) {
-            plugin.getLogger().warning("[" + e.id() + "] 기본 설정 파일 복사 실패: " + ex.getMessage()
-            );
+            plugin.getLogger().warning("[" + e.id() + "] 기본 설정 파일 복사 실패: " + ex.getMessage());
         }
     }
 

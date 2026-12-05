@@ -19,6 +19,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -103,7 +104,7 @@ public final class StunSkill extends ForceSkill implements Listener {
 
     @Override
     public void onUnload() {
-        for (UUID id : new java.util.ArrayList<>(until.keySet())) {
+        for (UUID id : new ArrayList<>(until.keySet())) {
             if (Bukkit.getEntity(id) instanceof LivingEntity le) modify(le, 0);
         }
         until.clear();

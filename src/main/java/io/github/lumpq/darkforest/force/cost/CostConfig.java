@@ -8,7 +8,7 @@ import org.bukkit.configuration.MemoryConfiguration;
 import java.util.*;
 import java.util.logging.Logger;
 
-/** force/costs.yml 을 읽은 결과 */
+/** force/costs.yml 을 읽은 결과: 단계별 비용, 환급 비율, 커스텀 아이템, 보호 아이템 */
 public final class CostConfig {
 
     public record CostSpec(CostEntry entry, String nameOverride, String unitOverride) {
@@ -16,7 +16,16 @@ public final class CostConfig {
         public String unit() { return unitOverride != null ? unitOverride : entry.unitText(); }
     }
 
-    public record Lines(String header, String format, String free, String statusOk, String statusNo) {}
+    public record Lines(String header, String format, String free, String statusOk, String statusNo,
+                        String protection, Map<String, String> protectNames) {}
+
+    /** 파괴/하락을 막아주는 보호 아이템 */
+    public record Protection(String id, CustomItems.Def item, int amount, Set<String> protects,
+                             int min, int max, Set<String> groups, String name) {
+        public boolean appliesTo(String group, int target) {
+            return target >= min && target <= max && (groups.isEmpty() || groups.contains(group));
+        }
+    }
 
     private record Range(int min, int max, List<CostSpec> costs) {}
 
@@ -30,7 +39,7 @@ public final class CostConfig {
     }
 
     public static final CostConfig EMPTY = new CostConfig(false, new Table(), Map.of(), Map.of(),
-            new Lines("", "<name>", "", "", ""), CustomItems.EMPTY);
+            new Lines("", "<name>", "", "", "", "", Map.of()), CustomItems.EMPTY, List.of());
 
     private final boolean enabled;
     private final Table defaults;
@@ -38,20 +47,29 @@ public final class CostConfig {
     private final Map<String, Double> refund;
     private final Lines lines;
     private final CustomItems items;
+    private final List<Protection> protections;
 
     private CostConfig(boolean enabled, Table defaults, Map<String, Table> groups, Map<String, Double> refund,
-                       Lines lines, CustomItems items) {
+                       Lines lines, CustomItems items, List<Protection> protections) {
         this.enabled = enabled;
         this.defaults = defaults;
         this.groups = groups;
         this.refund = refund;
         this.lines = lines;
         this.items = items;
+        this.protections = protections;
     }
 
     public boolean enabled() { return enabled; }
     public Lines lines() { return lines; }
     public CustomItems items() { return items; }
+
+    /** costs.yml 에서 참조하는 그룹 이름들 (설정 검증용) */
+    public Set<String> groupNames() {
+        Set<String> out = new HashSet<>(groups.keySet());
+        for (Protection p : protections) out.addAll(p.groups());
+        return out;
+    }
 
     /** 결과(success/fail/down/destroy)별 환급 비율(%) */
     public double refundPercent(String resultKey) { return refund.getOrDefault(resultKey, 0.0); }
@@ -65,6 +83,14 @@ public final class CostConfig {
         return r == null ? List.of() : r;
     }
 
+    /** 이 그룹/목표 단계에 적용되는 보호 아이템 */
+    public List<Protection> protectionsFor(ForceConfig.Rule rule, int target) {
+        if (!enabled || protections.isEmpty()) return List.of();
+        List<Protection> out = new ArrayList<>();
+        for (Protection p : protections) if (p.appliesTo(rule.name(), target)) out.add(p);
+        return out;
+    }
+
     // ------------------------------------------------------------ load
     public static CostConfig load(Logger log, ConfigurationSection yaml, boolean warn) {
         boolean enabled = yaml.getBoolean("enabled", true);
@@ -75,9 +101,14 @@ public final class CostConfig {
         for (String k : List.of("success", "fail", "down", "destroy")) refund.put(k, rs.getDouble(k, 0));
 
         ConfigurationSection ls = sec(yaml, "lines");
+        Map<String, String> names = new HashMap<>(Map.of("destroy", "파괴", "down", "하락"));
+        ConfigurationSection pn = ls.getConfigurationSection("protect-names");
+        if (pn != null) for (String k : pn.getKeys(false)) names.put(k.toLowerCase(Locale.ROOT), pn.getString(k, k));
         Lines lines = new Lines(ls.getString("header", ""),
                 ls.getString("format", "<gray>- <name> <white><amount><unit> <status>"),
-                ls.getString("free", ""), ls.getString("status-ok", "<green>✔"), ls.getString("status-no", "<red>✘"));
+                ls.getString("free", ""), ls.getString("status-ok", "<green>✔"), ls.getString("status-no", "<red>✘"),
+                ls.getString("protection", "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"),
+                names);
 
         ConfigurationSection costs = sec(yaml, "costs");
         Table def = table(costs.getConfigurationSection("default"), log, items, warn, "default");
@@ -89,7 +120,38 @@ public final class CostConfig {
                 for (String g : key.split(",")) groups.put(g.trim(), t);
             }
         }
-        return new CostConfig(enabled, def, groups, refund, lines, items);
+        return new CostConfig(enabled, def, groups, refund, lines, items, protections(yaml, items, log));
+    }
+
+    private static List<Protection> protections(ConfigurationSection yaml, CustomItems items, Logger log) {
+        List<Protection> out = new ArrayList<>();
+        ConfigurationSection ps = yaml.getConfigurationSection("protections");
+        if (ps == null) return out;
+        for (String id : ps.getKeys(false)) {
+            ConfigurationSection e = ps.getConfigurationSection(id);
+            if (e == null || !e.getBoolean("enabled", true)) continue;
+            try {
+                CustomItems.Def def;
+                if (e.contains("item")) {
+                    def = items.get(e.getString("item", ""));
+                    if (def == null) throw new IllegalArgumentException("정의되지 않은 커스텀 아이템: " + e.getString("item"));
+                } else {
+                    def = CustomItems.parseDef(id, e);
+                }
+                Set<String> protects = new HashSet<>();
+                for (String s : e.getStringList("protects")) protects.add(s.trim().toLowerCase(Locale.ROOT));
+                if (protects.isEmpty()) protects.add("destroy");
+                int[] r = e.contains("levels") ? range(e.getString("levels", "")) : new int[]{1, Integer.MAX_VALUE};
+                if (r == null) throw new IllegalArgumentException("levels 형식이 올바르지 않습니다: " + e.getString("levels"));
+                String name = e.getString("name", def.name() != null ? def.name()
+                        : "<lang:" + def.material().translationKey() + ">");
+                out.add(new Protection(id, def, Math.max(1, e.getInt("amount", 1)), protects, r[0], r[1],
+                        new HashSet<>(e.getStringList("groups")), name));
+            } catch (RuntimeException ex) {
+                log.warning("[costs.yml] protections." + id + " 설정 오류: " + ex.getMessage());
+            }
+        }
+        return out;
     }
 
     private static Table table(ConfigurationSection s, Logger log, CustomItems items, boolean warn, String where) {

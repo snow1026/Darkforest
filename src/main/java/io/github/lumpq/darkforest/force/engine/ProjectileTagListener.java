@@ -12,6 +12,7 @@ import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
 
+/** 활/쇠뇌/삼지창 발사 순간의 강화 정보를 투사체에 기록 */
 public final class ProjectileTagListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

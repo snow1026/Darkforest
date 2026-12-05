@@ -1,11 +1,10 @@
 # 방패 파괴: 방패로 막으면 상대 방패를 파괴합니다. (action 은 shield-delete.yml 참고)
+lore:
+  name: "방패 파괴"
+  description:
+    - "상대가 방패로 막으면 방패를 파괴합니다."
 targets:
   spear:
     level: max
     action: BREAK
     cooldown-ticks: 100
-
-lore:
-  name: "방패 파괴"
-  description:
-    - "상대가 방패로 막으면 방패를 파괴합니다."

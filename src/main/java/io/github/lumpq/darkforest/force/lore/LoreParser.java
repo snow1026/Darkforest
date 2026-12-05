@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  *  <value:옵션>        옵션: 숫자(소수 자리수) | int | sign | pad       예) <value:1:sign>
  *  <math:'식':자리수>  식 변수: value raw level max req + 설정값(하이픈 -> 밑줄)   예) <math:'duration_ticks/20':1>
  */
-@SuppressWarnings("PatternValidation")
+@SuppressWarnings({"PatternValidation"})
 public final class LoreParser {
     private static final Pattern TAG_NAME = Pattern.compile("[a-z0-9_-]+");
     private static final Set<String> BUILTIN = Set.of("name", "unit", "level", "max", "req", "group", "id", "value", "math", "desc");
@@ -98,7 +98,7 @@ public final class LoreParser {
     }
 
     private static TagResolver valueTag(double value, int defaultDecimals) {
-        return TagResolver.resolver("value", (args, mmCtx) -> {
+        return TagResolver.resolver("value", (args, _) -> {
             int d = defaultDecimals;
             boolean sign = false;
             boolean pad = false;
@@ -120,7 +120,7 @@ public final class LoreParser {
     }
 
     private static TagResolver mathTag(Map<String, Double> vars, int defaultDecimals) {
-        return TagResolver.resolver("math", (args, mmCtx) -> {
+        return TagResolver.resolver("math", (args, _) -> {
             String expr = args.popOr("math 태그에는 식이 필요합니다.").value();
             int d = defaultDecimals;
             if (args.hasNext()) {

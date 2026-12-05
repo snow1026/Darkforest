@@ -8,7 +8,10 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** 강화 창에 표시할 "다음 강화" 미리보기 줄: 확률, 능력치 변화(현재 -> 다음), 해금 예정 특수 능력 */
 public final class PreviewRenderer {

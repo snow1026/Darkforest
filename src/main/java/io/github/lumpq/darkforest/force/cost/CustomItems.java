@@ -3,10 +3,13 @@ package io.github.lumpq.darkforest.force.cost;
 import io.github.lumpq.darkforest.force.Force;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -15,8 +18,8 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.*;
 import java.util.logging.Logger;
 
-/** costs.yml 의 items: 섹션. 커스텀 아이템 정의, 비용으로 인정할 아이템 판별, 지급용 아이템 생성 */
-@SuppressWarnings("UnstableApiUsage")
+/** costs.yml 의 items: 섹션. 커스텀 아이템 정의, 비용으로 인정할 아이템 판별, 지급/차감/생성 */
+@SuppressWarnings({"UnstableApiUsage"})
 public final class CustomItems {
     public static final CustomItems EMPTY = new CustomItems(Map.of());
 
@@ -141,6 +144,50 @@ public final class CustomItems {
             }
         }
         return true;
+    }
+
+    // ------------------------------------------------------------ 인벤토리 조작
+    /** 인벤토리(보조 손/장착 장비 제외)에서 정의와 일치하는 아이템 개수. excludeSlot 은 제외 */
+    public static int count(Player p, Def def, int excludeSlot) {
+        int n = 0;
+        ItemStack[] st = p.getInventory().getStorageContents();
+        for (int i = 0; i < st.length; i++) {
+            if (i == excludeSlot) continue;
+            if (matches(def, st[i])) n += st[i].getAmount();
+        }
+        return n;
+    }
+
+    /** amount 개를 차감. 개수가 모자라면 false (호출 전에 count 로 확인할 것) */
+    public static boolean take(Player p, Def def, int amount, int excludeSlot) {
+        PlayerInventory inv = p.getInventory();
+        int left = amount;
+        for (int i = 0; i < 36 && left > 0; i++) {
+            if (i == excludeSlot) continue;
+            ItemStack s = inv.getItem(i);
+            if (!matches(def, s)) continue;
+            int t = Math.min(left, s.getAmount());
+            if (t >= s.getAmount()) {
+                inv.setItem(i, null);
+            } else {
+                s.setAmount(s.getAmount() - t);
+                inv.setItem(i, s);
+            }
+            left -= t;
+        }
+        return left == 0;
+    }
+
+    /** amount 개를 지급 (인벤토리가 가득 차면 바닥에 드롭) */
+    public static void give(Player p, Def def, int amount) {
+        int n = amount;
+        while (n > 0) {
+            int give = Math.min(n, def.material().getMaxStackSize());
+            Map<Integer, ItemStack> rest = p.getInventory().addItem(create(def, give));
+            Location loc = p.getLocation();
+            for (ItemStack r : rest.values()) loc.getWorld().dropItemNaturally(loc, r);
+            n -= give;
+        }
     }
 
     // ------------------------------------------------------------ 생성

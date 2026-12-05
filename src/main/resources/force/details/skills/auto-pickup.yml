@@ -1,9 +1,8 @@
 # 자동 줍기: 블록 드롭이 바로 인벤토리로 들어갑니다. (가득 차면 바닥에 드롭)
-targets:
-  shovel:
-    level: max
-
 lore:
   name: "자동 줍기"
   description:
     - "블록 드롭이 바로 인벤토리에 들어옵니다."
+targets:
+  shovel:
+    level: max

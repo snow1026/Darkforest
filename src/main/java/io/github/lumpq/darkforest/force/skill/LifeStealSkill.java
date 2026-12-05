@@ -9,11 +9,7 @@ import org.bukkit.SoundCategory;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
+import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -33,8 +29,7 @@ import java.util.UUID;
 public final class LifeStealSkill extends ForceSkill implements Listener {
     private enum Victim { ALL, PLAYER, MOB }
 
-    private record Settings(double flat, double percent, double maxPerHit, int cooldown,
-                            Victim victim, boolean requireOther, String sound) {}
+    private record Settings(double flat, double percent, double maxPerHit, int cooldown, Victim victim, boolean requireOther, String sound) {}
 
     private final Map<UUID, Integer> lastHeal = new HashMap<>();
 

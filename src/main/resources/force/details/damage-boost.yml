@@ -7,6 +7,9 @@
 #   ranged + 둘 다   -> 피해 이벤트에서 투사체에 기록된 값 적용
 # 그 외 공통 형식은 attack-speed.yml 참고
 attribute: attack_damage
+lore:
+  name: "가하는 피해 증가"
+  unit: ""
 targets:
   bow:
     groups: [bow, crossbow]
@@ -27,7 +30,3 @@ targets:
     kind: melee
     mode: flat
     total: 10
-
-lore:
-  name: "가하는 피해 증가"
-  unit: ""

@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.force;
 
+import io.github.lumpq.darkforest.force.api.event.ForceEnhanceEvent;
+import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
 import io.github.lumpq.darkforest.force.cost.CostContext;
 import io.github.lumpq.darkforest.force.cost.CostService;
@@ -16,6 +18,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -24,11 +27,13 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
+/** 모루를 대체하는 강화 창 */
 public class ForceGui implements Listener {
     /** lore 에서 한 줄 전체가 이 토큰이면 해당 블록으로 확장됨 */
-    private static final Set<String> TOKENS = Set.of("chances", "costs", "stats", "skills");
+    private static final Set<String> TOKENS = Set.of("chances", "costs", "stats", "skills", "protections");
 
     private final Plugin plugin;
+    private final Map<UUID, Integer> lastClick = new HashMap<>();
 
     public ForceGui(Plugin plugin) { this.plugin = plugin; }
 
@@ -39,16 +44,36 @@ public class ForceGui implements Listener {
         int anvilSlot;
         int sourceSlot = -1;          // 플레이어 인벤토리 상 원본 위치
         Material sourceType = null;
+        ItemStack sourceSnapshot = null;       // 선택한 원본의 복사본 (중간에 바뀌었는지 확인용)
         ItemStack[] base = new ItemStack[0];   // 바닥(필러/장식)만 그려진 상태 - 아이콘을 지울 때 복원용
         @Override public @NotNull Inventory getInventory() { return inv; }
     }
 
-    // 모루 열기 → 커스텀 GUI (gui.open-on-anvil: false 면 바닐라 모루)
+    // ------------------------------------------------------------ 열기 / 접근 제한
+    /** gui.permission 과 restrictions.worlds 를 만족하는지 */
+    public boolean allowed(Player p) {
+        ForceConfig.Gui g = Force.config().gui();
+        if (!g.permission().isEmpty() && !p.hasPermission(g.permission())) return true;
+        return !Force.config().restrictions().allows(p.getWorld().getName());
+    }
+
+    /**
+     * /darkforest open 용: 제한되면 메시지를 보내고 false
+     */
+    public void tryOpen(Player p) {
+        if (allowed(p)) {
+            Force.send(p, "gui-denied", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
+            return;
+        }
+        open(p);
+    }
+
+    // 모루 열기 → 커스텀 GUI (gui.open-on-anvil: false 거나 제한된 경우에는 바닐라 모루)
     @EventHandler
     public void onAnvil(InventoryOpenEvent e) {
         if (!(e.getPlayer() instanceof Player player)) return;
         if (e.getInventory().getType() != InventoryType.ANVIL) return;
-        if (!Force.config().gui().openOnAnvil()) return;
+        if (!Force.config().gui().openOnAnvil() || allowed(player)) return;
         e.setCancelled(true);
         Bukkit.getScheduler().runTask(plugin, () -> open(player));
     }
@@ -99,6 +124,7 @@ public class ForceGui implements Listener {
         }
         h.sourceSlot = e.getSlot();
         h.sourceType = Objects.requireNonNull(clicked).getType();
+        h.sourceSnapshot = clicked.clone();
         refresh(h, p);
         Force.play(p, "select");
     }
@@ -115,11 +141,20 @@ public class ForceGui implements Listener {
         if (e.getView().getTopInventory().getHolder() instanceof Holder) e.setCancelled(true);
     }
 
-    // 강화
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) { lastClick.remove(e.getPlayer().getUniqueId()); }
+
+    // ------------------------------------------------------------ 강화
     private void enhance(Player p, Holder h) {
+        // 연타 방지
+        int cd = Force.config().gui().clickCooldown();
+        int now = Bukkit.getCurrentTick();
+        if (cd > 0 && now < lastClick.getOrDefault(p.getUniqueId(), 0)) return;
+        lastClick.put(p.getUniqueId(), now + cd);
+
         ItemStack real = p.getInventory().getItem(h.sourceSlot);
         ForceConfig.Rule rule = Force.ruleOf(real);
-        if (real == null || real.getType() != h.sourceType || rule == null) {
+        if (sourceValid(h, real, rule)) {
             Force.send(p, "source-missing", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
             h.sourceSlot = -1;
             refresh(h, p);
@@ -137,15 +172,22 @@ public class ForceGui implements Listener {
         int target = level + 1;
         ForceConfig.Chance chance = Force.chance(rule, target);
 
+        // 다른 플러그인이 강화를 막거나 확률을 바꿀 수 있음
+        ForceEnhanceEvent pre = new ForceEnhanceEvent(p, real, rule, level, target, chance);
+        Bukkit.getPluginManager().callEvent(pre);
+        if (pre.isCancelled()) {
+            if (pre.getCancelMessage() != null) p.sendMessage(pre.getCancelMessage());
+            return;
+        }
+        chance = pre.getChance();
+
         // 강화 비용 확인 / 차감 (시도 시 먼저 차감하고, 결과에 따라 환급)
         List<CostConfig.CostSpec> costs = Force.costs().costsFor(rule, target);
         CostContext cctx = new CostContext(p, real, h.sourceSlot, rule, level, target);
         if (!costs.isEmpty()) {
             List<CostConfig.CostSpec> missing = CostService.missing(costs, cctx);
             if (!missing.isEmpty()) {
-                TagResolver res = TagResolver.resolver(
-                        Force.placeholders(p, real, level, level, max, chance),
-                        Placeholder.component("missing", CostService.describe(missing)));
+                TagResolver res = TagResolver.resolver(Force.placeholders(p, real, level, level, max, chance), Placeholder.component("missing", CostService.describe(missing)));
                 Force.send(p, "not-enough-cost", res, level);
                 Force.play(p, "no-cost");
                 refresh(h, p);
@@ -162,19 +204,33 @@ public class ForceGui implements Listener {
         Force.Result result = Force.roll(chance);
         if (result == Force.Result.DOWN && level == 0) result = Force.Result.FAIL; // 0강은 더 내려갈 곳이 없음
 
-        ItemStack snapshot = real.clone();   // 파괴 시 메시지용
+        // 보호 아이템: 파괴/하락이 나오면 보유 중인 보호 아이템을 소모하고 실패(유지)로 바꿈
+        CostConfig.Protection protection = null;
+        String blockedKey = null;
+        if (result == Force.Result.DESTROY || result == Force.Result.DOWN) {
+            CostConfig.Protection pr = CostService.availableProtection(rule, target, result.key(), cctx);
+            if (pr != null && CostService.consumeProtection(pr, cctx)) {
+                protection = pr;
+                blockedKey = result.key();
+                result = Force.Result.FAIL;
+            }
+        }
+
+        ItemStack snapshot = real.clone();   // 이벤트/메시지/기록용
         int resultLevel = level;
         switch (result) {
             case SUCCESS -> {
                 Force.setLevel(real, target);
                 if (target >= max) Force.onMaxLevel(p, real, target, max);   // 전설 메시지 / 이름 변경
                 p.getInventory().setItem(h.sourceSlot, real);
+                h.sourceSnapshot = real.clone();
                 resultLevel = target;
             }
             case DOWN -> {
                 resultLevel = level - 1;
                 Force.setLevel(real, resultLevel);
                 p.getInventory().setItem(h.sourceSlot, real);
+                h.sourceSnapshot = real.clone();
             }
             case DESTROY -> {
                 p.getInventory().setItem(h.sourceSlot, null);
@@ -184,18 +240,38 @@ public class ForceGui implements Listener {
         }
 
         CostService.refund(costs, cctx, Force.costs().refundPercent(result.key()));
-        Force.send(p, result.key(), Force.placeholders(p, snapshot, resultLevel, level, max, chance), resultLevel);
-        Force.play(p, result.key());
+
+        TagResolver resultRes = Force.placeholders(p, snapshot, resultLevel, level, max, chance);
+        if (protection != null) {
+            TagResolver pr = TagResolver.resolver(resultRes, Placeholder.parsed("protection", protection.name()), Placeholder.unparsed("blocked", Force.costs().lines().protectNames().getOrDefault(blockedKey, blockedKey)));
+            Force.send(p, "protected", pr, resultLevel);
+            Force.play(p, "protect");
+            Force.playEffect(p, "protect");
+        } else {
+            Force.send(p, result.key(), resultRes, resultLevel);
+            Force.play(p, result.key());
+            Force.playEffect(p, result.key());
+        }
+
+        Force.logEnhance(p, snapshot, level, resultLevel, result, protection != null);
+        Force.debug(p.getName() + " " + snapshot.getType() + " " + level + " -> " + resultLevel + " " + result + (protection != null ? " (protected by " + protection.id() + ")" : ""));
+        Bukkit.getPluginManager().callEvent(new ForceEnhancedEvent(p, snapshot, rule, level, resultLevel, result, protection != null));
         refresh(h, p);
     }
 
-    // 화면 갱신: 강화 칸에는 항상 "원본의 복제본 + 강화 정보 lore" 만 표시 (원본에는 아무것도 쓰지 않음)
+    /** 선택한 원본이 아직 같은 아이템인지 (재질, 그룹, 내용) */
+    private boolean sourceValid(Holder h, ItemStack real, ForceConfig.Rule rule) {
+        return real == null || rule == null || real.getType() != h.sourceType || h.sourceSnapshot == null || !real.isSimilar(h.sourceSnapshot);
+    }
+
+    // ------------------------------------------------------------ 화면 갱신
+    /** 강화 칸에는 항상 "원본의 복제본 + 강화 정보 lore" 만 표시 (원본에는 아무것도 쓰지 않음) */
     private void refresh(Holder h, Player p) {
         ForceConfig.Gui g = Force.config().gui();
         ItemStack real = h.sourceSlot >= 0 ? p.getInventory().getItem(h.sourceSlot) : null;
         ForceConfig.Rule rule = Force.ruleOf(real);
 
-        if (real == null || real.getType() != h.sourceType || rule == null) {
+        if (sourceValid(h, real, rule)) {
             h.sourceSlot = -1;
             TagResolver base = Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null);
             h.inv.setItem(h.targetSlot, g.targetEmpty() != null ? build(g.targetEmpty(), base, Map.of()) : null);
@@ -211,9 +287,8 @@ public class ForceGui implements Listener {
         TagResolver res = Force.placeholders(p, real, lv, lv, max, chance);
         Map<String, List<Component>> blocks = maxed ? Map.of() : blocks(p, h, real, rule, lv, max, chance);
 
-        // 강화 칸: 복제본에만 강화 정보 lore 를 붙임
         ItemStack display = real.clone();
-        ForceConfig.TargetInfo ti = g.targetInfo();
+        ForceConfig.TargetInfo ti = Force.config().gui().targetInfo();
         if (ti.enabled()) appendInfo(display, expand(maxed ? ti.maxLines() : ti.lines(), res, blocks), ti);
         h.inv.setItem(h.targetSlot, display);
 
@@ -221,7 +296,7 @@ public class ForceGui implements Listener {
         panel(h, g.anvil(), h.anvilSlot, maxed ? g.anvil().max() : g.anvil().ready(), res, blocks);
     }
 
-    /** <chances> <costs> <stats> <skills> 로 확장될 줄들 */
+    /** <chances> <costs> <stats> <skills> <protections> 로 확장될 줄들 */
     private Map<String, List<Component>> blocks(Player p, Holder h, ItemStack real, ForceConfig.Rule rule,
                                                 int lv, int max, ForceConfig.Chance chance) {
         Map<String, List<Component>> m = new HashMap<>();
@@ -231,11 +306,11 @@ public class ForceGui implements Listener {
         m.put("costs", CostService.lines(costs, cctx));
         m.put("stats", PreviewRenderer.statLines(rule, lv, real));
         m.put("skills", PreviewRenderer.skillLines(rule, lv, real));
+        m.put("protections", CostService.protectionLines(rule, lv + 1, chance, cctx));
         return m;
     }
 
-    private void panel(Holder h, ForceConfig.Panel pn, int slot, ForceConfig.GuiItem gi, TagResolver res,
-                       Map<String, List<Component>> blocks) {
+    private void panel(Holder h, ForceConfig.Panel pn, int slot, ForceConfig.GuiItem gi, TagResolver res, Map<String, List<Component>> blocks) {
         if (!pn.enabled()) return;
         h.inv.setItem(slot, gi != null ? build(gi, res, blocks) : h.base[slot]);
     }

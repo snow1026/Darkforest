@@ -1,10 +1,9 @@
 # 방어력 무시: 대상 방어력을 amount 만큼 무시하고 피해를 계산합니다. (근사 계산)
-targets:
-  axe:
-    level: max
-    amount: 5
-
 lore:
   name: "방어력 무시"
   description:
     - "대상의 방어력을 <amount> 무시합니다."
+targets:
+  axe:
+    level: max
+    amount: 5

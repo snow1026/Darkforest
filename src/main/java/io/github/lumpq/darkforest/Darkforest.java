@@ -6,14 +6,14 @@ import io.github.lumpq.darkforest.force.ForceGui;
 import io.github.lumpq.darkforest.force.api.AttributeStat;
 import io.github.lumpq.darkforest.force.api.ForceApi;
 import io.github.lumpq.darkforest.force.cost.*;
+import io.github.lumpq.darkforest.force.engine.JoinListener;
 import io.github.lumpq.darkforest.force.engine.ProjectileTagListener;
 import io.github.lumpq.darkforest.force.engine.StatTicker;
 import io.github.lumpq.darkforest.force.skill.*;
 import io.github.lumpq.darkforest.force.stat.DamageStat;
 import io.github.lumpq.darkforest.force.stat.ProjectileCountStat;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import java.util.Objects;
 
 public final class Darkforest extends JavaPlugin {
     private StatTicker ticker;
@@ -26,17 +26,24 @@ public final class Darkforest extends JavaPlugin {
         registerBuiltins();
 
         getServer().getPluginManager().registerEvents(new ProjectileTagListener(), this);
+        getServer().getPluginManager().registerEvents(new JoinListener(this), this);
         ticker = new StatTicker();
         getServer().getScheduler().runTaskTimer(this, ticker, 1L, Force.config().statTickInterval());
 
         ForceGui gui = new ForceGui(this);
         getServer().getPluginManager().registerEvents(gui, this);
         ForceCommand command = new ForceCommand(this, gui);
-        Objects.requireNonNull(getCommand("darkforest")).setExecutor(command);
-        Objects.requireNonNull(getCommand("darkforest")).setTabCompleter(command);
+        PluginCommand df = getCommand("darkforest");
+        if (df != null) {
+            df.setExecutor(command);
+            df.setTabCompleter(command);
+        }
 
         // 외부 플러그인이 비용 종류/효과를 등록한 뒤(서버 시작 완료 후) costs.yml 을 한 번 더 읽어 경고를 확인
         getServer().getScheduler().runTask(this, () -> Force.reloadCosts(true));
+
+        getLogger().info("능력치 " + ForceApi.stats().size() + "개, 특수 능력 " + ForceApi.skills().size()
+                + "개, 비용 종류 " + ForceApi.costTypes().size() + "개 등록");
     }
 
     @Override

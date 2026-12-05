@@ -7,11 +7,12 @@ import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-@SuppressWarnings("PatternValidation")
+/** force/force.yml + force/items.yml 을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
 public final class ForceConfig {
 
     public enum Mode { STAR, NUMBER }
@@ -31,20 +32,41 @@ public final class ForceConfig {
         }
     }
 
-    public record Rule(String name, List<Pattern> patterns, int maxLevel, ChanceTable table) {
+    /** 강화 가능 아이템 그룹 (items.yml 의 한 항목) */
+    public record Rule(String name, List<Pattern> patterns, List<Pattern> excludes, int maxLevel, ChanceTable table) {
         public boolean matches(Material m) {
             String n = m.name();
-            for (Pattern p : patterns) if (p.matcher(n).matches()) return true;
-            return false;
+            boolean hit = false;
+            for (Pattern p : patterns) {
+                if (p.matcher(n).matches()) { hit = true; break; }
+            }
+            if (!hit) return false;
+            for (Pattern p : excludes) if (p.matcher(n).matches()) return false;
+            return true;
         }
     }
 
     public record DisplayCfg(Mode mode, boolean top, String starFilled, String starEmpty,
                              boolean showEmpty, String numberFormat) {}
     public record SoundCfg(Key key, float volume, float pitch) {}
+    public record ParticleCfg(String name, int count, double spread, double speed) {}
     public record Msg(String chat, String actionbar, String title, String subtitle,
                       String broadcast, int broadcastMinLevel) {}
-    public record Legendary(boolean broadcastOn, String broadcastText, boolean renameOn, String renameText) {}
+    public record Legendary(boolean broadcastOn, String broadcastText, SoundCfg broadcastSound,
+                            boolean lightning, boolean renameOn, String renameText) {}
+
+    /** 강화 창을 사용할 수 있는 월드 제한 */
+    public record Worlds(String mode, Set<String> list) {
+        public boolean allows(String world) {
+            String w = world.toLowerCase(Locale.ROOT);
+            return switch (mode) {
+                case "whitelist" -> list.contains(w);
+                case "blacklist" -> !list.contains(w);
+                default -> true;
+            };
+        }
+    }
+
     public record GuiItem(Material material, String name, List<String> lore) {}
     public record Deco(List<Integer> slots, GuiItem item) {}
 
@@ -54,7 +76,8 @@ public final class ForceConfig {
     /** 강화 칸 아이템(복제본) lore 에 붙는 강화 정보 */
     public record TargetInfo(boolean enabled, boolean top, String separator, List<String> lines, List<String> maxLines) {}
 
-    public record Gui(String title, int rows, boolean openOnAnvil, int targetSlot, boolean targetClickEnhance,
+    public record Gui(String title, int rows, boolean openOnAnvil, String permission, int clickCooldown,
+                      int targetSlot, boolean targetClickEnhance,
                       GuiItem filler, List<Deco> decorations, GuiItem targetEmpty,
                       TargetInfo targetInfo, Panel info, Panel anvil) {
         public int size() { return rows * 9; }
@@ -67,8 +90,8 @@ public final class ForceConfig {
                              boolean skillShowActive, boolean skillShowDescription) {}
 
     /** force.yml 의 lore 섹션 */
-    public record LoreCfg(boolean enabled, boolean top, boolean refreshOnGuiOpen, List<String> layout,
-                          String separator, Stats stats, Skills skills) {
+    public record LoreCfg(boolean enabled, boolean top, boolean refreshOnGuiOpen, boolean refreshOnJoin,
+                          List<String> layout, String separator, Stats stats, Skills skills) {
         public record Stats(boolean enabled, String header, String line, String lockedLine,
                             boolean showLocked, boolean showZero, List<String> order) {}
         public record Skills(boolean enabled, String header, String line, String lockedLine,
@@ -76,31 +99,38 @@ public final class ForceConfig {
                              String descriptionLine, List<String> order) {}
     }
 
+    private static final Rule NONE = new Rule("", List.of(), List.of(), 0, new ChanceTable());
+
     private final int maxLevel;
     private final ChanceTable globalChances;
     private final List<Rule> rules;
+    private final Map<Material, Rule> ruleCache = new ConcurrentHashMap<>();
     private final DisplayCfg display;
     private final Gui gui;
     private final Legendary legendary;
+    private final Worlds worlds;
     private final LoreCfg lore;
     private final PreviewCfg preview;
     private final int statTickInterval;
     private final Map<String, SoundCfg> sounds;
+    private final Map<String, ParticleCfg> effects;
     private final Map<String, Msg> messages;
 
-    private ForceConfig(int maxLevel, ChanceTable globalChances, List<Rule> rules, DisplayCfg display,
-                        Gui gui, Legendary legendary, LoreCfg lore, PreviewCfg preview, int statTickInterval,
-                        Map<String, SoundCfg> sounds, Map<String, Msg> messages) {
+    private ForceConfig(int maxLevel, ChanceTable globalChances, List<Rule> rules, DisplayCfg display, Gui gui,
+                        Legendary legendary, Worlds worlds, LoreCfg lore, PreviewCfg preview, int statTickInterval,
+                        Map<String, SoundCfg> sounds, Map<String, ParticleCfg> effects, Map<String, Msg> messages) {
         this.maxLevel = maxLevel;
         this.globalChances = globalChances;
         this.rules = rules;
         this.display = display;
         this.gui = gui;
         this.legendary = legendary;
+        this.worlds = worlds;
         this.lore = lore;
         this.preview = preview;
         this.statTickInterval = statTickInterval;
         this.sounds = sounds;
+        this.effects = effects;
         this.messages = messages;
     }
 
@@ -108,15 +138,21 @@ public final class ForceConfig {
     public DisplayCfg display() { return display; }
     public Gui gui() { return gui; }
     public Legendary legendary() { return legendary; }
+    public Worlds restrictions() { return worlds; }
     public LoreCfg lore() { return lore; }
     public PreviewCfg preview() { return preview; }
     public int statTickInterval() { return statTickInterval; }
     public Map<String, SoundCfg> sounds() { return sounds; }
+    public Map<String, ParticleCfg> effects() { return effects; }
     public Map<String, Msg> messages() { return messages; }
 
+    /** 재질이 속한 강화 그룹. 결과는 재질별로 캐시되어 매 틱 호출해도 가볍습니다. 없으면 null */
     public Rule ruleOf(Material m) {
-        for (Rule r : rules) if (r.matches(m)) return r;
-        return null;
+        Rule r = ruleCache.computeIfAbsent(m, k -> {
+            for (Rule x : rules) if (x.matches(k)) return x;
+            return NONE;
+        });
+        return r == NONE ? null : r;
     }
 
     public Rule ruleByName(String name) {
@@ -142,16 +178,18 @@ public final class ForceConfig {
         if (groups != null) {
             for (String name : groups.getKeys(false)) {
                 ConfigurationSection g = groups.getConfigurationSection(name);
-                if (g == null) continue;
+                if (g == null || !g.getBoolean("enabled", true)) continue;
                 List<Pattern> patterns = g.getStringList("match").stream().map(ForceConfig::glob).toList();
                 if (patterns.isEmpty()) {
                     log.warning("[items.yml] '" + name + "' 그룹에 match 가 없습니다.");
                     continue;
                 }
-                rules.add(new Rule(name, patterns, Math.max(1, g.getInt("max-level", max)),
+                List<Pattern> excludes = g.getStringList("exclude").stream().map(ForceConfig::glob).toList();
+                rules.add(new Rule(name, patterns, excludes, Math.max(1, g.getInt("max-level", max)),
                         parseChances(g.getConfigurationSection("chances"), log, "items.yml " + name)));
             }
         }
+        if (rules.isEmpty()) log.warning("[items.yml] 강화 가능한 그룹이 하나도 없습니다.");
 
         // display
         ConfigurationSection d = sec(cfg, "display");
@@ -191,14 +229,14 @@ public final class ForceConfig {
                 "top".equalsIgnoreCase(ti.getString("position", "bottom")),
                 ti.getString("separator", " "),
                 ti.isList("lines") ? ti.getStringList("lines")
-                        : List.of("<chances>", "<stats>", "<skills>", "<costs>"),
+                        : List.of("<chances>", "<stats>", "<skills>", "<costs>", "<protections>"),
                 ti.isList("max-lines") ? ti.getStringList("max-lines") : List.of());
 
         // info 는 예전 설정(gui.info-slot)도 인식
         Panel info = panel(sec(g, "info"), g.getInt("info-slot", 4), false, size, log, "gui.info",
-                Material.PAPER, Material.PAPER);
+                Material.PAPER, Material.PAPER, Material.NETHER_STAR);
         Panel anvil = panel(sec(g, "anvil"), 22, true, size, log, "gui.anvil",
-                Material.ANVIL, Material.ANVIL);
+                Material.ANVIL, Material.ANVIL, Material.NETHER_STAR);
 
         boolean targetClick = g.getBoolean("target-click-enhance", true);
         if (!targetClick && !(anvil.enabled() && anvil.clickEnhance()) && !(info.enabled() && info.clickEnhance())) {
@@ -207,6 +245,7 @@ public final class ForceConfig {
         }
 
         Gui gui = new Gui(g.getString("title", "장비 강화"), rows, g.getBoolean("open-on-anvil", true),
+                g.getString("permission", "").trim(), Math.max(0, g.getInt("click-cooldown-ticks", 4)),
                 target, targetClick, filler, decos,
                 parseItem(g.getConfigurationSection("target-empty"), Material.LIGHT_GRAY_STAINED_GLASS_PANE, log),
                 targetInfo, info, anvil);
@@ -236,7 +275,15 @@ public final class ForceConfig {
         ConfigurationSection lr = sec(lg, "rename");
         Legendary legendary = new Legendary(
                 lb.getBoolean("enabled", true), lb.getString("text", "<gold>전설의 <item>이(가) 탄생했습니다."),
+                parseSound(lb.getConfigurationSection("sound"), log, "legendary"),
+                lg.getBoolean("lightning", false),
                 lr.getBoolean("enabled", false), lr.getString("text", "<player>의 <item>"));
+
+        // restrictions
+        ConfigurationSection ws = sec(sec(cfg, "restrictions"), "worlds");
+        Set<String> wl = new HashSet<>();
+        for (String w : ws.getStringList("list")) wl.add(w.toLowerCase(Locale.ROOT));
+        Worlds worlds = new Worlds(ws.getString("mode", "all").toLowerCase(Locale.ROOT), wl);
 
         // lore
         ConfigurationSection lc = sec(cfg, "lore");
@@ -244,7 +291,8 @@ public final class ForceConfig {
         ConfigurationSection lk = sec(lc, "skills");
         List<String> layout = lc.isList("layout") ? lc.getStringList("layout") : List.of("level", "stats", "skills");
         boolean loreTop = lc.contains("position") ? !"bottom".equalsIgnoreCase(lc.getString("position")) : display.top();
-        LoreCfg lore = new LoreCfg(lc.getBoolean("enabled", true), loreTop, lc.getBoolean("refresh-on-gui-open", true),
+        LoreCfg lore = new LoreCfg(lc.getBoolean("enabled", true), loreTop,
+                lc.getBoolean("refresh-on-gui-open", true), lc.getBoolean("refresh-on-join", false),
                 layout, lc.getString("separator", ""),
                 new LoreCfg.Stats(ls.getBoolean("enabled", true), ls.getString("header", ""),
                         ls.getString("line", "<gray><name> <green><value><unit>"),
@@ -269,6 +317,18 @@ public final class ForceConfig {
             if (s != null) sounds.put(key, s);
         }
 
+        // effects (particles)
+        Map<String, ParticleCfg> effects = new HashMap<>();
+        ConfigurationSection es = sec(cfg, "effects");
+        for (String key : es.getKeys(false)) {
+            ConfigurationSection e = es.getConfigurationSection(key);
+            if (e == null) continue;
+            String name = e.getString("particle", "").trim();
+            if (name.isEmpty()) continue;
+            effects.put(key, new ParticleCfg(name.toLowerCase(Locale.ROOT), Math.max(1, e.getInt("count", 10)),
+                    e.getDouble("spread", 0.3), e.getDouble("speed", 0.0)));
+        }
+
         // messages
         Map<String, Msg> messages = new HashMap<>();
         ConfigurationSection ms = sec(cfg, "messages");
@@ -284,8 +344,8 @@ public final class ForceConfig {
                     nz(m.getString("broadcast")), m.getInt("broadcast-min-level", 0)));
         }
 
-        return new ForceConfig(max, global, List.copyOf(rules), display, gui, legendary, lore, preview,
-                tick, sounds, messages);
+        return new ForceConfig(max, global, List.copyOf(rules), display, gui, legendary, worlds, lore, preview,
+                tick, sounds, effects, messages);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -309,15 +369,16 @@ public final class ForceConfig {
     }
 
     private static Panel panel(ConfigurationSection s, int defSlot, boolean defClick, int size, Logger log,
-                               String path, Material emptyDef, Material readyDef) {
+                               String path, Material emptyDef, Material readyDef, Material maxDef) {
         boolean enabled = s.getBoolean("enabled", false);
         int raw = s.getInt("slot", defSlot);
         // 꺼져 있는 아이콘은 위치를 검증하지 않음 (작은 GUI 에서 불필요한 경고 방지)
-        int idx = enabled ? slot(raw, size, Math.min(defSlot, size - 1), log, path + ".slot") : Math.clamp(raw, 0, size - 1);
+        int idx = enabled ? slot(raw, size, Math.min(defSlot, size - 1), log, path + ".slot")
+                : Math.min(Math.max(0, raw), size - 1);
         return new Panel(enabled, idx, s.getBoolean("click-enhance", defClick),
                 parseItem(s.getConfigurationSection("empty"), emptyDef, log),
                 parseItem(s.getConfigurationSection("ready"), readyDef, log),
-                parseItem(s.getConfigurationSection("max"), Material.NETHER_STAR, log));
+                parseItem(s.getConfigurationSection("max"), maxDef, log));
     }
 
     private static GuiItem parseItem(ConfigurationSection s, Material def, Logger log) {

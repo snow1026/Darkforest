@@ -1,8 +1,14 @@
 # 투사체 개수 증가 (삼지창 / 활 / 쇠뇌 전용)
 #  total 은 정수로 내림해서 추가 투사체 수로 사용. 추가 투사체는 줍기 불가, 화살/삼지창을 소모하지 않음
 #  spread-degrees: 추가 투사체가 퍼지는 각도
+#  max-extra     : 한 번에 생성할 수 있는 추가 투사체 상한 (서버 부하 보호)
 # 공통 형식은 attack-speed.yml 참고
 spread-degrees: 6
+max-extra: 30
+lore:
+  name: "투사체 개수 증가"
+  unit: "개"
+  decimals: 0
 targets:
   trident:
     total: 10
@@ -10,8 +16,3 @@ targets:
   #   groups: [bow, crossbow]
   #   from-level: 5
   #   total: 2
-
-lore:
-  name: "투사체 개수 증가"
-  unit: "개"
-  decimals: 0

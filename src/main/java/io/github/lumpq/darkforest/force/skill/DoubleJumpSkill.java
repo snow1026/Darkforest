@@ -24,8 +24,7 @@ import java.util.*;
  * 한 번 공중에 뜰 때 1회만 사용 가능, 착지하면 초기화. 피해를 입으면 damage-lock-ticks 동안 사용 불가.
  */
 public final class DoubleJumpSkill extends ForceSkill implements Listener {
-    private record Settings(double power, double vertical, int cooldown, int damageLock,
-                            String sound, boolean resetFall) {}
+    private record Settings(double power, double vertical, int cooldown, int damageLock, String sound, boolean resetFall) {}
 
     private final Map<UUID, Boolean> lastJump = new HashMap<>();
     private final Set<UUID> airUsed = new HashSet<>();

@@ -145,6 +145,9 @@ public abstract class ForceEffect {
     }
 
     // ------------------------------------------------------------ 조회
+    /** 이 효과가 설정에서 참조하는 그룹 이름들 ("*" 포함 가능). 설정 검증용 */
+    public final Set<String> groups() { return Collections.unmodifiableSet(bindings.keySet()); }
+
     /** 그룹의 설정(없으면 "*" 설정). 활성 여부와 무관하게 반환하며 없으면 null */
     public final Binding bindingFor(String group) {
         Binding b = bindings.get(group);
