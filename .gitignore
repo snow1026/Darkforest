@@ -26,3 +26,8 @@ replay_pid*
 server
 
 .idea
+
+build
+out
+
+.gradle
