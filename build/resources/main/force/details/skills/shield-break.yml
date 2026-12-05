@@ -4,3 +4,8 @@ targets:
     level: max
     action: BREAK
     cooldown-ticks: 100
+
+lore:
+  name: "방패 파괴"
+  description:
+    - "상대가 방패로 막으면 방패를 파괴합니다."

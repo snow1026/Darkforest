@@ -5,3 +5,7 @@ targets:
   boots:
     mode: percent
     total: 50
+
+lore:
+  name: "이동 속도 증가"
+  unit: "%"

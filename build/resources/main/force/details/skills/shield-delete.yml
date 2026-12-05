@@ -6,3 +6,8 @@ targets:
     level: max
     action: DELETE
     cooldown-ticks: 100
+
+lore:
+  name: "방패 삭제"
+  description:
+    - "상대가 방패로 막으면 방패가 삭제됩니다."

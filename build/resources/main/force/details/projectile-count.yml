@@ -10,3 +10,8 @@ targets:
   #   groups: [bow, crossbow]
   #   from-level: 5
   #   total: 2
+
+lore:
+  name: "투사체 개수 증가"
+  unit: "개"
+  decimals: 0

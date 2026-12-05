@@ -5,3 +5,8 @@ targets:
     level: max
     damage: 6
     include-extra: false
+
+lore:
+  name: "번개 일격"
+  description:
+    - "적중 시 번개와 함께 <damage>의 추가 피해를 줍니다."

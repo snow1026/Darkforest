@@ -6,3 +6,7 @@ targets:
     groups: [chestplate, leggings, elytra]
     mode: flat
     total: 20
+
+lore:
+  name: "방어력 증가"
+  decimals: 1

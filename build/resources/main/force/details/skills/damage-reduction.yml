@@ -4,3 +4,8 @@ targets:
     groups: [horse-armor, nautilus-armor]
     level: max
     percent: 25
+
+lore:
+  name: "피해 감소"
+  description:
+    - "받는 피해가 <percent>% 감소합니다."

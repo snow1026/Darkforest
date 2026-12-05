@@ -9,3 +9,9 @@ targets:
     cooldown-ticks: 20
     damage-lock-ticks: 30
     sound: "entity.bat.takeoff"
+
+lore:
+  name: "날기"
+  description:
+    - "공중에서 점프를 한 번 더 누르면 앞으로 도약합니다."
+    - "피해를 입으면 <math:'damage_lock_ticks/20':1>초간 사용할 수 없습니다."

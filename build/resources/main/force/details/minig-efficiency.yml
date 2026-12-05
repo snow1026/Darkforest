@@ -6,3 +6,7 @@ targets:
     groups: [pickaxe, shovel, hoe]
     mode: percent
     total: 100
+
+lore:
+  name: "채굴 속도 증가"
+  unit: "%"

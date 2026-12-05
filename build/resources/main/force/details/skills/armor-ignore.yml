@@ -3,3 +3,8 @@ targets:
   axe:
     level: max
     amount: 5
+
+lore:
+  name: "방어력 무시"
+  description:
+    - "대상의 방어력을 <amount> 무시합니다."

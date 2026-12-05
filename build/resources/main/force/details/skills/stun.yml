@@ -7,3 +7,9 @@ targets:
     level: max
     damage-percent: 30
     duration-ticks: 20
+
+lore:
+  name: "기절"
+  description:
+    - "대상 최대 체력의 <damage-percent>% 이상 피해를 주면"
+    - "<math:'duration_ticks/20':1>초 동안 기절시킵니다."

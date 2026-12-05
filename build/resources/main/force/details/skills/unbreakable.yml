@@ -5,3 +5,8 @@ targets:
     level: max
   # sword:
   #   enabled: false
+
+lore:
+  name: "파괴 불가"
+  description:
+    - "내구도가 닳지 않습니다."

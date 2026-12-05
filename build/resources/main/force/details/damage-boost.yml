@@ -13,6 +13,7 @@ targets:
     kind: ranged
     mode: percent
     total: 100
+    lore: { name: "원거리 피해 증가", unit: "%" }
   axe:
     kind: melee
     mode: flat
@@ -21,7 +22,12 @@ targets:
     kind: melee
     mode: percent
     total: 50
+    lore: { unit: "%" }
   spear:
     kind: melee
     mode: flat
     total: 10
+
+lore:
+  name: "가하는 피해 증가"
+  unit: ""

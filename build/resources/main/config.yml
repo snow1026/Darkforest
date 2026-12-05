@@ -33,3 +33,11 @@ registry:
     thorns: true
     double-jump: true
     unbreakable: true
+    life-steal: true
+  costs: # 추가: 강화 비용 종류 on/off (외부 플러그인이 등록한 종류도 여기서 제어)
+    item: true
+    exp-level: true
+    exp-points: true
+    food: true
+    health: true
+    money: true
