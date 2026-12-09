@@ -13,12 +13,17 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** force/force.yml + force/items.yml 을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
+@SuppressWarnings("PatternValidation")
 public final class ForceConfig {
 
     public enum Mode { STAR, NUMBER }
 
-    public record Chance(double success, double down, double destroy) {
-        public static final Chance ALWAYS = new Chance(100, 0, 0);
+    /**
+     * 한 번의 강화 시도 확률. success/down/destroy 는 "전체 시도 중" 절대 확률(%)이고, fail() 은 나머지(실패, 단계 유지).
+     * downOnFail / destroyOnFail 은 "실패했을 때" 하락/파괴로 이어질 조건부 확률(%) - 안내 문구와 메시지 선택에 사용
+     */
+    public record Chance(double success, double down, double destroy, double downOnFail, double destroyOnFail) {
+        public static final Chance ALWAYS = new Chance(100, 0, 0, 0, 0);
         public double fail() { return Math.max(0, 100 - success - down - destroy); }
     }
 
@@ -67,7 +72,8 @@ public final class ForceConfig {
         }
     }
 
-    public record GuiItem(Material material, String name, List<String> lore) {}
+    /** hideTooltip: true 면 마우스를 올려도 아이템 이름/lore 툴팁이 전혀 표시되지 않음 (필러 유리판 등에 사용) */
+    public record GuiItem(Material material, String name, List<String> lore, boolean hideTooltip) {}
     public record Deco(List<Integer> slots, GuiItem item) {}
 
     /** 아이콘 한 개(안내 아이콘 / 모루 아이콘): 표시 여부, 위치, 클릭 시 강화 여부, 상태별 아이템 */
@@ -85,7 +91,7 @@ public final class ForceConfig {
 
     /** force.yml 의 preview 섹션 */
     public record PreviewCfg(boolean hideZeroChances, String success, String fail, String down, String destroy,
-                             String statLine, boolean statShowUnchanged,
+                             String downGuaranteed, String destroyGuaranteed, String statLine, boolean statShowUnchanged,
                              boolean skillEnabled, String skillLine, String skillActiveLine,
                              boolean skillShowActive, boolean skillShowDescription) {}
 
@@ -93,11 +99,17 @@ public final class ForceConfig {
     public record LoreCfg(boolean enabled, boolean top, boolean refreshOnGuiOpen, boolean refreshOnJoin,
                           List<String> layout, String separator, Stats stats, Skills skills) {
         public record Stats(boolean enabled, String header, String line, String lockedLine,
-                            boolean showLocked, boolean showZero, List<String> order) {}
+                            boolean showLocked, boolean showZero, List<String> order,
+                            String nameColor, String valueColor, VanillaCfg vanilla) {}
         public record Skills(boolean enabled, String header, String line, String lockedLine,
                              boolean showLocked, boolean showDescription, boolean lockedShowDescription,
-                             String descriptionLine, List<String> order) {}
+                             String descriptionLine, List<String> order, String color) {}
     }
+
+    /** lore.stats.mode: minecraft 설정 (바닐라 속성 툴팁 모양으로 표시) */
+    public record VanillaCfg(boolean enabled, boolean includeEnchantments, boolean hideVanillaTooltip,
+                             boolean extraLines, boolean blankLine,
+                             String headerColor, String baseColor, String plusColor, String minusColor) {}
 
     private static final Rule NONE = new Rule("", List.of(), List.of(), 0, new ChanceTable());
 
@@ -171,7 +183,9 @@ public final class ForceConfig {
     /** @param cfg force/force.yml, @param items force/items.yml */
     public static ForceConfig load(Logger log, FileConfiguration cfg, FileConfiguration items) {
         int max = Math.max(1, cfg.getInt("max-level", 10));
-        ChanceTable global = parseChances(cfg.getConfigurationSection("chances"), log, "force.yml chances");
+        String chanceMode = cfg.getString("chance-mode", "on-fail");
+        ChanceTable global = parseChances(cfg.getConfigurationSection("chances"), log, "force.yml chances",
+                isOnFail(chanceMode));
 
         List<Rule> rules = new ArrayList<>();
         ConfigurationSection groups = items.getConfigurationSection("groups");
@@ -186,7 +200,8 @@ public final class ForceConfig {
                 }
                 List<Pattern> excludes = g.getStringList("exclude").stream().map(ForceConfig::glob).toList();
                 rules.add(new Rule(name, patterns, excludes, Math.max(1, g.getInt("max-level", max)),
-                        parseChances(g.getConfigurationSection("chances"), log, "items.yml " + name)));
+                        parseChances(g.getConfigurationSection("chances"), log, "items.yml " + name,
+                                isOnFail(g.getString("chance-mode", chanceMode)))));
             }
         }
         if (rules.isEmpty()) log.warning("[items.yml] 강화 가능한 그룹이 하나도 없습니다.");
@@ -211,7 +226,7 @@ public final class ForceConfig {
 
         ConfigurationSection f = g.getConfigurationSection("filler");
         GuiItem filler = (f != null && f.getBoolean("enabled", true))
-                ? parseItem(f, Material.GRAY_STAINED_GLASS_PANE, log) : null;
+                ? parseItem(f, Material.GRAY_STAINED_GLASS_PANE, log, true) : null;
 
         List<Deco> decos = new ArrayList<>();
         ConfigurationSection ds = sec(g, "decorations");
@@ -220,7 +235,7 @@ public final class ForceConfig {
             if (s == null) continue;
             List<Integer> slots = s.getIntegerList("slots").stream()
                     .filter(i -> i >= 0 && i < size).toList();
-            decos.add(new Deco(slots, parseItem(s, Material.BLACK_STAINED_GLASS_PANE, log)));
+            decos.add(new Deco(slots, parseItem(s, Material.BLACK_STAINED_GLASS_PANE, log, true)));
         }
 
         ConfigurationSection ti = sec(g, "target-info");
@@ -234,9 +249,9 @@ public final class ForceConfig {
 
         // info 는 예전 설정(gui.info-slot)도 인식
         Panel info = panel(sec(g, "info"), g.getInt("info-slot", 4), false, size, log, "gui.info",
-                Material.PAPER, Material.PAPER, Material.NETHER_STAR);
+                Material.PAPER, Material.PAPER);
         Panel anvil = panel(sec(g, "anvil"), 22, true, size, log, "gui.anvil",
-                Material.ANVIL, Material.ANVIL, Material.NETHER_STAR);
+                Material.ANVIL, Material.ANVIL);
 
         boolean targetClick = g.getBoolean("target-click-enhance", true);
         if (!targetClick && !(anvil.enabled() && anvil.clickEnhance()) && !(info.enabled() && info.clickEnhance())) {
@@ -247,7 +262,7 @@ public final class ForceConfig {
         Gui gui = new Gui(g.getString("title", "장비 강화"), rows, g.getBoolean("open-on-anvil", true),
                 g.getString("permission", "").trim(), Math.max(0, g.getInt("click-cooldown-ticks", 4)),
                 target, targetClick, filler, decos,
-                parseItem(g.getConfigurationSection("target-empty"), Material.LIGHT_GRAY_STAINED_GLASS_PANE, log),
+                parseItem(g.getConfigurationSection("target-empty"), Material.LIGHT_GRAY_STAINED_GLASS_PANE, log, false),
                 targetInfo, info, anvil);
 
         // preview
@@ -261,11 +276,13 @@ public final class ForceConfig {
                 pc.getString("fail", "<gray>실패(유지): <fail>%"),
                 pc.getString("down", "<gold>하락: <down>%"),
                 pc.getString("destroy", "<red>파괴: <destroy>%"),
-                ps.getString("line", "<gray><name> <green><cur><unit> <dark_gray>→ <green><next><unit>"),
+                pc.getString("down-guaranteed", "<gold>※ 실패하면 단계가 하락합니다"),
+                pc.getString("destroy-guaranteed", "<red>※ 실패하면 아이템이 파괴됩니다"),
+                ps.getString("line", "<namecolor><name></namecolor> <valuecolor><cur><unit></valuecolor> <dark_gray>→ <valuecolor><next><unit></valuecolor>"),
                 ps.getBoolean("show-unchanged", false),
                 pk.getBoolean("enabled", true),
-                pk.getString("line", "<light_purple><name> <gray>(해금)"),
-                pk.getString("active-line", "<light_purple><name>"),
+                pk.getString("line", "<namecolor><name></namecolor> <gray>(해금)"),
+                pk.getString("active-line", "<namecolor><name></namecolor>"),
                 pk.getBoolean("show-active", false),
                 pk.getBoolean("show-description", false));
 
@@ -291,21 +308,28 @@ public final class ForceConfig {
         ConfigurationSection lk = sec(lc, "skills");
         List<String> layout = lc.isList("layout") ? lc.getStringList("layout") : List.of("level", "stats", "skills");
         boolean loreTop = lc.contains("position") ? !"bottom".equalsIgnoreCase(lc.getString("position")) : display.top();
+        ConfigurationSection mc = sec(ls, "minecraft");
+        VanillaCfg vanilla = new VanillaCfg("minecraft".equalsIgnoreCase(ls.getString("mode", "custom")),
+                mc.getBoolean("include-enchantments", true), mc.getBoolean("hide-vanilla-tooltip", true),
+                mc.getBoolean("extra-lines", true), mc.getBoolean("blank-line", true),
+                mc.getString("header-color", "gray"), mc.getString("base-color", "dark_green"),
+                mc.getString("plus-color", "blue"), mc.getString("minus-color", "red"));
         LoreCfg lore = new LoreCfg(lc.getBoolean("enabled", true), loreTop,
                 lc.getBoolean("refresh-on-gui-open", true), lc.getBoolean("refresh-on-join", false),
                 layout, lc.getString("separator", ""),
                 new LoreCfg.Stats(ls.getBoolean("enabled", true), ls.getString("header", ""),
-                        ls.getString("line", "<gray><name> <green><value><unit>"),
+                        ls.getString("line", "<namecolor><name></namecolor> <valuecolor><value><unit></valuecolor>"),
                         ls.getString("locked-line", "<dark_gray><name>"),
                         ls.getBoolean("show-locked", false), ls.getBoolean("show-zero", false),
-                        ls.getStringList("order")),
+                        ls.getStringList("order"),
+                        ls.getString("name-color", "gray"), ls.getString("value-color", "green"), vanilla),
                 new LoreCfg.Skills(lk.getBoolean("enabled", true), lk.getString("header", ""),
-                        lk.getString("line", "<light_purple><name>"),
+                        lk.getString("line", "<namecolor><name></namecolor>"),
                         lk.getString("locked-line", "<dark_gray><name>"),
                         lk.getBoolean("show-locked", false), lk.getBoolean("show-description", false),
                         lk.getBoolean("locked-show-description", false),
                         lk.getString("description-line", "<dark_gray>  <desc>"),
-                        lk.getStringList("order")));
+                        lk.getStringList("order"), lk.getString("color", "light_purple")));
 
         int tick = Math.max(1, sec(cfg, "stats").getInt("tick-interval", 1));
 
@@ -368,20 +392,18 @@ public final class ForceConfig {
         return Math.min(fallback, size - 1);
     }
 
-    private static Panel panel(ConfigurationSection s, int defSlot, boolean defClick, int size, Logger log,
-                               String path, Material emptyDef, Material readyDef, Material maxDef) {
+    private static Panel panel(ConfigurationSection s, int defSlot, boolean defClick, int size, Logger log, String path, Material emptyDef, Material readyDef) {
         boolean enabled = s.getBoolean("enabled", false);
         int raw = s.getInt("slot", defSlot);
-        // 꺼져 있는 아이콘은 위치를 검증하지 않음 (작은 GUI 에서 불필요한 경고 방지)
-        int idx = enabled ? slot(raw, size, Math.min(defSlot, size - 1), log, path + ".slot")
-                : Math.min(Math.max(0, raw), size - 1);
+        int idx = enabled ? slot(raw, size, Math.min(defSlot, size - 1), log, path + ".slot") : Math.clamp(raw, 0, size - 1);
         return new Panel(enabled, idx, s.getBoolean("click-enhance", defClick),
-                parseItem(s.getConfigurationSection("empty"), emptyDef, log),
-                parseItem(s.getConfigurationSection("ready"), readyDef, log),
-                parseItem(s.getConfigurationSection("max"), maxDef, log));
+                parseItem(s.getConfigurationSection("empty"), emptyDef, log, false),
+                parseItem(s.getConfigurationSection("ready"), readyDef, log, false),
+                parseItem(s.getConfigurationSection("max"), Material.NETHER_STAR, log, false));
     }
 
-    private static GuiItem parseItem(ConfigurationSection s, Material def, Logger log) {
+    /** hideDefault: 설정에 hide-tooltip 이 없을 때의 기본값 (필러/장식은 true, 나머지는 false) */
+    private static GuiItem parseItem(ConfigurationSection s, Material def, Logger log, boolean hideDefault) {
         if (s == null) return null;
         String name = s.getString("material", def.name());
         Material m = Material.matchMaterial(name);
@@ -389,7 +411,7 @@ public final class ForceConfig {
             log.warning("[force.yml] 알 수 없는 material: " + name + " (" + def + " 사용)");
             m = def;
         }
-        return new GuiItem(m, s.getString("name"), s.getStringList("lore"));
+        return new GuiItem(m, s.getString("name"), s.getStringList("lore"), s.getBoolean("hide-tooltip", hideDefault));
     }
 
     private static SoundCfg parseSound(ConfigurationSection s, Logger log, String id) {
@@ -405,7 +427,18 @@ public final class ForceConfig {
         }
     }
 
-    private static ChanceTable parseChances(ConfigurationSection s, Logger log, String where) {
+    private static boolean isOnFail(String mode) {
+        String m = mode == null ? "" : mode.trim().toLowerCase(Locale.ROOT);
+        return m.equals("on-fail") || m.equals("onfail") || m.equals("conditional");
+    }
+
+    /**
+     * 단계별 확률 파싱.
+     *  onFail = false (absolute) : success/down/destroy 가 전체 시도 중 절대 확률, 나머지는 실패(유지)
+     *  onFail = true  (on-fail)  : success 는 절대 확률, down/destroy 는 "실패했을 때"의 조건부 확률.
+     *                              실패 중 destroy% 가 파괴, 남은 실패 중 down% 가 하락, 나머지는 실패(유지)
+     */
+    private static ChanceTable parseChances(ConfigurationSection s, Logger log, String where, boolean onFail) {
         ChanceTable t = new ChanceTable();
         if (s == null) return t;
         for (String key : s.getKeys(false)) {
@@ -424,14 +457,32 @@ public final class ForceConfig {
                 log.warning("[" + where + "] 단계 키를 읽을 수 없습니다: " + key);
                 continue;
             }
-            double down = c.getDouble("down", 0);
-            double destroy = c.getDouble("destroy", 0);
-            double success = c.contains("success") ? c.getDouble("success") : Math.max(0, 100 - down - destroy);
-            if (success + down + destroy > 100.0001) {
-                log.warning("[" + where + "] '" + key + "' 확률 합계가 100%를 넘습니다. (성공 > 하락 > 파괴 순으로 적용)");
+            double downIn = c.getDouble("down", 0);
+            double destroyIn = c.getDouble("destroy", 0);
+            Chance chance;
+            if (onFail) {
+                double success = clamp(c.contains("success") ? c.getDouble("success") : 100);
+                double downCond = clamp(downIn);
+                double destroyCond = clamp(destroyIn);
+                double fail = 100 - success;
+                double destroyAbs = fail * destroyCond / 100.0;
+                double downAbs = (fail - destroyAbs) * downCond / 100.0;
+                chance = new Chance(success, downAbs, destroyAbs, downCond, destroyCond);
+            } else {
+                double success = c.contains("success") ? c.getDouble("success") : Math.max(0, 100 - downIn - destroyIn);
+                if (success + downIn + destroyIn > 100.0001) {
+                    log.warning("[" + where + "] '" + key + "' 확률 합계가 100%를 넘습니다. (성공 > 하락 > 파괴 순으로 적용)");
+                }
+                double fail = Math.max(0, 100 - success);
+                double destroyOn = fail > 0 ? Math.min(100, destroyIn / fail * 100.0) : 0;
+                double rest = fail - destroyIn;
+                double downOn = rest > 0 ? Math.min(100, downIn / rest * 100.0) : 0;
+                chance = new Chance(success, downIn, destroyIn, downOn, destroyOn);
             }
-            t.ranges.add(new Range(min, max, new Chance(success, down, destroy)));
+            t.ranges.add(new Range(min, max, chance));
         }
         return t;
     }
+
+    private static double clamp(double v) { return Math.clamp(v, 0, 100); }
 }

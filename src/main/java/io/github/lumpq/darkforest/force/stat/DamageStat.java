@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.force.stat;
 
 import io.github.lumpq.darkforest.force.api.Active;
+import io.github.lumpq.darkforest.force.api.AttributeMod;
 import io.github.lumpq.darkforest.force.api.AttributeStat;
 import io.github.lumpq.darkforest.force.api.Binding;
 import io.github.lumpq.darkforest.force.api.ForceStat;
@@ -21,6 +22,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -73,6 +75,17 @@ public final class DamageStat extends ForceStat implements Listener {
         if (inst == null) return;
         AttributeStat.setModifier(inst, flatKey, AttributeModifier.Operation.ADD_NUMBER,
                 totals.getOrDefault(MELEE_FLAT, 0.0));
+    }
+
+    /** 근접 고정 수치 = 공격 피해 +N, 근접 % = 최종 공격 피해 ×(1+N%). 원거리는 attribute 가 없으므로 일반 lore 줄로 표시 */
+    @Override
+    public List<AttributeMod> vanillaMods(Active a) {
+        Attribute attr = attribute;
+        Settings s = a.settings(Settings.class);
+        if (attr == null || s.kind() != Kind.MELEE) return List.of();
+        return s.mode() == AttributeStat.Mode.FLAT
+                ? List.of(new AttributeMod(attr, AttributeModifier.Operation.ADD_NUMBER, a.value()))
+                : List.of(new AttributeMod(attr, AttributeModifier.Operation.MULTIPLY_SCALAR_1, a.value() / 100.0));
     }
 
     // 발사 순간 수치 기록

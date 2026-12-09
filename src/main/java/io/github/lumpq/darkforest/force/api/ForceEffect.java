@@ -68,7 +68,7 @@ public abstract class ForceEffect {
 
     /** yml 에 lore 설정이 없을 때의 기본 lore 설정. 외부 효과는 여기서 이름/설명을 제공하면 됩니다 */
     protected LoreSpec defaultLore() {
-        return new LoreSpec(true, id, null, null, "", 2, 1.0, List.of());
+        return new LoreSpec(true, id, null, null, "", 2, 1.0, List.of(), null, null);
     }
 
     /**
@@ -171,7 +171,7 @@ public abstract class ForceEffect {
     }
 
     private Active activeFor(String group, int max, int level) {
-        if (!enabled || level <= 0) return null;
+        if (!enabled || level <= 0 || !ForceApi.isActive()) return null;   // config.yml force.enabled: false 면 전부 꺼짐
         Binding b = bindingFor(group);
         if (b == null || !b.enabled()) return null;
         if (level < b.minLevelFor(max)) return null;

@@ -10,6 +10,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.plugin.Plugin;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -73,6 +74,16 @@ public class AttributeStat extends ForceStat {
                 totals.getOrDefault(Mode.PERCENT.name(), 0.0) / 100.0);
         setModifier(inst, flatKey, AttributeModifier.Operation.ADD_NUMBER,
                 totals.getOrDefault(Mode.FLAT.name(), 0.0));
+    }
+
+    @Override
+    public List<AttributeMod> vanillaMods(Active a) {
+        Attribute attr = attribute;
+        if (attr == null) return List.of();
+        Mode mode = (Mode) a.binding().settings();
+        return mode == Mode.PERCENT
+                ? List.of(new AttributeMod(attr, AttributeModifier.Operation.ADD_SCALAR, a.value() / 100.0))
+                : List.of(new AttributeMod(attr, AttributeModifier.Operation.ADD_NUMBER, a.value()));
     }
 
     /** "attack_speed", "generic.attack_speed", "minecraft:attack_speed" 모두 허용 */

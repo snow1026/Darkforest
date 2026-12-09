@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.force.engine;
 
 import io.github.lumpq.darkforest.force.Force;
+import io.github.lumpq.darkforest.force.api.ForceApi;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -16,7 +17,7 @@ public final class JoinListener implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        if (!Force.config().lore().refreshOnJoin()) return;
+        if (!ForceApi.isActive() || !Force.config().lore().refreshOnJoin()) return;
         Player p = e.getPlayer();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) Force.refreshInventory(p);

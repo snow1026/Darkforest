@@ -10,9 +10,14 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.title.Title;
-import org.bukkit.*;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Registry;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
@@ -52,6 +57,8 @@ public final class Force {
     private static CostConfig costs = CostConfig.EMPTY;
     private static NamespacedKey LEVEL_KEY;
     private static NamespacedKey LINE_KEY;   // 우리가 추가한 lore 블록(줄마다 평문, \n 으로 연결)을 기억해서 나중에 정확히 지움
+    private static NamespacedKey HASH_KEY;   // lore 블록 전체(번역/색/인자 포함)의 지문: 설정 변경으로 내용이 달라졌는지 확인
+    private static NamespacedKey HIDE_KEY;   // 우리가 HIDE_ATTRIBUTES 플래그를 붙였는지 (minecraft 표시 모드)
 
     private Force() {}
 
@@ -59,6 +66,8 @@ public final class Force {
         plugin = p;
         LEVEL_KEY = new NamespacedKey(p, "enhance_level");
         LINE_KEY = new NamespacedKey(p, "enhance_line");
+        HASH_KEY = new NamespacedKey(p, "enhance_hash");
+        HIDE_KEY = new NamespacedKey(p, "enhance_hide");
         reload();
     }
 
@@ -137,6 +146,7 @@ public final class Force {
         final List<Component> block = lv <= 0 ? List.of()
                 : rule != null ? LoreRenderer.build(rule, lv, item)
                 : List.of(levelLine(lv, max));
+        final boolean hide = lv > 0 && hideVanillaAttributes();
 
         item.editMeta(meta -> {
             var pdc = meta.getPersistentDataContainer();
@@ -148,13 +158,40 @@ public final class Force {
             if (lv <= 0) {
                 pdc.remove(LEVEL_KEY);
                 pdc.remove(LINE_KEY);
+                pdc.remove(HASH_KEY);
             } else {
                 pdc.set(LEVEL_KEY, PersistentDataType.INTEGER, lv);
                 pdc.set(LINE_KEY, PersistentDataType.STRING, joinPlain(block));
+                pdc.set(HASH_KEY, PersistentDataType.INTEGER, fingerprint(block, hide));
                 if (cfg.lore().top()) lore.addAll(0, block); else lore.addAll(block);
             }
             meta.lore(lore.isEmpty() ? null : lore);
+
+            // minecraft 표시 모드: 바닐라 속성 툴팁은 우리가 대신 그리므로 숨김 (우리가 붙인 플래그만 되돌림)
+            if (hide) {
+                if (!meta.hasItemFlag(ItemFlag.HIDE_ATTRIBUTES)) {
+                    meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                    pdc.set(HIDE_KEY, PersistentDataType.BYTE, (byte) 1);
+                }
+            } else if (pdc.has(HIDE_KEY, PersistentDataType.BYTE)) {
+                meta.removeItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                pdc.remove(HIDE_KEY);
+            }
         });
+    }
+
+    /** lore.stats.mode: minecraft 이고 hide-vanilla-tooltip 이 켜져 있어서 바닐라 속성 툴팁을 숨겨야 하는지 */
+    private static boolean hideVanillaAttributes() {
+        ForceConfig.LoreCfg l = cfg.lore();
+        return l.enabled() && l.stats().enabled() && l.stats().vanilla().enabled()
+                && l.stats().vanilla().hideVanillaTooltip();
+    }
+
+    /** lore 블록(번역 키/인자/색 포함)과 숨김 플래그 상태의 지문 */
+    private static int fingerprint(List<Component> block, boolean hide) {
+        int h = hide ? 1 : 0;
+        for (Component c : block) h = h * 31 + MM.serialize(c).hashCode();
+        return h;
     }
 
     /** 이 아이템의 lore 를 현재 설정으로 다시 만든다. 바뀌었으면 true */
@@ -164,9 +201,14 @@ public final class Force {
         int lv = getLevel(item);
         if (lv <= 0) return false;
         int clamped = Math.min(lv, rule.maxLevel());
-        String now = joinPlain(LoreRenderer.build(rule, clamped, item));
-        String stored = item.getItemMeta().getPersistentDataContainer().get(LINE_KEY, PersistentDataType.STRING);
-        if (clamped == lv && now.equals(stored)) return false;
+        List<Component> block = LoreRenderer.build(rule, clamped, item);
+        var pdc = item.getItemMeta().getPersistentDataContainer();
+        String stored = pdc.get(LINE_KEY, PersistentDataType.STRING);
+        Integer storedHash = pdc.get(HASH_KEY, PersistentDataType.INTEGER);
+        if (clamped == lv && joinPlain(block).equals(stored)
+                && storedHash != null && storedHash == fingerprint(block, hideVanillaAttributes())) {
+            return false;
+        }
         setLevel(item, lv);
         return true;
     }
@@ -175,13 +217,11 @@ public final class Force {
      * 플레이어 인벤토리(장비 포함)의 강화 아이템 lore 를 갱신. 바뀐 개수를 반환
      */
     public static void refreshInventory(Player p) {
-        int n = 0;
         PlayerInventory inv = p.getInventory();
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack it = inv.getItem(i);
             if (it != null && refresh(it)) {
                 inv.setItem(i, it);
-                n++;
             }
         }
     }
@@ -257,6 +297,20 @@ public final class Force {
         return Result.FAIL;
     }
 
+    /**
+     * 결과에 맞는 메시지 키. 실패 시 하락(down-on-fail)/파괴(destroy-on-fail)가 100% 인 단계에서는
+     * messages.down-guaranteed / destroy-guaranteed 가 정의돼 있으면 그 메시지를 사용
+     */
+    public static String messageKey(Result r, ForceConfig.Chance c) {
+        if (r == Result.DOWN && c.downOnFail() >= 100 - 1e-9 && cfg.messages().containsKey("down-guaranteed")) {
+            return "down-guaranteed";
+        }
+        if (r == Result.DESTROY && c.destroyOnFail() >= 100 - 1e-9 && cfg.messages().containsKey("destroy-guaranteed")) {
+            return "destroy-guaranteed";
+        }
+        return r.key();
+    }
+
     // ------------------------------------------------------------ 텍스트 / 메시지 / 사운드 / 이펙트
     public static Component mm(String s, TagResolver... resolvers) {
         return MM.deserialize(s, resolvers).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
@@ -278,6 +332,8 @@ public final class Force {
             l.add(Placeholder.unparsed("down", fmt(c.down())));
             l.add(Placeholder.unparsed("destroy", fmt(c.destroy())));
             l.add(Placeholder.unparsed("fail", fmt(c.fail())));
+            l.add(Placeholder.unparsed("down-on-fail", fmt(c.downOnFail())));
+            l.add(Placeholder.unparsed("destroy-on-fail", fmt(c.destroyOnFail())));
         }
         return TagResolver.resolver(l);
     }
@@ -319,7 +375,6 @@ public final class Force {
         } catch (RuntimeException ignored) { }
     }
 
-    // ------------------------------------------------------------ 기록
     /** config.yml logging.enhance-results: true 일 때 force/enhance-log.txt 에 한 줄 기록 (비동기) */
     public static void logEnhance(Player p, ItemStack item, int from, int to, Result result, boolean protectedUsed) {
         if (!plugin.getConfig().getBoolean("logging.enhance-results", false)) return;

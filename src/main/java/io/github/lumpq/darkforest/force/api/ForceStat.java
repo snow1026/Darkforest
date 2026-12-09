@@ -5,6 +5,7 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,4 +28,12 @@ public abstract class ForceStat extends ForceEffect {
 
     /** 투사체 발사 직후 호출 (추가 투사체 생성 등) */
     public void onLaunch(LivingEntity shooter, Projectile projectile, ItemStack weapon) { }
+
+    /**
+     * 이 능력치가 활성화됐을 때 "attribute 처럼" 제공하는 수치 기여분. lore.stats.mode: minecraft 일 때
+     * 바닐라 속성 툴팁처럼 합계를 계산하는 데 쓰입니다. attribute 와 무관한 능력치(예: 투사체 개수)는
+     * 빈 목록을 반환하면 되고, 그 능력치는 일반 줄로 표시됩니다.
+     */
+    public List<AttributeMod> vanillaMods(Active active) { return List.of(); }
 }
+

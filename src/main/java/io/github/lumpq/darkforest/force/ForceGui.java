@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.force;
 
+import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.force.api.ForceApi;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhanceEvent;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
@@ -22,6 +24,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
@@ -52,6 +55,7 @@ public class ForceGui implements Listener {
     // ------------------------------------------------------------ 열기 / 접근 제한
     /** gui.permission 과 restrictions.worlds 를 만족하는지 */
     public boolean allowed(Player p) {
+        if (!ForceApi.isActive()) return true;   // config.yml force.enabled: false
         ForceConfig.Gui g = Force.config().gui();
         if (!g.permission().isEmpty() && !p.hasPermission(g.permission())) return true;
         return !Force.config().restrictions().allows(p.getWorld().getName());
@@ -61,6 +65,10 @@ public class ForceGui implements Listener {
      * /darkforest open 용: 제한되면 메시지를 보내고 false
      */
     public void tryOpen(Player p) {
+        if (!ForceApi.isActive()) {
+            Force.send(p, "disabled", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
+            return;
+        }
         if (allowed(p)) {
             Force.send(p, "gui-denied", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
             return;
@@ -187,7 +195,9 @@ public class ForceGui implements Listener {
         if (!costs.isEmpty()) {
             List<CostConfig.CostSpec> missing = CostService.missing(costs, cctx);
             if (!missing.isEmpty()) {
-                TagResolver res = TagResolver.resolver(Force.placeholders(p, real, level, level, max, chance), Placeholder.component("missing", CostService.describe(missing)));
+                TagResolver res = TagResolver.resolver(
+                        Force.placeholders(p, real, level, level, max, chance),
+                        Placeholder.component("missing", CostService.describe(missing)));
                 Force.send(p, "not-enough-cost", res, level);
                 Force.play(p, "no-cost");
                 refresh(h, p);
@@ -243,25 +253,30 @@ public class ForceGui implements Listener {
 
         TagResolver resultRes = Force.placeholders(p, snapshot, resultLevel, level, max, chance);
         if (protection != null) {
-            TagResolver pr = TagResolver.resolver(resultRes, Placeholder.parsed("protection", protection.name()), Placeholder.unparsed("blocked", Force.costs().lines().protectNames().getOrDefault(blockedKey, blockedKey)));
+            TagResolver pr = TagResolver.resolver(resultRes,
+                    Placeholder.parsed("protection", protection.name()),
+                    Placeholder.unparsed("blocked", Force.costs().lines().protectNames().getOrDefault(blockedKey, blockedKey)));
             Force.send(p, "protected", pr, resultLevel);
             Force.play(p, "protect");
             Force.playEffect(p, "protect");
         } else {
-            Force.send(p, result.key(), resultRes, resultLevel);
+            Force.send(p, Force.messageKey(result, chance), resultRes, resultLevel);
             Force.play(p, result.key());
             Force.playEffect(p, result.key());
         }
 
         Force.logEnhance(p, snapshot, level, resultLevel, result, protection != null);
-        Force.debug(p.getName() + " " + snapshot.getType() + " " + level + " -> " + resultLevel + " " + result + (protection != null ? " (protected by " + protection.id() + ")" : ""));
-        Bukkit.getPluginManager().callEvent(new ForceEnhancedEvent(p, snapshot, rule, level, resultLevel, result, protection != null));
+        Force.debug(p.getName() + " " + snapshot.getType() + " " + level + " -> " + resultLevel + " " + result
+                + (protection != null ? " (protected by " + protection.id() + ")" : ""));
+        Bukkit.getPluginManager().callEvent(
+                new ForceEnhancedEvent(p, snapshot, rule, level, resultLevel, result, protection != null));
         refresh(h, p);
     }
 
     /** 선택한 원본이 아직 같은 아이템인지 (재질, 그룹, 내용) */
     private boolean sourceValid(Holder h, ItemStack real, ForceConfig.Rule rule) {
-        return real == null || rule == null || real.getType() != h.sourceType || h.sourceSnapshot == null || !real.isSimilar(h.sourceSnapshot);
+        return real == null || rule == null || real.getType() != h.sourceType
+                || h.sourceSnapshot == null || !real.isSimilar(h.sourceSnapshot);
     }
 
     // ------------------------------------------------------------ 화면 갱신
@@ -310,7 +325,8 @@ public class ForceGui implements Listener {
         return m;
     }
 
-    private void panel(Holder h, ForceConfig.Panel pn, int slot, ForceConfig.GuiItem gi, TagResolver res, Map<String, List<Component>> blocks) {
+    private void panel(Holder h, ForceConfig.Panel pn, int slot, ForceConfig.GuiItem gi, TagResolver res,
+                       Map<String, List<Component>> blocks) {
         if (!pn.enabled()) return;
         h.inv.setItem(slot, gi != null ? build(gi, res, blocks) : h.base[slot]);
     }
@@ -356,7 +372,22 @@ public class ForceGui implements Listener {
         it.editMeta(meta -> {
             if (gi.name() != null) meta.displayName(Force.mm(gi.name(), res));
             if (!gi.lore().isEmpty()) meta.lore(expand(gi.lore(), res, blocks));
+            if (gi.hideTooltip()) hideTooltip(meta);
         });
         return it;
+    }
+
+    private static boolean hideTooltipWarned;
+
+    /** 툴팁 숨김 (ItemMeta#setHideTooltip). 서버 버전에 메서드가 없으면 한 번만 경고하고 무시 */
+    private static void hideTooltip(ItemMeta meta) {
+        try {
+            ItemMeta.class.getMethod("setHideTooltip", boolean.class).invoke(meta, true);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            if (!hideTooltipWarned) {
+                hideTooltipWarned = true;
+                Darkforest.darkforest.getLogger().warning("[Darkforest] 이 서버 버전에서는 hide-tooltip 을 지원하지 않아 무시합니다.");
+            }
+        }
     }
 }

@@ -51,7 +51,7 @@ public final class PreviewRenderer {
         for (ForceStat stat : orderedStats(Force.config().lore().stats().order())) {
             if (!stat.enabled()) continue;
             Binding b = stat.bindingFor(rule.name());
-            if (b == null || !b.enabled() || !b.lore().shown()) continue;
+            if (b == null || !b.enabled() || b.lore().shown()) continue;
 
             Active cur = stat.active(rule, level);
             Active nxt = stat.active(rule, next);
@@ -83,7 +83,7 @@ public final class PreviewRenderer {
         for (ForceSkill skill : orderedSkills(sc.order())) {
             if (!skill.enabled()) continue;
             Binding b = skill.bindingFor(rule.name());
-            if (b == null || !b.enabled() || !b.lore().shown()) continue;
+            if (b == null || !b.enabled() || b.lore().shown()) continue;
 
             Active cur = skill.active(rule, level);
             Active nxt = skill.active(rule, next);

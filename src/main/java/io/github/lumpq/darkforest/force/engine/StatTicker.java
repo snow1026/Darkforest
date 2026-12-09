@@ -15,6 +15,10 @@ public final class StatTicker implements Runnable {
 
     @Override
     public void run() {
+        if (!ForceApi.isActive()) {   // config.yml force.enabled: false -> 적용했던 modifier 를 정리하고 대기
+            if (!touched.isEmpty()) shutdown();
+            return;
+        }
         Set<UUID> seen = new HashSet<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
             process(p, seen);

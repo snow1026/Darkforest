@@ -1,7 +1,11 @@
 package io.github.lumpq.darkforest.force.lore;
 
 import io.github.lumpq.darkforest.force.Force;
+import io.github.lumpq.darkforest.force.ForceConfig;
+import io.github.lumpq.darkforest.force.api.ForceSkill;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -19,11 +23,12 @@ import java.util.regex.Pattern;
  *  치환자 : <name> <unit> <value> <level> <max> <req> <group> <id>, 효과 설정값(<ticks> <percent> ...), 외부 등록 치환자
  *  <value:옵션>        옵션: 숫자(소수 자리수) | int | sign | pad       예) <value:1:sign>
  *  <math:'식':자리수>  식 변수: value raw level max req + 설정값(하이픈 -> 밑줄)   예) <math:'duration_ticks/20':1>
+ *  <namecolor>...</namecolor> / <valuecolor>...</valuecolor>  효과 설정(lore.color / lore.value-color)의 색을 적용
  */
-@SuppressWarnings({"PatternValidation"})
+@SuppressWarnings("PatternValidation")
 public final class LoreParser {
     private static final Pattern TAG_NAME = Pattern.compile("[a-z0-9_-]+");
-    private static final Set<String> BUILTIN = Set.of("name", "unit", "level", "max", "req", "group", "id", "value", "math", "desc");
+    private static final Set<String> BUILTIN = Set.of("name", "unit", "level", "max", "req", "group", "id", "value", "math", "desc", "namecolor", "valuecolor");
 
     private record Custom(Plugin owner, Function<LoreContext, String> fn) {}
 
@@ -71,6 +76,8 @@ public final class LoreParser {
         list.add(Placeholder.unparsed("id", ctx.effect().id()));
         list.add(valueTag(value, dec));
         list.add(mathTag(vars, dec));
+        list.add(colorTag("namecolor", nameColor(ctx)));
+        list.add(colorTag("valuecolor", valueColor(ctx)));
 
         for (Map.Entry<String, Custom> en : CUSTOM.entrySet()) {
             try {
@@ -95,6 +102,31 @@ public final class LoreParser {
             if (key.indexOf('-') >= 0) list.add(Placeholder.unparsed(key.replace('-', '_'), text));
         }
         return TagResolver.resolver(list);
+    }
+
+    private static TagResolver colorTag(String name, TextColor color) {
+        return TagResolver.resolver(name, (_, _) -> Tag.styling(color));
+    }
+
+    /** 이름 색: 효과 lore.color > force.yml (특수 능력 lore.skills.color / 능력치 lore.stats.name-color) */
+    private static TextColor nameColor(LoreContext ctx) {
+        ForceConfig.LoreCfg cfg = Force.config().lore();
+        String def = ctx.effect() instanceof ForceSkill ? cfg.skills().color() : cfg.stats().nameColor();
+        return color(ctx.spec().color(), color(def, NamedTextColor.WHITE));
+    }
+
+    /** 수치 색: 효과 lore.value-color > force.yml lore.stats.value-color */
+    private static TextColor valueColor(LoreContext ctx) {
+        ForceConfig.LoreCfg cfg = Force.config().lore();
+        return color(ctx.spec().valueColor(), color(cfg.stats().valueColor(), NamedTextColor.WHITE));
+    }
+
+    /** "light_purple", "#FF55FF" 같은 색 이름 해석. 잘못되면 def */
+    public static TextColor color(String s, TextColor def) {
+        if (s == null || s.isBlank()) return def;
+        String t = s.trim().toLowerCase(Locale.ROOT);
+        TextColor c = t.startsWith("#") ? TextColor.fromHexString(t) : NamedTextColor.NAMES.value(t);
+        return c != null ? c : def;
     }
 
     private static TagResolver valueTag(double value, int defaultDecimals) {

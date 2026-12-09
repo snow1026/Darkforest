@@ -30,9 +30,12 @@ public final class Darkforest extends JavaPlugin {
     public EndListener endListener;
     public NetherListener netherListener;
     public DragonSkills skills;
+    public static Darkforest darkforest;
 
     @Override
     public void onEnable() {
+        darkforest = this;
+
         saveDefaultConfig();   // config.yml (registry 포함)
         Force.init(this);      // force/force.yml, force/items.yml
         ForceApi.init(this);

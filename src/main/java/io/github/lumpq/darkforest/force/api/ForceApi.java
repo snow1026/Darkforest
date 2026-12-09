@@ -56,6 +56,7 @@ public final class ForceApi {
     private static final Map<String, ForceCostType> COSTS = new LinkedHashMap<>();
 
     private static Plugin plugin;
+    private static volatile boolean active = true;
     private static NamespacedKey K_GROUP, K_LEVEL, K_SKILLS, K_EXTRA;
 
     private ForceApi() {}
@@ -67,7 +68,15 @@ public final class ForceApi {
         K_SKILLS = new NamespacedKey(p, "launch_skills");
         K_EXTRA = new NamespacedKey(p, "launch_extra");
         Bukkit.getPluginManager().registerEvents(new PluginWatcher(), p);
+        refreshActive();
     }
+
+    // ------------------------------------------------------------ 전체 on/off (config.yml force.enabled)
+    /** false 면 강화 창, 능력치, 특수 능력이 전부 꺼져 바닐라로 동작합니다. (이미 강화된 아이템은 그대로 유지) */
+    public static boolean isActive() { return active; }
+
+    /** config.yml 의 force.enabled 를 다시 읽어 적용 */
+    public static void refreshActive() { active = plugin.getConfig().getBoolean("force.enabled", true); }
 
     /** 외부 플러그인이 꺼지면 그 플러그인이 등록한 효과/비용/lore 요소를 자동으로 해제 */
     private static final class PluginWatcher implements Listener {
@@ -180,6 +189,7 @@ public final class ForceApi {
     // ------------------------------------------------------------ 설정
     /** config.yml registry + force/details/... yml + costs.yml 다시 읽기 */
     public static void reloadAll() {
+        refreshActive();
         for (ForceEffect e : all()) configure(e);
         Force.reloadCosts(true);
     }

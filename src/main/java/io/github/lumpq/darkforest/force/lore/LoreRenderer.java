@@ -65,6 +65,7 @@ public final class LoreRenderer {
     private static List<Component> statLines(ForceConfig.Rule rule, int level, ItemStack item, ForceConfig.LoreCfg cfg) {
         ForceConfig.LoreCfg.Stats sc = cfg.stats();
         if (!sc.enabled()) return List.of();
+        if (sc.vanilla().enabled()) return vanillaStatLines(rule, level, item, sc);
         List<Component> out = new ArrayList<>();
         for (ForceStat stat : orderedStats(sc.order())) {
             LoreContext ctx = context(stat, rule, level, item);
@@ -74,6 +75,21 @@ public final class LoreRenderer {
             out.addAll(stat.loreLines(ctx));
         }
         if (!out.isEmpty() && !sc.header().isEmpty()) out.addFirst(header(sc.header(), rule, level));
+        return out;
+    }
+
+    /** lore.stats.mode: minecraft - 바닐라 속성 툴팁 모양 + attribute 로 표현할 수 없는 능력치는 기존 형식으로 아래에 표시 */
+    private static List<Component> vanillaStatLines(ForceConfig.Rule rule, int level, ItemStack item,
+                                                    ForceConfig.LoreCfg.Stats sc) {
+        List<Component> out = new ArrayList<>(VanillaRenderer.render(rule, level, item));
+        if (!sc.vanilla().extraLines()) return out;
+        for (ForceStat stat : orderedStats(sc.order())) {
+            LoreContext ctx = context(stat, rule, level, item);
+            if (ctx == null || ctx.locked() || !ctx.spec().shown()) continue;
+            if (!stat.vanillaMods(ctx.active()).isEmpty()) continue;
+            if (!sc.showZero() && Math.abs(ctx.rawValue()) < 1e-9) continue;
+            out.addAll(stat.loreLines(ctx));
+        }
         return out;
     }
 
