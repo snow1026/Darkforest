@@ -49,3 +49,141 @@ registry:
     food: true
     health: true
     money: true
+
+# ============================================================
+#  EnderEdit config.yml
+#  - 시간 값은 "1d2h30m10s" 형식 (d=일, h=시, m=분, s=초). 숫자만 쓰면 초 단위.
+#  - 시각 값은 꼭 따옴표로 감싸세요! ("19:00:00")  따옴표가 없으면 YAML이 숫자로 해석합니다.
+#  - 메시지는 MiniMessage 형식입니다.
+# ============================================================
+
+# ------------------------------------------------------------
+# 1) 엔드 개방 시간
+# ------------------------------------------------------------
+end-access:
+  enabled: true                  # false면 시간 제한 없이 항상 열려 있음
+  timezone: "Asia/Seoul"
+  kick-players-on-close: true    # 닫히는 순간 엔드 안에 있는 플레이어를 내보낼지
+  # enderedit.bypass 권한이 있으면 모든 제한을 무시합니다.
+  # 아래 스케줄 중 "하나라도" 열려 있으면 엔드가 열립니다. (스케줄이 비어 있으면 항상 열림)
+  schedules:
+    # 특정 날짜: 년-월-일 시:분:초 (start ~ end)
+    - type: FIXED
+      enabled: false
+      start: "2026-12-25 20:00:00"
+      end: "2026-12-25 23:00:00"
+    # 매일: 매일 time 부터 duration 동안
+    - type: DAILY
+      enabled: true
+      time: "19:00:00"
+      duration: "2h"
+    # 매주: day-of-week 요일(MONDAY~SUNDAY)의 time 부터 duration 동안
+    - type: WEEKLY
+      enabled: false
+      day-of-week: SATURDAY
+      time: "20:00:00"
+      duration: "3h"
+    # 매월: day-of-month 일(31이면 말일로 보정)의 time 부터 duration 동안
+    - type: MONTHLY
+      enabled: false
+      day-of-month: 1
+      time: "20:00:00"
+      duration: "1d"
+
+# ------------------------------------------------------------
+# 2) 엔드 접속 시 하늘에서 떨어뜨리기
+# ------------------------------------------------------------
+end-fall:
+  enabled: true
+  height: 200                    # 떨어지기 시작하는 Y좌표 (월드 최대 높이까지 자동 보정)
+  cancel-fall-damage: true       # 착지 시 낙하 데미지 무효화
+
+# ------------------------------------------------------------
+# 3) 엔더 드래곤
+# ------------------------------------------------------------
+dragon:
+  health: 400.0                  # 최대 체력 (0 이하 = 바닐라 200)
+  attack-damage: 15.0            # 드래곤 근접 공격 1회 데미지 (-1 = 바닐라). 드래곤은 공격력 속성이 없어서 피해량을 덮어씁니다.
+  respawn:
+    allowed: true                # false면 엔드 수정으로 드래곤 부활 불가
+
+  # 브레스(드래곤 파이어볼) 한 번에 n발
+  breath:
+    count: 5                     # 1이면 바닐라
+    spread-degrees: 12.0         # 발사체 사이 각도
+
+  # 스킬들 (interval-seconds 마다 발동)
+  skills:
+    lightning:                   # 플레이어 머리 위로 낙뢰
+      enabled: true
+      interval-seconds: 20
+      targets: 1                 # 한 번에 노릴 플레이어 수
+    minions:                     # 졸개 소환
+      enabled: true
+      interval-seconds: 30
+      entity: ENDERMITE
+      count: 3
+      max-alive: 12              # 월드 내 해당 몹 최대 수
+    roar:                        # 울부짖음: 밀쳐내기 + 실명
+      enabled: true
+      interval-seconds: 25
+      radius: 20.0
+      knockback: 1.5
+      blindness-seconds: 3
+    meteor:                      # 하늘에서 불덩이 낙하
+      enabled: true
+      interval-seconds: 35
+      targets: 2
+      fireballs-per-target: 3
+      spawn-height: 20.0
+      power: 1.0                 # 폭발 위력 (블록 파괴가 싫으면 0.0)
+
+# ------------------------------------------------------------
+# 4) 드래곤 처치 후 엔드 폐쇄
+# ------------------------------------------------------------
+end-close:
+  enabled: true                  # 드래곤 처치 시 엔드를 닫을지
+  delay: "10m"                   # 처치 후 몇 분/초/시간 뒤에 닫을지 (예: "30s", "10m", "1h")
+  reopen-on-respawn: true        # 드래곤이 다시 부활하면 엔드를 다시 열기
+
+# ------------------------------------------------------------
+# 5) 엔드시티
+# ------------------------------------------------------------
+end-city:
+  allow-access: true             # false면 엔드 관문 사용 불가 + 중앙섬 밖으로 못 나감
+  main-island-radius: 700        # allow-access: false 일 때 중앙에서 이 거리 밖은 출입 금지
+
+# ------------------------------------------------------------
+# 6) 네더 화염
+# ------------------------------------------------------------
+nether-fire:
+  enabled: true                  # 화염저항 효과 없으면 네더에서 불타게
+  check-interval-ticks: 20
+  ignite-ticks: 100              # 불붙는 시간(틱)
+  skip-in-water: true            # 물 속에서는 불붙이지 않음
+  # 화염저항 효과가 있으면 네더에서 화염 계열 피해(불/용암/마그마)를 완전히 무효화합니다.
+
+# ------------------------------------------------------------
+# 7) 워든 드롭
+# ------------------------------------------------------------
+warden-drop:
+  enabled: true
+  chance: 1.0                    # 0.0 ~ 1.0
+  amount: 1
+  potion-type: POTION            # POTION / SPLASH_POTION / LINGERING_POTION
+  duration: "3h"                 # 화염저항 지속 시간
+  name: "<!i><gold>워든의 화염 저항 포션"
+
+# ------------------------------------------------------------
+# 메시지
+# ------------------------------------------------------------
+messages:
+  prefix: "<gray>[<light_purple>엔더</light_purple>]</gray> "
+  end-closed: "<red>지금은 엔드에 들어갈 수 없습니다.</red> <gray>다음 개방: <white><next></white>"
+  end-closed-dragon: "<red>엔더드래곤이 처치되어 엔드가 닫혔습니다.</red>"
+  end-closed-now: "<red>엔드가 닫혔습니다!</red>"
+  kicked-out: "<yellow>엔드가 닫혀 밖으로 이동되었습니다.</yellow>"
+  end-city-denied: "<red>엔드시티는 현재 출입할 수 없습니다.</red>"
+  outer-island-denied: "<red>중앙섬 밖으로는 나갈 수 없습니다.</red>"
+  dragon-respawn-denied: "<red>엔더드래곤은 부활시킬 수 없습니다.</red>"
+  dragon-killed-closing: "<yellow>엔더드래곤이 처치되었습니다! 엔드는 <white><time></white> 후 닫힙니다.</yellow>"

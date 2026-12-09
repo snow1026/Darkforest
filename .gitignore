@@ -31,3 +31,5 @@ build
 out
 
 .gradle
+
+CHANGELOG.md

@@ -323,15 +323,20 @@ public final class Force {
     /** config.yml logging.enhance-results: true 일 때 force/enhance-log.txt 에 한 줄 기록 (비동기) */
     public static void logEnhance(Player p, ItemStack item, int from, int to, Result result, boolean protectedUsed) {
         if (!plugin.getConfig().getBoolean("logging.enhance-results", false)) return;
+
         String line = String.format("%s | %s (%s) | %s | %d -> %d | %s%s%n",
                 LocalDateTime.now().format(TS), p.getName(), p.getUniqueId(), item.getType(), from, to,
                 result, protectedUsed ? " (protected)" : "");
+
         File file = new File(plugin.getDataFolder(), LOG_FILE);
+
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
-                file.getParentFile().mkdirs();
-                Files.writeString(file.toPath(), line, StandardCharsets.UTF_8,
-                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                File parent = file.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {
+                    throw new IOException("디렉터리 생성 실패: " + parent);
+                }
+                Files.writeString(file.toPath(), line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             } catch (IOException e) {
                 plugin.getLogger().warning("강화 기록을 저장하지 못했습니다: " + e.getMessage());
             }

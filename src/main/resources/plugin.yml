@@ -13,6 +13,11 @@ commands:
     description: 다크포레스트 명령어
     usage: /<command> <reload|open|give|refresh|setlevel|info>
     aliases: [ df ]
+  ender:
+    description: EnderEdit 관리 명령어
+    usage: /enderedit <reload|status|reopen>
+    aliases: [ ee ]
+    permission: enderedit.admin
 
 permissions:
   darkforest.admin:
@@ -21,3 +26,8 @@ permissions:
   darkforest.use:
     description: /darkforest open 사용
     default: true
+  enderedit.admin:
+    default: op
+  enderedit.bypass:
+    description: 엔드 개방 시간/폐쇄/엔드시티 제한 무시
+    default: op
