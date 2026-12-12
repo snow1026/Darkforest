@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.force.cost;
 
 import io.github.lumpq.darkforest.force.Force;
+import io.github.lumpq.darkforest.pack.Pack;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -69,6 +70,13 @@ public final class CustomItems {
         String modelName = s.getString("item-model");
         if (modelName != null && !modelName.isBlank()) {
             model = NamespacedKey.fromString(modelName.toLowerCase(Locale.ROOT));
+            // pack: 리소스팩 에셋 참조. pack/<type>/<path>.png 또는 .json(3D 모델) -> item-model 을 자동으로 지정
+            //   pack: { type: item, path: force/enhance_stone }   또는 간단히   pack: force/enhance_stone
+            ConfigurationSection pk = s.getConfigurationSection("pack");
+            String packPath = pk != null ? pk.getString("path") : (s.isString("pack") ? s.getString("pack") : null);
+            if (model == null && packPath != null && !packPath.isBlank()) {
+                model = Pack.itemModel(pk != null ? pk.getString("type", "item") : "item", packPath);   // 팩이 꺼져 있으면 null (바닐라 모델 유지)
+            }
             if (model == null) throw new IllegalArgumentException("item-model 형식이 올바르지 않습니다: " + modelName);
         }
 

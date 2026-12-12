@@ -1,4 +1,6 @@
 # 가시: 근접 공격을 받으면 받은 피해의 percent % 를 공격자에게 반사
+# targets 아래 그룹은 items.yml 에서 정하며 groups 로 여러 그룹을 지정할 수 있습니다.
+# level 은 해금 단계(max 또는 숫자), enabled:false 는 해당 그룹만 비활성화합니다.
 lore:
   name: "가시"
   description:
@@ -6,4 +8,4 @@ lore:
 targets:
   chestplate:
     level: max
-    percent: 30
+    percent: 30               # 받은 최종 피해 기준 반사율(퍼센트)

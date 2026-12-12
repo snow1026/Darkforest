@@ -1,50 +1,121 @@
 package io.github.lumpq.darkforest.command;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.force.Force;
+import io.github.lumpq.darkforest.force.ForceCommand;
+import io.github.lumpq.darkforest.force.api.ForceApi;
+import io.github.lumpq.darkforest.game.ender.EndCommand;
+import io.github.lumpq.darkforest.pack.Pack;
+import io.github.lumpq.darkforest.pack.PackCommand;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
-public class DarkforestCommand implements CommandExecutor {
-    private final Darkforest plugin;
+/**
+ * /darkforest 의 최상위 명령어. 종류별 명령어를 나눠 맡깁니다.
+ *   reload [all|force|pack|end]   설정 다시 읽기 (기본 all)
+ *   force ...                     -> ForceCommand (open, give, refresh, setlevel, info)
+ *   pack ...                      -> PackCommand  (build, info, glyphs, sample, send)
+ *   end ...                       -> EndCommand   (status, reopen)
+ */
+public final class DarkforestCommand implements CommandExecutor, TabCompleter {
+    private static final List<String> SUBS = List.of("reload", "force", "pack", "end");
+    private static final List<String> RELOAD_TARGETS = List.of("all", "force", "pack", "end");
 
-    public DarkforestCommand(Darkforest plugin) {
+    private final Darkforest plugin;
+    private final ForceCommand force;
+    private final PackCommand pack;
+    private final EndCommand end;
+
+    public DarkforestCommand(Darkforest plugin, ForceCommand force, PackCommand pack, EndCommand end) {
         this.plugin = plugin;
+        this.force = force;
+        this.pack = pack;
+        this.end = end;
     }
 
     @Override
-    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String @NotNull [] args) {
-        String sub = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label, @NotNull String @NotNull [] args) {
+        String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
+        String[] rest = args.length > 0 ? Arrays.copyOfRange(args, 1, args.length) : args;
+
         switch (sub) {
-            case "reload" -> {
-                plugin.reloadConfig();
-                plugin.access.reload();
-                plugin.startTasks();
-                sender.sendMessage(Component.text("설정을 다시 불러왔습니다."));
-            }
-            case "reopen" -> {
-                plugin.access.clearDragonClosed();
-                sender.sendMessage(Component.text("드래곤 처치로 인한 엔드 폐쇄를 해제했습니다."));
-            }
-            case "status" -> {
-                String st = switch (plugin.access.state()) {
-                    case OPEN -> "열림";
-                    case SCHEDULE_CLOSED -> "닫힘 (개방 시간 아님)";
-                    case DRAGON_CLOSED -> "닫힘 (드래곤 처치)";
-                };
-                sender.sendMessage(Component.text("엔드 상태: " + st + " / 다음 개방: " + plugin.access.nextOpeningText()));
-                long at = plugin.access.closeAtMillis();
-                if (at > 0) {
-                    long left = Math.max(0, (at - System.currentTimeMillis()) / 1000);
-                    sender.sendMessage(Component.text("폐쇄 예정까지: " + left + "초"));
-                }
-            }
-            default -> sender.sendMessage(Component.text("사용법: /" + label + " <reload|status|reopen>"));
+            case "reload" -> reload(sender, label, rest);
+            case "force" -> force.handle(sender, label, rest);
+            case "pack" -> pack.handle(sender, label, rest);
+            case "end" -> end.handle(sender, label, rest);
+            default -> sender.sendMessage(Component.text(
+                    "사용법: /" + label + " <" + String.join("|", SUBS) + ">", NamedTextColor.GRAY));
         }
         return true;
+    }
+
+    private void reload(CommandSender sender, String label, String[] args) {
+        if (!sender.hasPermission("darkforest.admin")) {
+            sender.sendMessage(Component.text("권한이 없습니다.", NamedTextColor.RED));
+            return;
+        }
+        String target = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "all";
+        if (!RELOAD_TARGETS.contains(target)) {
+            sender.sendMessage(Component.text("사용법: /" + label + " reload [" + String.join("|", RELOAD_TARGETS) + "]",
+                    NamedTextColor.GRAY));
+            return;
+        }
+        boolean all = target.equals("all");
+        try {
+            // force 의 커스텀 아이템이 팩의 아이템 모델을 쓰므로 팩을 가장 먼저
+            if (all || target.equals("pack")) {
+                Pack.reload(false);
+            }
+            if (all || target.equals("force") || target.equals("end")) {
+                plugin.reloadConfig();   // config.yml (registry, 엔드/네더 설정, messages)
+            }
+            if (all || target.equals("force")) {
+                Force.reload();          // force/force.yml, force/items.yml
+                ForceApi.reloadAll();    // force/details/*, force/details/skills/*, force/costs.yml
+            }
+            if (all || target.equals("end")) {
+                plugin.access.reload();
+                plugin.startTasks();
+            }
+            sender.sendMessage(Component.text("설정을 다시 불러왔습니다. (" + target + ")", NamedTextColor.GREEN));
+        } catch (Exception e) {
+            sender.sendMessage(Component.text("설정 로드 실패: " + e.getMessage(), NamedTextColor.RED));
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command cmd,
+                                      @NotNull String alias, @NotNull String @NotNull [] args) {
+        List<String> out = new ArrayList<>();
+        if (args.length == 0) return out;
+        String first = args[0].toLowerCase(Locale.ROOT);
+
+        if (args.length == 1) {
+            for (String s : SUBS) if (s.startsWith(first)) out.add(s);
+            return out;
+        }
+        String[] rest = Arrays.copyOfRange(args, 1, args.length);
+        switch (first) {
+            case "force" -> out.addAll(force.complete(sender, rest));
+            case "pack" -> out.addAll(pack.complete(rest));
+            case "end" -> out.addAll(end.complete(sender, rest));
+            case "reload" -> {
+                if (args.length == 2) {
+                    for (String s : RELOAD_TARGETS) if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(s);
+                }
+            }
+            default -> { }
+        }
+        return out;
     }
 }

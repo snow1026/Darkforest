@@ -1,4 +1,6 @@
 # 파괴 불가: 내구도가 닳지 않음. 기본은 전체 장비, 특정 그룹만 빼려면 아래처럼 enabled: false
+# targets 아래 이름은 items.yml 그룹이며 groups 로 여러 그룹을 지정할 수 있습니다.
+# level 은 해금 단계(max 또는 숫자), enabled:false 는 지정한 그룹만 예외로 끕니다.
 lore:
   name: "부서지지 않음"
   description:
@@ -6,6 +8,6 @@ lore:
 targets:
   all:
     groups: ["*"]
-    level: max
+    level: max                 # max 대신 숫자를 넣어 특정 강화부터 적용 가능
   # sword:
   #   enabled: false

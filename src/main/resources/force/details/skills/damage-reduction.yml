@@ -1,4 +1,6 @@
 # 피해 감소: 장착 중 받는 모든 피해를 percent % 줄임 (탈것의 BODY 슬롯 포함)
+# targets 아래 그룹은 items.yml 에서 정하며 groups 로 여러 그룹에 한 번에 적용할 수 있습니다.
+# level 은 해금 단계(max = 해당 아이템의 최대 강화), enabled:false 는 해당 그룹만 끕니다.
 lore:
   name: "피해 감소"
   description:
@@ -7,4 +9,4 @@ targets:
   mount-armor:
     groups: [horse-armor, nautilus-armor]
     level: max
-    percent: 25
+    percent: 25               # 받는 피해 감소율(퍼센트). 100 이상이면 피해가 0이 됩니다.

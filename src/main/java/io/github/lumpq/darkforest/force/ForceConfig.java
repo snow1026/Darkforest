@@ -85,7 +85,7 @@ public final class ForceConfig {
     public record Gui(String title, int rows, boolean openOnAnvil, String permission, int clickCooldown,
                       int targetSlot, boolean targetClickEnhance,
                       GuiItem filler, List<Deco> decorations, GuiItem targetEmpty,
-                      TargetInfo targetInfo, Panel info, Panel anvil) {
+                      TargetInfo targetInfo, Panel info, Panel anvil, Design design) {
         public int size() { return rows * 9; }
     }
 
@@ -110,6 +110,9 @@ public final class ForceConfig {
     public record VanillaCfg(boolean enabled, boolean includeEnchantments, boolean hideVanillaTooltip,
                              boolean extraLines, boolean blankLine,
                              String headerColor, String baseColor, String plusColor, String minusColor) {}
+
+    /** gui.design: 리소스팩 배경 (pack/ui/force/<name>.png) */
+    public record Design(boolean enable, String name, boolean showTitle, int xOffset, boolean onlyWithPack) {}
 
     private static final Rule NONE = new Rule("", List.of(), List.of(), 0, new ChanceTable());
 
@@ -184,8 +187,7 @@ public final class ForceConfig {
     public static ForceConfig load(Logger log, FileConfiguration cfg, FileConfiguration items) {
         int max = Math.max(1, cfg.getInt("max-level", 10));
         String chanceMode = cfg.getString("chance-mode", "on-fail");
-        ChanceTable global = parseChances(cfg.getConfigurationSection("chances"), log, "force.yml chances",
-                isOnFail(chanceMode));
+        ChanceTable global = parseChances(cfg.getConfigurationSection("chances"), log, "force.yml chances", isOnFail(chanceMode));
 
         List<Rule> rules = new ArrayList<>();
         ConfigurationSection groups = items.getConfigurationSection("groups");
@@ -259,11 +261,16 @@ public final class ForceConfig {
             targetClick = true;
         }
 
+        ConfigurationSection dz = sec(g, "design");
+        Design design = new Design(dz.getBoolean("enable", dz.getBoolean("enabled", false)),
+                dz.getString("name", "classic").trim(), dz.getBoolean("show-title", true),
+                dz.getInt("x-offset", 0), dz.getBoolean("only-with-pack", false));
+
         Gui gui = new Gui(g.getString("title", "장비 강화"), rows, g.getBoolean("open-on-anvil", true),
                 g.getString("permission", "").trim(), Math.max(0, g.getInt("click-cooldown-ticks", 4)),
                 target, targetClick, filler, decos,
                 parseItem(g.getConfigurationSection("target-empty"), Material.LIGHT_GRAY_STAINED_GLASS_PANE, log, false),
-                targetInfo, info, anvil);
+                targetInfo, info, anvil, design);
 
         // preview
         ConfigurationSection pv = sec(cfg, "preview");

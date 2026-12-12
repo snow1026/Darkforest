@@ -8,6 +8,7 @@ import io.github.lumpq.darkforest.force.cost.CostConfig;
 import io.github.lumpq.darkforest.force.cost.CostContext;
 import io.github.lumpq.darkforest.force.cost.CostService;
 import io.github.lumpq.darkforest.force.lore.PreviewRenderer;
+import io.github.lumpq.darkforest.pack.Pack;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -94,7 +95,7 @@ public class ForceGui implements Listener {
         h.targetSlot = g.targetSlot();
         h.infoSlot = g.info().slot();
         h.anvilSlot = g.anvil().slot();
-        h.inv = Bukkit.createInventory(h, g.size(), Force.mm(g.title()));
+        h.inv = Bukkit.createInventory(h, g.size(), title(p, g));
 
         TagResolver base = Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null);
         if (g.filler() != null) {
@@ -108,6 +109,20 @@ public class ForceGui implements Listener {
         h.base = h.inv.getContents().clone();
         refresh(h, p);
         p.openInventory(h.inv);
+    }
+
+    /**
+     * 강화 창 제목. gui.design 이 켜져 있고 pack/ui/force/<name>.png 가 팩에 있으면 배경 글리프 + 제목,
+     * 아니면 일반 제목 (리소스팩이 꺼져 있거나 에셋이 없으면 자동으로 일반 제목)
+     */
+    private Component title(Player p, ForceConfig.Gui g) {
+        Component text = Force.mm(g.title());
+        ForceConfig.Design d = g.design();
+        if (!d.enable() || !Pack.enabled()) return text;
+        if (d.onlyWithPack() && !Pack.hasPack(p)) return text;
+        Component bg = Pack.background("ui", "force/" + d.name(), d.xOffset());
+        if (bg == null) return text;
+        return Component.empty().append(bg).append(d.showTitle() ? text : Component.empty());
     }
 
     @EventHandler

@@ -1,6 +1,8 @@
 # 기절: 한 번에 대상 최대 체력의 damage-percent % 이상 피해를 주면 duration-ticks 동안 기절
 #  이동속도/점프력 -100% (attribute, 포션 효과 미사용)
 #  block-actions: 기절한 대상의 공격/상호작용 차단 (이 파일 최상단 설정)
+# targets 아래 그룹은 items.yml 에서 정하며 groups 로 여러 그룹을 지정할 수 있습니다.
+# level 은 해금 단계(max 또는 숫자), enabled:false 는 해당 그룹만 끕니다.
 block-actions: true
 lore:
   name: "기절"
@@ -10,5 +12,5 @@ lore:
 targets:
   mace:
     level: max
-    damage-percent: 30
-    duration-ticks: 20
+    damage-percent: 30         # 한 번의 최종 피해가 대상 최대 체력의 이 비율 이상이면 발동
+    duration-ticks: 20         # 이동/점프 제한 시간 (20틱 = 1초)

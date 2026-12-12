@@ -123,7 +123,7 @@ public final class VanillaRenderer {
         for (ForceStat stat : ForceApi.stats()) {
             if (!stat.enabled()) continue;
             Binding b = stat.bindingFor(rule.name());
-            if (b == null || !b.enabled() || b.lore().shown()) continue;
+            if (b == null || !b.enabled() || !b.lore().shown()) continue;
             Active a = stat.active(rule, level);
             if (a == null) continue;
             List<AttributeMod> mods = stat.vanillaMods(a);

@@ -33,7 +33,7 @@ public record LoreSpec(Boolean show, String name, String line, String lockedLine
 
     private static <T> T pick(T a, T b) { return a != null ? a : b; }
 
-    public boolean shown() { return show != null && !show; }
+    public boolean shown() { return show == null || show; }
     public String unitOrEmpty() { return unit == null ? "" : unit; }
     public int decimalsOrDefault() { return decimals == null ? 2 : Math.max(0, decimals); }
     public double scaleOrOne() { return scale == null ? 1.0 : scale; }

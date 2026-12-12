@@ -1,4 +1,6 @@
 # 자동 줍기: 블록 드롭이 바로 인벤토리로 들어갑니다. (가득 차면 바닥에 드롭)
+# targets 아래 그룹은 items.yml 에서 정합니다. level: max 는 해당 아이템의 최대 강화에서 해금된다는 뜻입니다.
+# 공통 옵션: groups(여러 그룹), enabled(그룹별 on/off), slots(적용 장착 칸), lore(표시 이름/설명).
 lore:
   name: "자동 줍기"
   description:
