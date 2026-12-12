@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.pack;
 
+import java.util.Arrays;
+import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.pack.GlyphRegistry.Glyph;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -21,11 +23,16 @@ import java.util.Locale;
  *   send [플레이어]   리소스팩을 보낸다
  */
 public final class PackCommand {
-    private static final List<String> SUBS = List.of("build", "info", "glyphs", "sample", "send");
+    private static final List<String> SUBS = List.of("build", "info", "glyphs", "sample", "send", "settings");
 
     public void handle(CommandSender sender, String label, String[] args) {
         if (!sender.hasPermission("darkforest.admin")) {
             msg(sender, "권한이 없습니다.", NamedTextColor.RED);
+            return;
+        }
+        // 팩이 꺼져 있어도 다시 켤 수 있도록 enabled 검사보다 먼저 처리
+        if (args.length > 0 && args[0].equalsIgnoreCase("settings")) {
+            SettingsCommand.handle(sender, "pack", Arrays.copyOfRange(args, 1, args.length));
             return;
         }
         if (!Pack.enabled()) {
@@ -92,7 +99,10 @@ public final class PackCommand {
                 + " · 주소 " + url, NamedTextColor.GRAY);
     }
 
-    public List<String> complete(String[] args) {
+    public List<String> complete(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[0].equalsIgnoreCase("settings")) {
+            return SettingsCommand.complete(sender, "pack", Arrays.copyOfRange(args, 1, args.length));
+        }
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             for (String s : SUBS) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);

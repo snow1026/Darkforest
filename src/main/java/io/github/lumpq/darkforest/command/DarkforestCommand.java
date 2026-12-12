@@ -107,7 +107,7 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
         String[] rest = Arrays.copyOfRange(args, 1, args.length);
         switch (first) {
             case "force" -> out.addAll(force.complete(sender, rest));
-            case "pack" -> out.addAll(pack.complete(rest));
+            case "pack" -> out.addAll(pack.complete(sender, rest));
             case "end" -> out.addAll(end.complete(sender, rest));
             case "reload" -> {
                 if (args.length == 2) {

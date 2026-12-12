@@ -34,7 +34,7 @@ public final class EndListener implements Listener {
         this.access = access;
     }
 
-    private static boolean isEnd(World w) {
+    private static boolean isNotEnd(World w) {
         return w.getEnvironment() != World.Environment.THE_END;
     }
 
@@ -51,7 +51,7 @@ public final class EndListener implements Listener {
     public void onPortal(PlayerPortalEvent e) {
         if (e.getCause() != TeleportCause.END_PORTAL) return;
         Location to = e.getTo();
-        if (isEnd(to.getWorld())) return;
+        if (isNotEnd(to.getWorld())) return;
         Player p = e.getPlayer();
         if (p.hasPermission("enderedit.bypass")) return;
 
@@ -84,12 +84,12 @@ public final class EndListener implements Listener {
     public void onWorldChange(PlayerChangedWorldEvent e) {
         Player p = e.getPlayer();
         falling.remove(p.getUniqueId());
-        if (isEnd(p.getWorld())) return;
+        if (isNotEnd(p.getWorld())) return;
         var cfg = plugin.getConfig();
         if (!cfg.getBoolean("end-fall.enabled", true)) return;
 
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (!p.isOnline() || isEnd(p.getWorld())) return;
+            if (!p.isOnline() || isNotEnd(p.getWorld())) return;
             double max = p.getWorld().getMaxHeight() - 1;
             double y = Math.min(cfg.getDouble("end-fall.height", 200), max);
             Location loc = p.getLocation();
@@ -121,10 +121,10 @@ public final class EndListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPlaceCrystal(EntityPlaceEvent e) {
         if (e.getEntityType() != EntityType.END_CRYSTAL) return;
-        if (plugin.getConfig().getBoolean("dragon.respawn.allowed", true)) return;
+        if (plugin.getConfig().getBoolean("dragon.respawn.isDenied", true)) return;
         var block = e.getBlock();
         World w = block.getWorld();
-        if (isEnd(w)) return;
+        if (isNotEnd(w)) return;
 
         Location center = new Location(w, 0, 64, 0);
         var battle = w.getEnderDragonBattle();
@@ -145,7 +145,7 @@ public final class EndListener implements Listener {
         double radius = cfg.getDouble("end-city.main-island-radius", 700);
 
         for (World w : Bukkit.getWorlds()) {
-            if (isEnd(w)) continue;
+            if (isNotEnd(w)) continue;
             for (Player p : w.getPlayers()) {
                 if (p.hasPermission("enderedit.bypass")) continue;
                 if (!open && kick) {

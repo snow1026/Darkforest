@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.force;
 
+import java.util.Arrays;
+import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceApi;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
@@ -26,7 +28,7 @@ import java.util.Locale;
  *   info                                손에 든 아이템의 강화 정보(적용 중인 능력치/특수 능력) 확인
  */
 public final class ForceCommand {
-    private static final List<String> SUBS = List.of("open", "give", "refresh", "setlevel", "info");
+    private static final List<String> SUBS = List.of("open", "give", "refresh", "setlevel", "info", "settings");
     private static final List<String> AMOUNTS = List.of("1", "16", "64");
 
     private final ForceGui gui;
@@ -38,6 +40,7 @@ public final class ForceCommand {
     public void handle(CommandSender sender, String label, String[] args) {
         String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
         switch (sub) {
+            case "settings" -> SettingsCommand.handle(sender, "force", Arrays.copyOfRange(args, 1, args.length));
             case "open" -> {
                 if (!(sender instanceof Player p)) {
                     sender.sendMessage(Component.text("플레이어만 사용할 수 있습니다.", NamedTextColor.RED));
@@ -161,6 +164,9 @@ public final class ForceCommand {
     }
 
     public List<String> complete(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[0].equalsIgnoreCase("settings")) {
+            return SettingsCommand.complete(sender, "force", Arrays.copyOfRange(args, 1, args.length));
+        }
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             for (String s : SUBS) {

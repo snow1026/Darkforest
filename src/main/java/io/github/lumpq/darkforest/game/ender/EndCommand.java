@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.game.ender;
 
+import java.util.Arrays;
+import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.Darkforest;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -15,7 +17,7 @@ import java.util.Locale;
  *   reopen   드래곤 처치로 인한 엔드 폐쇄 해제
  */
 public final class EndCommand {
-    private static final List<String> SUBS = List.of("status", "reopen");
+    private static final List<String> SUBS = List.of("status", "reopen", "settings");
 
     private final Darkforest plugin;
 
@@ -26,6 +28,7 @@ public final class EndCommand {
     public void handle(CommandSender sender, String label, String[] args) {
         String sub = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
+            case "settings" -> SettingsCommand.handle(sender, "end", Arrays.copyOfRange(args, 1, args.length));
             case "status" -> status(sender);
             case "reopen" -> {
                 if (!sender.hasPermission("darkforest.admin") && !sender.hasPermission("enderedit.admin")) {
@@ -54,6 +57,9 @@ public final class EndCommand {
     }
 
     public List<String> complete(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[0].equalsIgnoreCase("settings")) {
+            return SettingsCommand.complete(sender, "end", Arrays.copyOfRange(args, 1, args.length));
+        }
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             for (String s : SUBS) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);

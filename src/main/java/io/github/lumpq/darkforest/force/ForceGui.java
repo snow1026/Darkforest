@@ -55,7 +55,7 @@ public class ForceGui implements Listener {
 
     // ------------------------------------------------------------ 열기 / 접근 제한
     /** gui.permission 과 restrictions.worlds 를 만족하는지 */
-    public boolean allowed(Player p) {
+    public boolean isDenied(Player p) {
         if (!ForceApi.isActive()) return true;   // config.yml force.enabled: false
         ForceConfig.Gui g = Force.config().gui();
         if (!g.permission().isEmpty() && !p.hasPermission(g.permission())) return true;
@@ -70,7 +70,7 @@ public class ForceGui implements Listener {
             Force.send(p, "disabled", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
             return;
         }
-        if (allowed(p)) {
+        if (isDenied(p)) {
             Force.send(p, "gui-denied", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
             return;
         }
@@ -82,7 +82,7 @@ public class ForceGui implements Listener {
     public void onAnvil(InventoryOpenEvent e) {
         if (!(e.getPlayer() instanceof Player player)) return;
         if (e.getInventory().getType() != InventoryType.ANVIL) return;
-        if (!Force.config().gui().openOnAnvil() || allowed(player)) return;
+        if (!Force.config().gui().openOnAnvil() || isDenied(player)) return;
         e.setCancelled(true);
         Bukkit.getScheduler().runTask(plugin, () -> open(player));
     }
@@ -177,7 +177,7 @@ public class ForceGui implements Listener {
 
         ItemStack real = p.getInventory().getItem(h.sourceSlot);
         ForceConfig.Rule rule = Force.ruleOf(real);
-        if (sourceValid(h, real, rule)) {
+        if (isSourceInvalid(h, real, rule)) {
             Force.send(p, "source-missing", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
             h.sourceSlot = -1;
             refresh(h, p);
@@ -289,7 +289,7 @@ public class ForceGui implements Listener {
     }
 
     /** 선택한 원본이 아직 같은 아이템인지 (재질, 그룹, 내용) */
-    private boolean sourceValid(Holder h, ItemStack real, ForceConfig.Rule rule) {
+    private boolean isSourceInvalid(Holder h, ItemStack real, ForceConfig.Rule rule) {
         return real == null || rule == null || real.getType() != h.sourceType
                 || h.sourceSnapshot == null || !real.isSimilar(h.sourceSnapshot);
     }
@@ -301,7 +301,7 @@ public class ForceGui implements Listener {
         ItemStack real = h.sourceSlot >= 0 ? p.getInventory().getItem(h.sourceSlot) : null;
         ForceConfig.Rule rule = Force.ruleOf(real);
 
-        if (sourceValid(h, real, rule)) {
+        if (isSourceInvalid(h, real, rule)) {
             h.sourceSlot = -1;
             TagResolver base = Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null);
             h.inv.setItem(h.targetSlot, g.targetEmpty() != null ? build(g.targetEmpty(), base, Map.of()) : null);
