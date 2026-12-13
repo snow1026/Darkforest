@@ -1,11 +1,11 @@
-package io.github.lumpq.darkforest.force.cost;
+package io.github.lumpq.darkforest.common.cost;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 /** type: exp-level(경험치 레벨) 또는 exp-points(경험치 포인트), amount: 필요량 */
-public final class ExpCostType implements ForceCostType {
+public final class ExpCostType implements CostType {
     public enum Unit { LEVEL, POINTS }
 
     private final Plugin owner;

@@ -1,4 +1,4 @@
-package io.github.lumpq.darkforest.force.cost;
+package io.github.lumpq.darkforest.common.cost;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
@@ -9,7 +9,7 @@ import org.bukkit.plugin.Plugin;
  * amount: 개수
  * 강화 중인 아이템 자신은 비용으로 소모되지 않고, 장착 중인 장비와 보조 손은 제외됩니다.
  */
-public record ItemCostType(Plugin owner) implements ForceCostType {
+public record ItemCostType(Plugin owner) implements CostType {
 
     @Override
     public String id() {

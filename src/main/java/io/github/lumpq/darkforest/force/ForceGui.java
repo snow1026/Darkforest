@@ -1,12 +1,15 @@
 package io.github.lumpq.darkforest.force;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.common.cost.CostContext;
+import io.github.lumpq.darkforest.common.cost.CostService;
+import io.github.lumpq.darkforest.common.cost.CostSpec;
+import io.github.lumpq.darkforest.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.force.api.ForceApi;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhanceEvent;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
-import io.github.lumpq.darkforest.force.cost.CostContext;
-import io.github.lumpq.darkforest.force.cost.CostService;
+import io.github.lumpq.darkforest.force.cost.ProtectionService;
 import io.github.lumpq.darkforest.force.lore.PreviewRenderer;
 import io.github.lumpq.darkforest.pack.Pack;
 import net.kyori.adventure.text.Component;
@@ -205,10 +208,10 @@ public class ForceGui implements Listener {
         chance = pre.getChance();
 
         // 강화 비용 확인 / 차감 (시도 시 먼저 차감하고, 결과에 따라 환급)
-        List<CostConfig.CostSpec> costs = Force.costs().costsFor(rule, target);
-        CostContext cctx = new CostContext(p, real, h.sourceSlot, rule, level, target);
+        List<CostSpec> costs = Force.costs().costsFor(rule, target);
+        CostContext cctx = new CostContext(p, real, h.sourceSlot, rule.name(), level, target);
         if (!costs.isEmpty()) {
-            List<CostConfig.CostSpec> missing = CostService.missing(costs, cctx);
+            List<CostSpec> missing = CostService.missing(costs, cctx);
             if (!missing.isEmpty()) {
                 TagResolver res = TagResolver.resolver(
                         Force.placeholders(p, real, level, level, max, chance),
@@ -218,7 +221,7 @@ public class ForceGui implements Listener {
                 refresh(h, p);
                 return;
             }
-            if (!CostService.charge(costs, cctx)) {
+            if (CostService.chargeAll(costs, cctx)) {
                 Force.send(p, "cost-failed", Force.placeholders(p, real, level, level, max, chance), level);
                 Force.play(p, "no-cost");
                 refresh(h, p);
@@ -233,8 +236,8 @@ public class ForceGui implements Listener {
         CostConfig.Protection protection = null;
         String blockedKey = null;
         if (result == Force.Result.DESTROY || result == Force.Result.DOWN) {
-            CostConfig.Protection pr = CostService.availableProtection(rule, target, result.key(), cctx);
-            if (pr != null && CostService.consumeProtection(pr, cctx)) {
+            CostConfig.Protection pr = ProtectionService.availableProtection(rule, target, result.key(), cctx);
+            if (pr != null && ProtectionService.consumeProtection(pr, cctx)) {
                 protection = pr;
                 blockedKey = result.key();
                 result = Force.Result.FAIL;
@@ -327,21 +330,19 @@ public class ForceGui implements Listener {
     }
 
     /** <chances> <costs> <stats> <skills> <protections> 로 확장될 줄들 */
-    private Map<String, List<Component>> blocks(Player p, Holder h, ItemStack real, ForceConfig.Rule rule,
-                                                int lv, int max, ForceConfig.Chance chance) {
+    private Map<String, List<Component>> blocks(Player p, Holder h, ItemStack real, ForceConfig.Rule rule, int lv, int max, ForceConfig.Chance chance) {
         Map<String, List<Component>> m = new HashMap<>();
-        List<CostConfig.CostSpec> costs = Force.costs().costsFor(rule, lv + 1);
-        CostContext cctx = new CostContext(p, real, h.sourceSlot, rule, lv, lv + 1);
+        List<CostSpec> costs = Force.costs().costsFor(rule, lv + 1);
+        CostContext cctx = new CostContext(p, real, h.sourceSlot, rule.name(), lv, lv + 1);
         m.put("chances", PreviewRenderer.chanceLines(chance, lv, max));
-        m.put("costs", CostService.lines(costs, cctx));
+        m.put("costs", CostService.lines(costs, cctx, Force.costs().lines().base()));
         m.put("stats", PreviewRenderer.statLines(rule, lv, real));
         m.put("skills", PreviewRenderer.skillLines(rule, lv, real));
-        m.put("protections", CostService.protectionLines(rule, lv + 1, chance, cctx));
+        m.put("protections", ProtectionService.protectionLines(rule, lv + 1, chance, cctx));
         return m;
     }
 
-    private void panel(Holder h, ForceConfig.Panel pn, int slot, ForceConfig.GuiItem gi, TagResolver res,
-                       Map<String, List<Component>> blocks) {
+    private void panel(Holder h, ForceConfig.Panel pn, int slot, ConfigItem gi, TagResolver res, Map<String, List<Component>> blocks) {
         if (!pn.enabled()) return;
         h.inv.setItem(slot, gi != null ? build(gi, res, blocks) : h.base[slot]);
     }
@@ -382,7 +383,7 @@ public class ForceGui implements Listener {
         return out;
     }
 
-    private static ItemStack build(ForceConfig.GuiItem gi, TagResolver res, Map<String, List<Component>> blocks) {
+    private static ItemStack build(ConfigItem gi, TagResolver res, Map<String, List<Component>> blocks) {
         ItemStack it = new ItemStack(gi.material());
         it.editMeta(meta -> {
             if (gi.name() != null) meta.displayName(Force.mm(gi.name(), res));

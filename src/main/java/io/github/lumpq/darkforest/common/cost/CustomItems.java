@@ -1,6 +1,6 @@
-package io.github.lumpq.darkforest.force.cost;
+package io.github.lumpq.darkforest.common.cost;
 
-import io.github.lumpq.darkforest.force.Force;
+import io.github.lumpq.darkforest.common.Common;
 import io.github.lumpq.darkforest.pack.Pack;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -132,13 +132,13 @@ public final class CustomItems {
                 }
                 case MARKER -> {
                     if (meta == null) return false;
-                    String v = meta.getPersistentDataContainer().get(Force.key("custom_item"), PersistentDataType.STRING);
+                    String v = meta.getPersistentDataContainer().get(Common.key("custom_item"), PersistentDataType.STRING);
                     if (!def.id().equals(v)) return false;
                 }
                 case NAME -> {
                     if (def.name() == null) break;
                     if (meta == null || !meta.hasDisplayName()) return false;
-                    String want = PLAIN.serialize(Force.mm(def.name()));
+                    String want = PLAIN.serialize(Common.mm(def.name()));
                     Component name = meta.displayName();
                     if (name != null && !want.equals(PLAIN.serialize(name))) return false;
                 }
@@ -202,8 +202,8 @@ public final class CustomItems {
     public static ItemStack create(Def def, int amount) {
         ItemStack it = new ItemStack(def.material(), Math.max(1, amount));
         it.editMeta(meta -> {
-            if (def.name() != null) meta.displayName(Force.mm(def.name()));
-            if (!def.lore().isEmpty()) meta.lore(def.lore().stream().map(Force::mm).toList());
+            if (def.name() != null) meta.displayName(Common.mm(def.name()));
+            if (!def.lore().isEmpty()) meta.lore(def.lore().stream().map(Common::mm).toList());
             if (!def.modelData().isEmpty() || !def.modelStrings().isEmpty()) {
                 CustomModelDataComponent c = meta.getCustomModelDataComponent();
                 c.setFloats(def.modelData());
@@ -213,7 +213,7 @@ public final class CustomItems {
             if (def.itemModel() != null) meta.setItemModel(def.itemModel());
             if (def.glow()) meta.setEnchantmentGlintOverride(true);
             PersistentDataContainer pdc = meta.getPersistentDataContainer();
-            pdc.set(Force.key("custom_item"), PersistentDataType.STRING, def.id());
+            pdc.set(Common.key("custom_item"), PersistentDataType.STRING, def.id());
             for (Map.Entry<NamespacedKey, String> en : def.pdc().entrySet()) {
                 pdc.set(en.getKey(), PersistentDataType.STRING, en.getValue());
             }

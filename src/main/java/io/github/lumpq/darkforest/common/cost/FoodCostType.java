@@ -1,4 +1,4 @@
-package io.github.lumpq.darkforest.force.cost;
+package io.github.lumpq.darkforest.common.cost;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
@@ -6,7 +6,7 @@ import org.bukkit.plugin.Plugin;
 /**
  * type: food, amount: 소모할 허기(배고픔 한 칸 = 2). 현재 허기가 amount 이상이어야 함
  */
-public record FoodCostType(Plugin owner) implements ForceCostType {
+public record FoodCostType(Plugin owner) implements CostType {
 
     @Override
     public String id() {

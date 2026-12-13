@@ -13,6 +13,12 @@ config-version: 2
 force:
   enabled: true
 
+# 랜덤 인챈트(인챈트 테이블 대체) 시스템 전체 사용 여부.
+#  false 로 하면 인챈트 테이블이 바닐라로 동작합니다. (이미 인챈트한 아이템의 슬롯/고정 정보는 그대로 유지)
+#  세부 설정은 enchant/enchant.yml, /darkforest reload enchant 로 즉시 적용됩니다.
+enchant:
+  enabled: true
+
 # 콘솔에 상세 디버그 로그를 출력합니다.
 debug: false
 
@@ -200,3 +206,137 @@ messages:
   outer-island-denied: "<red>중앙섬 밖으로는 나갈 수 없습니다.</red>"
   dragon-respawn-denied: "<red>엔더드래곤은 부활시킬 수 없습니다.</red>"
   dragon-killed-closing: "<yellow>엔더드래곤이 처치되었습니다! 엔드는 <white><time></white> 후 닫힙니다.</yellow>"
+
+# ============================================================
+# 8) 디스코드 인증 (JDA)
+#  - 등록 정보: plugins/Darkforest/info/users/<userName>.json
+#  - 수정 후 /darkforest reload auth
+#  - 봇 토큰은 비밀번호입니다. 이 파일을 GitHub 등에 올리지 마세요.
+# ============================================================
+auth:
+  enabled: true                  # false 면 누구나 접속 가능, 봇도 꺼짐
+  bypass-ops: false              # true 면 OP 는 등록 없이 접속 가능
+  use-username: true             # false 면 userName 없이 /등록 <minecraftName> (파일명도 마크 닉네임)
+  rename:
+    minecraft: true              # 게임 내 이름을 userName 으로 변경 (한글 이름표는 ProtocolLib 이 있을 때 변경)
+    nametag: true                # 한글 userName 을 머리 위 이름표에도 표시 (ProtocolLib 선택 설치, false 면 이름표 패킷 변경 안 함)
+    discord: true                # 디스코드 서버 닉네임을 userName 으로 변경
+  # userName 허용 형식 (정규식). 공백, 점, / \ : * ? " < > | 는 항상 불가
+  username-pattern: "^[A-Za-z0-9_가-힣]{2,16}$"
+  max-per-discord: 1             # 디스코드 계정 하나당 아바타 수 (0 = 제한 없음, 관리자는 제외)
+  # auto: 서버 online-mode 를 따름 / online: 정품 UUID / offline: 오프라인 UUID
+  # Velocity/BungeeCord 뒤에서 정품 UUID 를 전달받는 서버는 online 으로 설정하세요.
+  uuid-mode: auto
+
+  discord:
+    token: ""                    # 봇 토큰
+    guild-id: ""                 # 디스코드 서버 ID (따옴표 필수)
+    command-channel-id: ""       # 일반 사용자가 등록할 수 있는 채널 (비우면 모든 채널)
+    log-channel-id: ""           # 등록 알림 채널 (비우면 명령어를 쓴 채널)
+    register-role-ids: []        # 등록 가능한 역할 ID (비우면 모두)
+    admin-role-ids: []           # 관리 명령어 역할 ID (ADMINISTRATOR 권한자는 항상 가능)
+    registered-role-id: ""       # 등록하면 지급할 역할 (비우면 지급 안 함)
+    # 알림의 얼굴 이미지. {uuid} {minecraft} 사용 가능. 오프라인 서버는 {minecraft} 권장
+    face-url: "https://mc-heads.net/avatar/{uuid}/128"
+
+  commands:
+    prefix: "/"                  # "/" = 슬래시 명령어, "!" 등 다른 값 = 채팅 명령어
+    # 형식: "명령어이름 인수들". 이름을 바꾸거나 register 의 인수 순서를 바꿀 수 있습니다.
+    # / 방식의 명령어 이름은 소문자/한글, 공백 없이 32자 이하
+    register: "등록 {minecraft} {username}"
+    delete: "등록삭제 {username}"
+    block: "등록차단 {username}"
+    unblock: "차단해제 {username}"
+    stop: "등록정지"
+    start: "등록시작"
+
+  messages:
+    kick: "<red>연동된 아바타가 존재하지 않습니다!</red>"   # MiniMessage
+    # 아래는 일반 텍스트. {username} {minecraft} 사용 가능
+    registered: "✅ 등록되었습니다! {minecraft} → {username}"
+    embed-title: "✅ 아바타 등록 완료"
+    deleted: "{username} 의 등록을 삭제했습니다."
+    blocked-done: "{username} 을(를) 차단했습니다."
+    unblocked: "{username} 의 차단을 해제했습니다."
+    stop-done: "등록을 정지했습니다."
+    started: "등록을 다시 시작했습니다."
+    stopped: "지금은 등록이 정지되어 있습니다."
+    blocked: "차단되어 등록할 수 없습니다."
+    invalid-minecraft: "마인크래프트 닉네임 형식이 올바르지 않습니다."
+    unknown-minecraft: "존재하지 않는 마인크래프트 닉네임이거나 조회에 실패했습니다."
+    invalid-username: "사용할 수 없는 userName 입니다."
+    minecraft-taken: "이미 등록된 마인크래프트 계정입니다."
+    username-taken: "이미 사용 중인 userName 입니다."
+    discord-limit: "이 디스코드 계정은 더 등록할 수 없습니다."
+    not-found: "해당 userName 을 찾을 수 없습니다."
+    no-permission: "권한이 없습니다."
+    wrong-channel: "이 채널에서는 등록할 수 없습니다."
+    nickname-failed: "⚠ 디스코드 닉네임은 바꾸지 못했습니다. (봇 권한/역할 순서 확인, 서버 소유자는 변경 불가)"
+    role-failed: "⚠ 역할을 지급하지 못했습니다. (봇 권한/역할 순서 확인)"
+    error: "처리 중 오류가 발생했습니다. 콘솔을 확인하세요."
+
+# ============================================================
+# 9) 접속 종료 아바타 (마네킹)
+#  - 저장: plugins/Darkforest/info/avatars/<uuid>.json
+#  - 수정 후 /darkforest reload avatar
+# ============================================================
+avatar:
+  enabled: true                  # false 면 새로 만들지 않음 (남은 데이터는 접속할 때 복구)
+  registered-only: true          # 디스코드에 등록한 사람만
+  skip-gamemodes: [SPECTATOR]    # 이 게임모드로 나가면 아바타 없음
+  pose: SLEEPING                 # STANDING, SNEAKING, SWIMMING, FALL_FLYING, SLEEPING
+  immovable: true                # 밀리지 않음
+  gravity: true                  # 마네킹에 중력 적용 (false 면 떠 있는 자세 유지)
+  show-name: true                # 마네킹 위에 주인의 이름 표시
+  sync-equipment: true           # 갑옷/손에 든 아이템 표시
+  sync-health: true              # 체력 동기화
+  keep-chunk-loaded: true        # 아바타가 있는 청크 유지 (사람이 많으면 부하 증가)
+  teleport-to-avatar: true       # 접속하면 아바타 위치로 이동
+  killable: true                 # false 면 피해를 받지 않음 (/kill, 공허는 제외)
+  environment-damage: true       # false 면 낙하, 불 등은 무시하고 공격만 받음
+  despawn-unregistered: true     # 등록이 삭제된 사람의 아바타 숨김 (데이터는 보관)
+
+  death:
+    kill-on-join: true           # 아바타가 죽었으면 접속할 때 사망
+    drop-mode: AVATAR            # AVATAR: 아바타가 죽은 자리에서 드롭 / REJOIN: 접속해 죽을 때 드롭
+    no-avatar-if-dead: true      # 죽은 상태로 나가면 아바타 없음
+    respect-keep-inventory: true # 게임룰 keepInventory 가 켜져 있으면 아이템을 떨어뜨리지 않음
+    broadcast: "<red>{name} 의 아바타가 죽었습니다.</red>"   # 비우면 알리지 않음
+
+  gui:
+    enabled: true                # 우클릭으로 인벤토리 열기
+    editable: true               # false 면 보기만 가능
+    max-distance: 8              # 이보다 멀어지면 닫음 (0 = 제한 없음)
+    show-head: true              # 1번 칸의 머리
+    filler: true                 # 0, 2, 7번(머리 끄면 1번) 칸을 유리판으로
+    restrict-armor-slot: true    # 방어구 칸에는 맞는 부위만 (헬멧 → 흉갑 칸 불가)
+    binding-curse:
+      lock: true                 # 귀속 저주 아이템을 못 빼게 함
+      scope: ARMOR               # ARMOR: 방어구 칸에서만 잠금 / ALL: 어느 칸이든 잠금
+
+  hitbox:                        # 누운 자세는 판정이 작으므로 보조 판정을 추가
+    enabled: true
+    type: INTERACTION            # INTERACTION(권장) / SLIME(화살도 맞음, 평화로움이면 INTERACTION)
+    poses: [SLEEPING]            # 보조 판정을 쓸 자세
+    segments: 3                  # 몸을 따라 배치할 개수 (1~8)
+    length: 1.8                  # 몸 길이
+    width: 0.7
+    height: 0.6                  # SLIME 은 width 로 크기를 정함
+
+# ============================================================
+# 10) 게임룰 (모든 월드에 적용)
+#  - 수정 후 /darkforest reload gamerule
+# ============================================================
+gamerules:
+  enabled: true                        # false 면 게임룰을 건드리지 않음
+  sync-config: true                    # /gamerule 로 바꾸면 이 파일에도 저장
+  rules:
+    keep-inventory: false              # 인벤토리 세이브
+    spawn-phantoms: false              # 팬텀 소환
+    show-advancement-messages: false   # 도전과제 방송
+    show-death-messages: false         # 사망 메시지
+    locator-bar: false                 # 다른 플레이어 방향 표시 바
+    reduced-debug-info: true           # true = F3 좌표 숨김
+  ping-display:
+    enabled: true                      # 탭 목록 아래에 핑 표시
+    format: "<gray>핑: <green>{ping}ms</green></gray>"

@@ -1,5 +1,6 @@
 # Paper 플러그인 메타데이터입니다. 서버 플러그인 폴더의 설정 파일이 아닙니다.
 # 명령어/권한을 수정했다면 JAR를 다시 빌드하고 서버를 재시작해야 합니다.
+# Discord 봇은 Paper의 libraries 설정으로 JDA를 내려받습니다. 첫 실행 시 인터넷 연결이 필요합니다.
 name: Darkforest
 version: '${version}'
 
@@ -8,27 +9,23 @@ api-version: '26.3'
 load: POSTWORLD
 
 authors: [ Lumpq ]
-softdepend: [ Vault ]
+softdepend: [ Vault, ProtocolLib ]
+
+libraries:
+  - net.dv8tion:JDA:6.7.0
 
 commands:
   darkforest:
-    description: 다크포레스트 명령어 (reload, force, pack, end)
-    usage: /<command> <reload|force|pack|end>
-    aliases: [ df ]
-  force:
-    description: 장비 강화 명령어 (open, give, refresh, setlevel, info)
-    usage: /<command> <open|give|refresh|setlevel|info>
-  end:
-    description: 엔드 상태 확인 및 관리 명령어 (status, reopen)
-    usage: /<command> [status|reopen]
-    aliases: [ ender, enderedit, ee ]
+    description: 다크포레스트 명령어 (reload, force, enchant, pack, end, auth)
+    usage: /<command> <reload|force|enchant|pack|end|auth>
+    aliases: [ df, game, gm ]
 
 permissions:
   darkforest.admin:
     description: 설정 리로드, 아이템 지급, 강화 단계 변경 등 관리 명령어
     default: op
   darkforest.use:
-    description: /force open 으로 강화 GUI 열기
+    description: /darkforest force open 으로 강화 GUI 열기
     default: true
   enderedit.admin:
     default: op

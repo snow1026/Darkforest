@@ -1,23 +1,32 @@
 package io.github.lumpq.darkforest;
 
+import io.github.lumpq.darkforest.auth.AuthCommand;
+import io.github.lumpq.darkforest.auth.AuthListener;
+import io.github.lumpq.darkforest.auth.AuthService;
+import io.github.lumpq.darkforest.avatar.AvatarListener;
+import io.github.lumpq.darkforest.avatar.AvatarManager;
+import io.github.lumpq.darkforest.avatar.AvatarMenuListener;
 import io.github.lumpq.darkforest.command.DarkforestCommand;
+import io.github.lumpq.darkforest.common.Common;
+import io.github.lumpq.darkforest.common.cost.*;
+import io.github.lumpq.darkforest.enchant.Enchant;
+import io.github.lumpq.darkforest.enchant.EnchantCommand;
+import io.github.lumpq.darkforest.enchant.EnchantGui;
+import io.github.lumpq.darkforest.enchant.api.EnchantApi;
+import io.github.lumpq.darkforest.enchant.engine.EnchantGuardListener;
 import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.ForceCommand;
 import io.github.lumpq.darkforest.force.ForceGui;
 import io.github.lumpq.darkforest.force.api.AttributeStat;
 import io.github.lumpq.darkforest.force.api.ForceApi;
-import io.github.lumpq.darkforest.force.cost.*;
 import io.github.lumpq.darkforest.force.engine.JoinListener;
 import io.github.lumpq.darkforest.force.engine.ProjectileTagListener;
 import io.github.lumpq.darkforest.force.engine.StatTicker;
 import io.github.lumpq.darkforest.force.skill.*;
 import io.github.lumpq.darkforest.force.stat.DamageStat;
 import io.github.lumpq.darkforest.force.stat.ProjectileCountStat;
-import io.github.lumpq.darkforest.game.ender.DragonListener;
-import io.github.lumpq.darkforest.game.ender.DragonSkills;
-import io.github.lumpq.darkforest.game.ender.EndAccess;
-import io.github.lumpq.darkforest.game.ender.EndCommand;
-import io.github.lumpq.darkforest.game.ender.EndListener;
+import io.github.lumpq.darkforest.game.GameRuleModule;
+import io.github.lumpq.darkforest.game.ender.*;
 import io.github.lumpq.darkforest.game.nether.NetherListener;
 import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.pack.PackCommand;
@@ -38,19 +47,40 @@ public final class Darkforest extends JavaPlugin {
     public EndListener endListener;
     public NetherListener netherListener;
     public DragonSkills skills;
+    public AuthService auth;
+    public AvatarManager avatars;
+    public GameRuleModule gameRules;
     public static Darkforest darkforest;
 
     @Override
     public void onEnable() {
         darkforest = this;
+        Common.init(this);     // 강화/랜덤 인챈트 공용 도구
 
-        saveDefaultConfig();   // config.yml (registry 포함)
+        saveDefaultConfig();      // config.yml (registry 포함)
         Force.init(this);      // force/force.yml, force/items.yml
         ForceApi.init(this);
         registerBuiltins();
         Pack.init(this);       // pack.yml, pack/
+        EnchantApi.init(this);
+        Enchant.init(this);    // enchant/enchant.yml
+
+        // 게임룰 적용/동기화 (config.yml gamerules)
+        gameRules = new GameRuleModule(this);
+        gameRules.start();
 
         var pm = getServer().getPluginManager();
+
+        // 디스코드 인증 (config.yml auth)
+        auth = new AuthService(this);
+        auth.start();
+        pm.registerEvents(new AuthListener(auth), this);
+
+        // 접속 종료 아바타 (config.yml avatar). 인증 정보를 사용하므로 auth 다음에 시작
+        avatars = new AvatarManager(this, auth);
+        avatars.start();
+        pm.registerEvents(new AvatarListener(avatars), this);
+        pm.registerEvents(new AvatarMenuListener(avatars), this);
 
         pm.registerEvents(new ProjectileTagListener(), this);
         pm.registerEvents(new JoinListener(this), this);
@@ -71,34 +101,28 @@ public final class Darkforest extends JavaPlugin {
         pm.registerEvents(gui, this);
         pm.registerEvents(new PackListener(this), this);
 
-        // /darkforest <reload|force|pack|end>, /force, /end
+        EnchantGui enchantGui = new EnchantGui(this);
+        pm.registerEvents(enchantGui, this);
+        pm.registerEvents(new EnchantGuardListener(), this);
+
+        // /darkforest <reload|force|pack|end|auth>
         ForceCommand forceCommand = new ForceCommand(gui);
+        EnchantCommand enchantCommand = new EnchantCommand(enchantGui);
         EndCommand endCommand = new EndCommand(this);
+        AuthCommand authCommand = new AuthCommand(this, auth);
         DarkforestCommand root = new DarkforestCommand(this,
                 forceCommand,
+                enchantCommand,
                 new PackCommand(),
-                endCommand);
+                endCommand,
+                authCommand);
         PluginCommand df = getCommand("darkforest");
         if (df != null) {
             df.setExecutor(root);
             df.setTabCompleter(root);
         }
-        PluginCommand forceCmd = getCommand("force");
-        if (forceCmd != null) {
-            forceCmd.setExecutor((sender, command, label, args) -> {
-                forceCommand.handle(sender, label, args);
-                return true;
-            });
-            forceCmd.setTabCompleter((sender, command, alias, args) -> forceCommand.complete(sender, args));
-        }
-        PluginCommand endCmd = getCommand("end");
-        if (endCmd != null) {
-            endCmd.setExecutor((sender, command, label, args) -> {
-                endCommand.handle(sender, label, args);
-                return true;
-            });
-            endCmd.setTabCompleter((sender, command, alias, args) -> endCommand.complete(sender, args));
-        }
+
+        getServer().getScheduler().runTask(this, () -> Force.reloadCosts(true));
 
         startTasks();
 
@@ -111,6 +135,8 @@ public final class Darkforest extends JavaPlugin {
     @Override
     public void onDisable() {
         stopTasks();
+        if (avatars != null) avatars.shutdown();
+        if (auth != null) auth.shutdown();
         if (ticker != null) ticker.shutdown();
         ForceApi.shutdown();
         Pack.shutdown();

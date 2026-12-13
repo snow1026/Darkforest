@@ -1,12 +1,11 @@
 package io.github.lumpq.darkforest.force;
 
-import java.util.Arrays;
 import io.github.lumpq.darkforest.command.SettingsCommand;
+import io.github.lumpq.darkforest.common.cost.CustomItems;
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceApi;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
 import io.github.lumpq.darkforest.force.api.ForceStat;
-import io.github.lumpq.darkforest.force.cost.CustomItems;
 import io.github.lumpq.darkforest.force.lore.LoreParser;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -16,11 +15,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * /force ... 또는 /darkforest force ... (args 는 "force" 뒤부터)
+ * /darkforest force ... (args 는 "force" 뒤부터)
  *   open                                강화 창 열기
  *   give <플레이어> <아이템id> [수량]    costs.yml 의 커스텀 아이템 지급
  *   refresh                             손에 든 아이템의 lore 를 현재 설정으로 갱신

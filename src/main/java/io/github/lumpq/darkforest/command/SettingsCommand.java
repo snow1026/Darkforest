@@ -1,6 +1,8 @@
 package io.github.lumpq.darkforest.command;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.enchant.Enchant;
+import io.github.lumpq.darkforest.enchant.api.EnchantApi;
 import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.api.ForceApi;
 import io.github.lumpq.darkforest.game.nether.Schedule;
@@ -9,12 +11,7 @@ import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.Particle;
-import org.bukkit.Registry;
-import org.bukkit.Sound;
-import org.bukkit.World;
+import org.bukkit.*;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -30,12 +27,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,6 +40,7 @@ public final class SettingsCommand {
     private static final String CONFIG = "config.yml";
     private static final String FORCE = "force/force.yml";
     private static final String COSTS = "force/costs.yml";
+    private static final String ENCHANT = "enchant/enchant.yml";
     private static final String PACK = "pack.yml";
     private static final int MAX_SUGGESTIONS = 2000;
 
@@ -62,6 +55,7 @@ public final class SettingsCommand {
         List<Setting> l = new ArrayList<>();
         switch (category) {
             case "force" -> force(l);
+            case "enchant" -> enchant(l);
             case "end" -> end(l);
             case "pack" -> pack(l);
             default -> { }
@@ -73,8 +67,7 @@ public final class SettingsCommand {
         add(l, "enabled", CONFIG, "force.enabled", Kind.BOOL);
         add(l, "debug", CONFIG, "debug", Kind.BOOL);
         same(l, CONFIG, "logging.enhance-results", Kind.BOOL);
-        for (String id : List.of("attack-speed", "damage-boost", "mining-efficiency", "projectile-count",
-                "max-health", "armor", "move-speed")) {
+        for (String id : List.of("attack-speed", "damage-boost", "mining-efficiency", "projectile-count", "max-health", "armor", "move-speed")) {
             same(l, CONFIG, "registry.stats." + id, Kind.BOOL);
         }
         for (String id : List.of("invulnerability-ignore", "shield-delete", "shield-break", "armor-ignore", "stun",
@@ -141,6 +134,91 @@ public final class SettingsCommand {
 
         for (String k : List.of("success", "fail", "down", "destroy")) {
             num(l, COSTS, "refund." + k, Kind.DOUBLE, 0, 100);
+        }
+    }
+
+    private static void enchant(List<Setting> l) {
+        add(l, "enabled", CONFIG, "enchant.enabled", Kind.BOOL);
+        add(l, "debug", CONFIG, "debug", Kind.BOOL);
+        for (String id : List.of("item", "exp-level", "exp-points", "food", "health", "money")) {
+            add(l, "cost-type." + id, CONFIG, "registry.costs." + id, Kind.BOOL);
+        }
+
+        // 인챈트 슬롯(개수)
+        num(l, ENCHANT, "count.initial", Kind.INT, 1, 100);
+        num(l, ENCHANT, "count.max", Kind.INT, 1, 100);
+        same(l, ENCHANT, "count.fill-new-slot-immediately", Kind.BOOL);
+        choice(l, ENCHANT, "count.growth.mode", "formula", "table", "constant");
+        same(l, ENCHANT, "count.growth.formula", Kind.TEXT);
+        num(l, ENCHANT, "count.growth.constant", Kind.DOUBLE, 0, 100);
+        num(l, ENCHANT, "count.growth.default", Kind.DOUBLE, 0, 100);
+        num(l, ENCHANT, "count.growth.min", Kind.DOUBLE, 0, 100);
+        num(l, ENCHANT, "count.growth.max", Kind.DOUBLE, 0, 100);
+        for (int x = 1; x <= 10; x++) num(l, ENCHANT, "count.growth.table." + x, Kind.DOUBLE, 0, 100);
+
+        // 일반 인챈트 기본값 / 레벨 방식
+        same(l, ENCHANT, "enchants.default.enabled", Kind.BOOL);
+        num(l, ENCHANT, "enchants.default.weight", Kind.DOUBLE, 0, 100000);
+        num(l, ENCHANT, "enchants.default.min-level", Kind.INT, 1, 255);
+        num(l, ENCHANT, "enchants.default.max-level", Kind.INT, 0, 255);
+        choice(l, ENCHANT, "enchants.levels.mode", "uniform", "low", "high", "max", "weighted");
+
+        // 저주
+        same(l, ENCHANT, "curses.enabled", Kind.BOOL);
+        num(l, ENCHANT, "curses.default-chance", Kind.DOUBLE, 0, 100);
+        num(l, ENCHANT, "curses.max-per-roll", Kind.INT, 0, 50);
+        same(l, ENCHANT, "curses.count-toward-capacity", Kind.BOOL);
+        same(l, ENCHANT, "curses.permanent-lock", Kind.BOOL);
+        for (String key : new java.util.TreeSet<>(Enchant.config().curses().chances().keySet())) {
+            String shortKey = key.startsWith("minecraft:") ? key.substring("minecraft:".length()) : key;
+            num(l, ENCHANT, "curses.list." + shortKey + ".chance", Kind.DOUBLE, 0, 100);
+        }
+
+        // 비용 / 비용 증가 규칙
+        for (String sec : List.of("roll", "lock", "unlock")) {
+            choice(l, ENCHANT, sec + ".scaling.mode", "none", "add", "multiply", "power", "table", "formula");
+            choice(l, ENCHANT, sec + ".scaling.variable", "locks", "rolls", "enchants", "capacity", "max", "level", "cursed", "count");
+            num(l, ENCHANT, sec + ".scaling.step", Kind.DOUBLE, -1000000, 1000000);
+            num(l, ENCHANT, sec + ".scaling.factor", Kind.DOUBLE, 0, 1000);
+            num(l, ENCHANT, sec + ".scaling.exponent", Kind.DOUBLE, 0, 20);
+            same(l, ENCHANT, sec + ".scaling.formula", Kind.TEXT);
+            choice(l, ENCHANT, sec + ".scaling.round", "ceil", "floor", "round", "none");
+            num(l, ENCHANT, sec + ".scaling.min", Kind.DOUBLE, 0, 1000000000);
+            num(l, ENCHANT, sec + ".scaling.max", Kind.DOUBLE, 0, 1000000000);
+        }
+
+        // 고정
+        same(l, ENCHANT, "lock.enabled", Kind.BOOL);
+        num(l, ENCHANT, "lock.max-locks", Kind.INT, 0, 100);
+        same(l, ENCHANT, "lock.block-grindstone", Kind.BOOL);
+        same(l, ENCHANT, "unlock.enabled", Kind.BOOL);
+
+        // 창 / 표시
+        same(l, ENCHANT, "gui.open-on-table", Kind.BOOL);
+        num(l, ENCHANT, "gui.rows", Kind.INT, 1, 6);
+        num(l, ENCHANT, "gui.click-cooldown-ticks", Kind.INT, 0, 200);
+        same(l, ENCHANT, "gui.target-click-roll", Kind.BOOL);
+        same(l, ENCHANT, "gui.design.enable", Kind.BOOL);
+        same(l, ENCHANT, "gui.filler.enabled", Kind.BOOL);
+        same(l, ENCHANT, "gui.filler.material", Kind.MATERIAL);
+        same(l, ENCHANT, "gui.roll-button.enabled", Kind.BOOL);
+        same(l, ENCHANT, "gui.settings-button.enabled", Kind.BOOL);
+        num(l, ENCHANT, "lock-gui.books-per-row", Kind.INT, 1, 9);
+        same(l, ENCHANT, "lock-gui.back-button.enabled", Kind.BOOL);
+        same(l, ENCHANT, "lock-gui.design.enable", Kind.BOOL);
+        same(l, ENCHANT, "item-lore.enabled", Kind.BOOL);
+        choice(l, ENCHANT, "item-lore.position", "top", "bottom");
+        choice(l, ENCHANT, "restrictions.worlds.mode", "all", "whitelist", "blacklist");
+        same(l, ENCHANT, "restrictions.worlds.list", Kind.WORLDS);
+
+        for (String k : List.of("select", "invalid", "roll", "grow", "curse", "lock", "unlock", "no-cost")) {
+            sound(l, ENCHANT, "sounds." + k);
+        }
+        for (String k : List.of("roll", "grow", "curse", "lock")) {
+            same(l, ENCHANT, "effects." + k + ".particle", Kind.PARTICLE);
+            num(l, ENCHANT, "effects." + k + ".count", Kind.INT, 1, 1000);
+            num(l, ENCHANT, "effects." + k + ".spread", Kind.DOUBLE, 0, 16);
+            num(l, ENCHANT, "effects." + k + ".speed", Kind.DOUBLE, 0, 10);
         }
     }
 
@@ -240,10 +318,12 @@ public final class SettingsCommand {
         l.add(new Setting(key, file, key, Kind.CHOICE, 0, 0, List.of(choices)));
     }
 
-    private static void sound(List<Setting> l, String base) {
-        same(l, FORCE, base + ".sound", Kind.SOUND);
-        num(l, FORCE, base + ".volume", Kind.DOUBLE, 0, 10);
-        num(l, FORCE, base + ".pitch", Kind.DOUBLE, 0.5, 2);
+    private static void sound(List<Setting> l, String base) { sound(l, FORCE, base); }
+
+    private static void sound(List<Setting> l, String file, String base) {
+        same(l, file, base + ".sound", Kind.SOUND);
+        num(l, file, base + ".volume", Kind.DOUBLE, 0, 10);
+        num(l, file, base + ".pitch", Kind.DOUBLE, 0.5, 2);
     }
 
     private static void schedule(List<Setting> l, String type, String field, Kind kind) {
@@ -308,8 +388,7 @@ public final class SettingsCommand {
             apply(category);
             throw e;
         }
-        msg(sender, s.path().replace('.', ' ') + " → " + (raw.equalsIgnoreCase("none") ? "(없음)" : value)
-                + "  (저장 및 적용됨)", NamedTextColor.GREEN);
+        msg(sender, s.path().replace('.', ' ') + " → " + (raw.equalsIgnoreCase("none") ? "(없음)" : value) + "  (저장 및 적용됨)", NamedTextColor.GREEN);
     }
 
     private static void apply(String category) {
@@ -319,6 +398,11 @@ public final class SettingsCommand {
                 plugin.reloadConfig();
                 Force.reload();
                 ForceApi.reloadAll();
+            }
+            case "enchant" -> {
+                plugin.reloadConfig();
+                EnchantApi.refreshActive();
+                Enchant.reload();
             }
             case "end" -> {
                 plugin.reloadConfig();
@@ -498,8 +582,7 @@ public final class SettingsCommand {
                 if (args.length - n > 1 && s.kind() != Kind.WORLDS) return new ArrayList<>();
                 boolean contains = s.kind() == Kind.MATERIAL || s.kind() == Kind.SOUND
                         || s.kind() == Kind.PARTICLE || s.kind() == Kind.ENTITY || s.kind() == Kind.ZONE;
-                return new ArrayList<>(values(s).stream()
-                        .filter(v -> {
+                return new ArrayList<>(values(s).stream().filter(v -> {
                             String low = v.toLowerCase(Locale.ROOT);
                             return contains ? low.contains(typed) : low.startsWith(typed);
                         })

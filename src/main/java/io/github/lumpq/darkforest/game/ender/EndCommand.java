@@ -1,18 +1,18 @@
 package io.github.lumpq.darkforest.game.ender;
 
-import java.util.Arrays;
-import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.command.SettingsCommand;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * /end ... 또는 /darkforest end ...
+ * /darkforest end ...
  *   status   엔드 개방 상태 / 다음 개방 / 폐쇄 예정까지 남은 시간
  *   reopen   드래곤 처치로 인한 엔드 폐쇄 해제
  */

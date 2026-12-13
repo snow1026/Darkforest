@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.force;
 
+import io.github.lumpq.darkforest.common.Patterns;
+import io.github.lumpq.darkforest.common.gui.ConfigItem;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -10,7 +12,6 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /** force/force.yml + force/items.yml 을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
 @SuppressWarnings("PatternValidation")
@@ -72,19 +73,17 @@ public final class ForceConfig {
         }
     }
 
-    /** hideTooltip: true 면 마우스를 올려도 아이템 이름/lore 툴팁이 전혀 표시되지 않음 (필러 유리판 등에 사용) */
-    public record GuiItem(Material material, String name, List<String> lore, boolean hideTooltip) {}
-    public record Deco(List<Integer> slots, GuiItem item) {}
+    public record Deco(List<Integer> slots, ConfigItem item) {}
 
     /** 아이콘 한 개(안내 아이콘 / 모루 아이콘): 표시 여부, 위치, 클릭 시 강화 여부, 상태별 아이템 */
-    public record Panel(boolean enabled, int slot, boolean clickEnhance, GuiItem empty, GuiItem ready, GuiItem max) {}
+    public record Panel(boolean enabled, int slot, boolean clickEnhance, ConfigItem empty, ConfigItem ready, ConfigItem max) {}
 
     /** 강화 칸 아이템(복제본) lore 에 붙는 강화 정보 */
     public record TargetInfo(boolean enabled, boolean top, String separator, List<String> lines, List<String> maxLines) {}
 
     public record Gui(String title, int rows, boolean openOnAnvil, String permission, int clickCooldown,
                       int targetSlot, boolean targetClickEnhance,
-                      GuiItem filler, List<Deco> decorations, GuiItem targetEmpty,
+                      ConfigItem filler, List<Deco> decorations, ConfigItem targetEmpty,
                       TargetInfo targetInfo, Panel info, Panel anvil, Design design) {
         public int size() { return rows * 9; }
     }
@@ -227,7 +226,7 @@ public final class ForceConfig {
         int target = slot(g.getInt("target-slot", size / 2), size, size / 2, log, "gui.target-slot");
 
         ConfigurationSection f = g.getConfigurationSection("filler");
-        GuiItem filler = (f != null && f.getBoolean("enabled", true))
+        ConfigItem filler = (f != null && f.getBoolean("enabled", true))
                 ? parseItem(f, Material.GRAY_STAINED_GLASS_PANE, log, true) : null;
 
         List<Deco> decos = new ArrayList<>();
@@ -388,9 +387,7 @@ public final class ForceConfig {
     private static String nz(String s) { return s == null || s.isBlank() ? null : s; }
 
     private static Pattern glob(String s) {
-        String regex = Arrays.stream(s.trim().toUpperCase(Locale.ROOT).split("\\*", -1))
-                .map(Pattern::quote).collect(Collectors.joining(".*"));
-        return Pattern.compile(regex);
+        return Patterns.glob(s);
     }
 
     private static int slot(int v, int size, int fallback, Logger log, String path) {
@@ -410,15 +407,8 @@ public final class ForceConfig {
     }
 
     /** hideDefault: 설정에 hide-tooltip 이 없을 때의 기본값 (필러/장식은 true, 나머지는 false) */
-    private static GuiItem parseItem(ConfigurationSection s, Material def, Logger log, boolean hideDefault) {
-        if (s == null) return null;
-        String name = s.getString("material", def.name());
-        Material m = Material.matchMaterial(name);
-        if (m == null || m.isAir() || !m.isItem()) {
-            log.warning("[force.yml] 알 수 없는 material: " + name + " (" + def + " 사용)");
-            m = def;
-        }
-        return new GuiItem(m, s.getString("name"), s.getStringList("lore"), s.getBoolean("hide-tooltip", hideDefault));
+    private static ConfigItem parseItem(ConfigurationSection s, Material def, Logger log, boolean hideDefault) {
+        return ConfigItem.parse(s, def, log, hideDefault, "force.yml");
     }
 
     private static SoundCfg parseSound(ConfigurationSection s, Logger log, String id) {

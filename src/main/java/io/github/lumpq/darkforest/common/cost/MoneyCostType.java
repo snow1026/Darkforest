@@ -1,4 +1,4 @@
-package io.github.lumpq.darkforest.force.cost;
+package io.github.lumpq.darkforest.common.cost;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -13,7 +13,7 @@ import java.util.Locale;
  * type: money, amount: 금액. Vault 경제 플러그인이 있어야 합니다. (Vault 를 컴파일 의존성으로 두지 않고 리플렉션으로 호출)
  * Vault 가 없으면 이 비용은 항상 지불 불가로 처리됩니다.
  */
-public record MoneyCostType(Plugin owner) implements ForceCostType {
+public record MoneyCostType(Plugin owner) implements CostType {
 
     @Override
     public String id() {

@@ -1,8 +1,9 @@
 package io.github.lumpq.darkforest.force.api;
 
+import io.github.lumpq.darkforest.common.cost.CostRegistry;
+import io.github.lumpq.darkforest.common.cost.CostType;
 import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.ForceConfig;
-import io.github.lumpq.darkforest.force.cost.ForceCostType;
 import io.github.lumpq.darkforest.force.lore.LoreContext;
 import io.github.lumpq.darkforest.force.lore.LoreParser;
 import io.github.lumpq.darkforest.force.lore.LoreRenderer;
@@ -53,7 +54,6 @@ public final class ForceApi {
 
     private static final Map<String, ForceStat> STATS = new LinkedHashMap<>();
     private static final Map<String, ForceSkill> SKILLS = new LinkedHashMap<>();
-    private static final Map<String, ForceCostType> COSTS = new LinkedHashMap<>();
 
     private static Plugin plugin;
     private static volatile boolean active = true;
@@ -88,7 +88,7 @@ public final class ForceApi {
 
     public static void shutdown() {
         for (ForceEffect e : all()) unregister(e);
-        COSTS.clear();
+        CostRegistry.clear();
     }
 
     // ------------------------------------------------------------ 간편 조회 (아이템 강화 정보)
@@ -131,7 +131,7 @@ public final class ForceApi {
 
     public static void unregisterAll(Plugin owner) {
         for (ForceEffect e : all()) if (e.owner() == owner) unregister(e);
-        boolean costs = COSTS.values().removeIf(c -> c.owner() == owner);
+        boolean costs = CostRegistry.unregisterAll(owner);
         LoreParser.unregisterAll(owner);
         LoreRenderer.unregisterAll(owner);
         if (costs && Force.config() != null) Force.reloadCosts(false);
@@ -149,28 +149,24 @@ public final class ForceApi {
     public static ForceSkill skill(String id) { return SKILLS.get(id); }
 
     // ------------------------------------------------------------ 강화 비용 종류
-    /** costs.yml 의 type 으로 쓸 수 있는 비용 종류를 등록 (예: 다른 플러그인의 포인트, 재화 등) */
-    public static void registerCostType(ForceCostType type) {
-        if (COSTS.containsKey(type.id())) {
-            throw new IllegalArgumentException("이미 등록된 강화 비용 종류: " + type.id());
-        }
-        COSTS.put(type.id(), type);
+    /**
+     * costs.yml 의 type 으로 쓸 수 있는 비용 종류를 등록 (예: 다른 플러그인의 포인트, 재화 등).
+     * 같은 등록소를 랜덤 인챈트(enchant/enchant.yml)도 사용하므로 두 시스템에서 모두 쓸 수 있습니다.
+     */
+    public static void registerCostType(CostType type) {
+        CostRegistry.register(type);
         if (Force.config() != null) Force.reloadCosts(false);
     }
 
     public static void unregisterCostType(String id) {
-        if (COSTS.remove(id) != null && Force.config() != null) Force.reloadCosts(false);
+        if (CostRegistry.unregister(id) && Force.config() != null) Force.reloadCosts(false);
     }
 
-    public static ForceCostType costType(String id) { return COSTS.get(id); }
-    public static Collection<ForceCostType> costTypes() { return Collections.unmodifiableCollection(COSTS.values()); }
+    public static CostType costType(String id) { return CostRegistry.get(id); }
+    public static Collection<CostType> costTypes() { return CostRegistry.all(); }
 
     /** config.yml registry.costs 에서 켜져 있는지 */
-    public static boolean costEnabled(ForceCostType type) {
-        FileConfiguration main = plugin.getConfig();
-        boolean def = type.owner() == plugin || main.getBoolean("registry.auto-enable-external", true);
-        return main.getBoolean("registry.costs." + type.id(), def);
-    }
+    public static boolean costEnabled(CostType type) { return CostRegistry.enabled(type); }
 
     // ------------------------------------------------------------ lore 확장
     /** lore 템플릿에서 <name> 으로 쓸 수 있는 치환자를 등록 (반환 문자열은 MiniMessage 로 해석됨) */

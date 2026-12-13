@@ -163,7 +163,7 @@ preview:
 gui:
   title: "<dark_gray>장비 강화"
   rows: 3                    # GUI 줄 수 (1~6). 슬롯 번호는 0부터 시작하며 전체 슬롯 수는 rows * 9
-  open-on-anvil: true        # true: 모루를 열면 강화 창 / false: 바닐라 모루 (강화 창은 /darkforest open)
+  open-on-anvil: true        # true: 모루를 열면 강화 창 / false: 바닐라 모루 (강화 창은 /darkforest force open)
   permission: ""             # 비우면 누구나 사용. 예) "darkforest.use" 가 없으면 바닐라 모루가 열림
   click-cooldown-ticks: 4    # 강화 버튼 연타 방지 (20틱 = 1초)
   target-slot: 13            # 강화할 아이템 복제본이 올라가는 칸 (0부터; rows * 9 범위 안이어야 함)
@@ -307,5 +307,5 @@ messages:
     chat: "<red>강화 비용을 지불하지 못했습니다."
   gui-denied:
     chat: "<red>이 곳에서는 강화 창을 사용할 수 없습니다."
-  disabled:              # config.yml force.enabled: false 일 때 /darkforest open
+  disabled:              # config.yml force.enabled: false 일 때 /darkforest force open
     chat: "<red>강화 시스템이 비활성화되어 있습니다."

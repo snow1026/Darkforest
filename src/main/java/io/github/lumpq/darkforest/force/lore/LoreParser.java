@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.force.lore;
 
+import io.github.lumpq.darkforest.common.math.Expr;
 import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.ForceConfig;
 import io.github.lumpq.darkforest.force.api.ForceSkill;

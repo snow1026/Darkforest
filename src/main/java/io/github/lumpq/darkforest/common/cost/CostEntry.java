@@ -1,6 +1,6 @@
-package io.github.lumpq.darkforest.force.cost;
+package io.github.lumpq.darkforest.common.cost;
 
-/** costs.yml 의 비용 항목 하나. ForceCostType#parse 가 만들어 반환합니다. */
+/** costs.yml 의 비용 항목 하나. CostType#parse 가 만들어 반환합니다. */
 public interface CostEntry {
     /** 비용 종류 id (예: item, exp-level) */
     String type();

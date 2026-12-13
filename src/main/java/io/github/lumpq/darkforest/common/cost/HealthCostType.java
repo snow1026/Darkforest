@@ -1,4 +1,4 @@
-package io.github.lumpq.darkforest.force.cost;
+package io.github.lumpq.darkforest.common.cost;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
@@ -8,7 +8,7 @@ import java.util.Locale;
 /**
  * type: health, amount: 소모할 체력(2 = 하트 1칸). 지불 후에도 살아 있어야 하므로 현재 체력이 amount 보다 커야 함
  */
-public record HealthCostType(Plugin owner) implements ForceCostType {
+public record HealthCostType(Plugin owner) implements CostType {
 
     @Override
     public String id() {

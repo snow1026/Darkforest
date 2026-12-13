@@ -10,6 +10,8 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    compileOnly("net.dv8tion:JDA:6.7.0")
+    compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
     testImplementation("io.papermc.paper:paper-api:26.3.build.+")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
 }

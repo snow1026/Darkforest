@@ -1,0 +1,433 @@
+# ============================================================================
+#  랜덤 인챈트 설정 (enchant/enchant.yml)
+# ----------------------------------------------------------------------------
+#  - 인챈트 테이블(마법 부여대)을 열면 이 설정으로 꾸민 "랜덤 인챈트 창"이 대신 열립니다.
+#  - 창에서 내 인벤토리의 아이템을 클릭 → 가운데 칸에 올라가고, 그 아이템을 클릭하면 인챈트가 무작위로 부여됩니다.
+#  - "설정(고정)" 버튼 → 아이템의 인챈트를 인챈트북으로 보여 주고, 클릭하면 그 인챈트를 고정합니다.
+#    고정된 인챈트는 다시 굴려도 바뀌지 않습니다. 저주 인챈트가 나오면 영구 고정됩니다.
+#  - 모든 문구는 MiniMessage 형식입니다.  예) "<gold>안녕</gold>"
+#  - 슬롯 번호는 0부터 시작합니다. (줄 수 * 9 범위 안, 한 줄은 9칸)
+#  - 설정을 바꾼 뒤 /darkforest reload enchant (또는 reload) 로 다시 읽습니다.
+#  - 게임 안에서도 /darkforest enchant settings <항목> [값] 으로 주요 값을 바꿀 수 있습니다.
+#  - 비용 종류(type)는 force/costs.yml 과 같습니다: item | exp-level | exp-points | food | health | money(Vault)
+#    + 외부 플러그인이 등록한 종류. force/costs.yml 의 items: 에 정의한 커스텀 아이템 id 도 그대로 쓸 수 있습니다.
+#  - 수식에서 쓸 수 있는 연산: + - * / % ^(거듭제곱) ( )  비교 < <= > >= == !=  논리 && || !
+#    함수: min max pow sqrt cbrt abs floor ceil round(값,자리수) sign log(자연로그) log10 log2 exp sin cos tan
+#          mod hypot clamp(값,최소,최대) if(조건,참값,거짓값)   상수: pi e
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+#  1) 접근 제한
+# ----------------------------------------------------------------------------
+# 랜덤 인챈트 시스템 전체 on/off 는 config.yml 의 enchant.enabled 에서 합니다.
+restrictions:
+  worlds:
+    mode: all            # all(제한 없음) | whitelist(list 의 월드에서만) | blacklist(list 의 월드에서는 사용 불가)
+    list: []             # 월드 이름 목록. 예) [world, world_nether]
+
+# ----------------------------------------------------------------------------
+#  2) 인챈트할 수 있는 아이템
+# ----------------------------------------------------------------------------
+#  include 에 맞고 exclude 에 맞지 않는 아이템만 올릴 수 있습니다. (* 는 임의 문자열, 재질 이름 기준)
+#  그리고 그 아이템에 붙일 수 있는 인챈트가 하나라도 있어야 합니다.
+items:
+  include: ["*"]
+  exclude:
+    - BOOK
+    - ENCHANTED_BOOK
+    # - "*_HELMET"         # 예) 모든 투구 제외
+    # - ELYTRA
+
+# ----------------------------------------------------------------------------
+#  3) 인챈트 개수(슬롯)
+# ----------------------------------------------------------------------------
+#  아이템마다 "인챈트 슬롯"을 가지고 있고 처음에는 initial(기본 1)개입니다. 굴릴 때마다
+#  "슬롯이 1칸 늘어날 확률 y(%)" 를 계산해 성공하면 슬롯이 1 늘고, 늘어난 슬롯은 다음 굴리기부터 채워집니다.
+#  슬롯은 최대 max 개까지 늘어납니다.
+count:
+  initial: 1                         # 처음 슬롯 수 (= 처음에는 반드시 인챈트 1개)
+  max: 8                             # 최대 슬롯 수 (/darkforest enchant setmax <수> 로도 변경)
+  fill-new-slot-immediately: false   # true: 슬롯이 늘어난 순간 바로 인챈트 1개를 더 붙임 (처음 1개 규칙이 깨질 수 있음)
+
+  # 슬롯이 늘어날 확률 y(%) 를 정합니다. 기본값은 항상 10% 고정입니다.
+  # 필요하면 formula(수식) 또는 table(표)로 변경할 수 있습니다. x = 현재 슬롯 수
+  growth:
+    mode: constant                   # formula(수식) | table(표) | constant(고정 확률)
+
+    # [formula] y = f(x).  사용할 수 있는 변수:
+    #   x(=capacity) 현재 슬롯 수, max 최대 슬롯 수, rolls 이 아이템을 굴린 횟수,
+    #   locks 사용자가 고정한 개수, enchants 지금 붙어 있는 인챈트 수
+    # 예) y = 100 / 2^x   →  x=1: 50%, x=2: 25%, x=3: 12.5%, x=4: 6.25% (mode: formula 일 때만 적용)
+    formula: "100 / pow(2, x)"
+    # 다른 예)  "60 * pow(0.5, x - 1)"  → 60, 30, 15, 7.5 ...
+    #           "max(5, 70 - 15 * x)"   → 55, 40, 25, 10, 5 ...  (직선으로 줄다가 최소 5%)
+    #           "100 / (x * x)"         → 100, 25, 11.1, 6.25 ...
+    #           "if(x < 3, 50, 10)"     → 2슬롯까지 50%, 그 뒤 10%
+
+    # [table] x 에 해당하는 값을 직접 지정. 표에 없는 x 는 "더 작은 x 중 가장 가까운 값"을 사용하고,
+    #         그런 값도 없으면 default 를 사용합니다.
+    table:
+      1: 50
+      2: 25
+      3: 12.5
+      4: 6.25
+    # [constant] 항상 같은 확률
+    constant: 10
+    default: 0                       # table 에서 값을 찾지 못했을 때
+    min: 0                           # 계산 결과 하한(%)
+    max: 100                         # 계산 결과 상한(%)
+
+# ----------------------------------------------------------------------------
+#  4) 일반 인챈트 목록 / 가중치 / 레벨
+# ----------------------------------------------------------------------------
+#  굴릴 때 붙일 수 있는 인챈트 중에서 weight(가중치)에 비례해 뽑습니다. 기본값은 모두 같은 확률입니다.
+#  레벨은 최소~최대 사이에서 균등하게 무작위로 정합니다. (같은 인챈트/충돌하는 인챈트는 중복되지 않음)
+enchants:
+  # 목록에 따로 적지 않은 모든 인챈트에 적용되는 기본값
+  default:
+    enabled: true        # false 면 굴려도 나오지 않음
+    weight: 1            # 뽑힐 가중치 (기본: 모든 인챈트 동일, 0 이하 = 나오지 않음)
+    min-level: 1         # 최소 레벨
+    max-level: 0         # 최대 레벨 (0 = 바닐라 최대 레벨 그대로, 바닐라보다 큰 값도 가능)
+  # 인챈트별 설정. 키는 인챈트 id (minecraft: 는 생략 가능, 다른 플러그인 인챈트는 "네임스페이스:이름")
+  # 적지 않은 항목은 default 를 따릅니다.
+  list:
+    # mending:      { weight: 2 }                    # 예) 수선만 드물게 나오게 설정
+    # sharpness:   { weight: 12, max-level: 6 }      # 날카로움: 더 잘 나오고 최대 6레벨까지
+    # unbreaking:  { min-level: 2 }
+    # fortune:     { enabled: false }                # 행운은 나오지 않게
+
+  # 레벨을 정하는 방식 (기본: 최소~최대 균등 랜덤)
+  levels:
+    mode: uniform        # uniform(최소~최대 균등) | low(낮은 레벨 위주) | high(높은 레벨 위주)
+                         # | max(항상 최대 레벨) | weighted(설정한 weights 표 사용)
+
+# ----------------------------------------------------------------------------
+#  5) 저주 인챈트
+# ----------------------------------------------------------------------------
+#  저주는 일반 인챈트와 별개로, "굴릴 때마다 저주 하나하나가 각각 chance(%) 확률"로 붙습니다.
+#  붙은 저주는 영구 고정되어 이후 어떤 방법으로도 굴려서 바꿀 수 없습니다.
+curses:
+  enabled: true
+  default-chance: 0.1                # 아래 list 에 없는 저주(키가 _curse 로 끝나는 인챈트)의 확률(%)
+  list:                              # 저주별 확률(%). 0.1 = 0.1%
+    binding_curse:   { chance: 0.1 } # 귀속의 저주
+    vanishing_curse: { chance: 0.1 } # 소실의 저주
+  max-per-roll: 0                    # 한 번 굴릴 때 붙을 수 있는 저주 최대 개수 (0 = 제한 없음)
+  count-toward-capacity: false       # true: 저주도 인챈트 슬롯을 차지함
+  permanent-lock: true               # true: 붙은 저주를 영구 고정 (false 면 일반 고정처럼 동작)
+
+# ----------------------------------------------------------------------------
+#  6) 굴리기 비용
+# ----------------------------------------------------------------------------
+#  costs 목록: 비용 항목들. amount 는 숫자 또는 수식입니다.
+#  수식 변수: rolls(이 아이템을 굴린 횟수) locks(사용자가 고정한 수) enchants(붙은 인챈트 수)
+#             capacity(슬롯 수) max(최대 슬롯) cursed(영구 고정된 저주 수)
+#  항목에 scale: false 를 쓰면 아래 scaling(증가 규칙)을 적용하지 않습니다.
+roll:
+  costs:
+    - { type: item, material: LAPIS_LAZULI, amount: 1 }
+    - { type: exp-level, amount: 1 }
+    # - { type: item, item: enhance-stone, amount: 1 }          # force/costs.yml 의 커스텀 아이템
+    # - { type: money, amount: "100 + rolls * 50", scale: false }  # Vault 돈, 굴릴수록 +50
+  scaling:                           # 굴린 횟수에 따라 비용 증가 (아래 "비용 증가 방식" 설명 참고)
+    mode: none
+
+# ----------------------------------------------------------------------------
+#  7) 인챈트 고정(잠금)
+# ----------------------------------------------------------------------------
+lock:
+  enabled: true                      # false 면 설정(고정) 버튼이 동작하지 않음
+  max-locks: 0                       # 사용자가 고정할 수 있는 최대 개수 (0 = 제한 없음)
+  block-grindstone: true             # 고정된 인챈트가 있는 아이템은 숫돌로 인챈트를 지울 수 없게 막음
+
+  # 고정 비용. amount 에는 level(그 인챈트의 레벨) 도 쓸 수 있습니다.
+  costs:
+    - { type: exp-level, amount: 5 }
+    # - { type: item, material: DIAMOND, amount: "level" }      # 인챈트 레벨만큼 다이아몬드
+  # 고정할 때마다 다음 고정 비용이 늘어나게 하는 규칙
+  #  mode      : none(증가 없음) | add(덧셈) | multiply(배수) | power(제곱) | table(표) | formula(수식)
+  #  variable  : 증가 기준이 되는 값 (locks | rolls | enchants | capacity | max | level | cursed), 기본 locks 권장
+  #  add       : amount + step * count                      (step: 한 번마다 늘어나는 양)
+  #  multiply  : amount * factor ^ count                    (factor: 한 번마다 곱해지는 배수)
+  #  power     : amount * (count + 1) ^ exponent            (exponent: 2 면 1배, 4배, 9배, 16배 ...)
+  #  table     : amount * table[count]                      (table 의 범위를 넘으면 마지막 값)
+  #  formula   : 직접 쓴 식. amount(기본 비용), count(variable 값) 와 위의 모든 변수 사용 가능
+  #  round     : ceil(올림) | floor(내림) | round(반올림) | none
+  #  min / max : 최종 비용 하한/상한 (0 이하 = 제한 없음)
+  #
+  #  예) 5, 10, 20, 40 ... 레벨   →  mode: multiply, factor: 2
+  #      5, 8, 11, 14 ... 레벨    →  mode: add, step: 3
+  #      5, 20, 45, 80 ... 레벨   →  mode: power, exponent: 2
+  #      5, 7, 14, 14 ... 레벨    →  mode: table, table: [1, 1.5, 3]
+  #      수식 예                  →  mode: formula, formula: "amount + locks * 3 + level * 2"
+  scaling:
+    mode: multiply
+    variable: locks
+    factor: 2
+    round: ceil
+    min: 0
+    max: 0
+    # step: 3
+    # exponent: 2
+    # table: [1, 1.5, 3]
+    # formula: "amount + locks * 3 + level * 2"
+
+# ----------------------------------------------------------------------------
+#  8) 고정 해제 (기본: 사용 안 함)
+# ----------------------------------------------------------------------------
+#  저주(영구 고정)는 해제할 수 없습니다. 사용자가 건 고정만 해제할 수 있습니다.
+unlock:
+  enabled: false
+  costs:
+    - { type: exp-level, amount: 10 }
+  scaling:
+    mode: none
+
+# ----------------------------------------------------------------------------
+#  9) 비용 표시 줄 (창의 lore 에 들어갈 <costs> 자리)
+#     치환자: <name> <amount> <unit> <have>(보유량) <status> <type>
+# ----------------------------------------------------------------------------
+lines:
+  header: "<gray>필요 비용:"
+  format: "<gray>- <name> <white><amount><unit> <status>"
+  free: "<gray>필요 비용: <green>무료"
+  status-ok: "<green>✔"
+  status-no: "<red>✘"
+
+# ----------------------------------------------------------------------------
+#  10) 인챈트 이름 표시 형식 (창과 아이템 lore 에서 공통으로 사용)
+#      치환자: <enchant>(인챈트 이름) <level>(로마 숫자, 레벨 1짜리 인챈트는 비어 있음) <level-number>(숫자)
+# ----------------------------------------------------------------------------
+display:
+  normal: "<gray><enchant> <level>"
+  curse: "<red><enchant>"
+  locked-mark: "<gold>[고정]"        # 사용자가 고정한 인챈트 앞에 붙는 표시 (창의 <enchants> 줄)
+  permanent-mark: "<dark_red>[영구]"  # 저주(영구 고정) 앞에 붙는 표시
+
+# ----------------------------------------------------------------------------
+#  11) 아이템 lore (인챈트를 굴린 아이템에 붙는 안내 줄)
+#      lines 의 <lock-list> 줄은 고정된 인챈트 목록으로 바뀝니다.
+#      치환자: <enchants>(붙은 인챈트 수) <capacity>(슬롯) <max>(최대 슬롯) <rolls>(굴린 횟수) <locked>(고정 수)
+# ----------------------------------------------------------------------------
+item-lore:
+  enabled: true
+  position: bottom                   # top | bottom
+  lines:
+    - "<gray>인챈트 슬롯: <white><enchants></white>/<capacity> <dark_gray>(최대 <max>)"
+    - "<lock-list>"
+  lock-line: "<gold>[고정] <enchant> <level>"
+  permanent-line: "<dark_red>[영구 고정] <enchant>"
+
+# ----------------------------------------------------------------------------
+#  12) 랜덤 인챈트 창 (메인)
+# ----------------------------------------------------------------------------
+#  모든 GUI 아이템에서 쓸 수 있는 공통 옵션: material, name, lore, hide-tooltip
+#   hide-tooltip: true 면 마우스를 올려도 이름/lore 툴팁이 전혀 표시되지 않습니다.
+#                 생략하면 filler / decorations 는 true, 나머지는 false
+gui:
+  title: "<dark_gray>랜덤 인챈트"
+  rows: 4                    # 줄 수 (1~6). 4줄: 2번째 줄 가운데 = 아이템, 그 바로 아래(3번째 줄 가운데) = 설정 버튼
+  open-on-table: true        # true: 인챈트 테이블을 열면 이 창이 열림 / false: 바닐라 인챈트 테이블 (창은 /darkforest enchant open)
+  permission: ""             # 비우면 누구나 사용. 예) "darkforest.use" 가 없으면 바닐라 인챈트 테이블이 열림
+  click-cooldown-ticks: 4    # 연타 방지 (20틱 = 1초)
+  target-slot: 13            # 인챈트할 아이템이 올라가는 칸. 3~4줄 가운데 = 13
+  target-click-roll: true    # 올라간 아이템을 클릭하면 인챈트를 굴림
+
+  # 리소스팩 배경 (pack/ui/enchant/<name>.png). 에셋이 없거나 팩이 꺼져 있으면 일반 제목을 사용합니다.
+  design:
+    enable: false
+    name: classic
+    show-title: true
+    x-offset: 0
+    only-with-pack: false
+
+  filler:                    # 빈 칸 채우기
+    enabled: true
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    hide-tooltip: true
+  # 여러 장식 그룹을 추가할 수 있습니다. filler 위에 덮어씁니다.
+  #decorations:
+    #top-bar:
+      #slots: [0, 1, 2, 3, 5, 6, 7, 8]
+      #material: BLACK_STAINED_GLASS_PANE
+      #name: " "
+      #hide-tooltip: true
+  target-empty:              # 아이템을 고르기 전 가운데 칸 (지우면 빈칸)
+    material: LIGHT_GRAY_STAINED_GLASS_PANE
+    name: "<gray>인챈트할 아이템을 선택하세요"
+    hide-tooltip: false
+
+  # 가운데 아이템(복제본)의 lore 에 붙는 안내. 원본에는 영향이 없습니다.
+  #  특수 줄: <enchants>(현재 붙은 인챈트 목록) <costs>(굴리기 비용)
+  #  치환자 : <capacity> <max> <rolls> <locked> <growth>(슬롯이 늘어날 확률 %) <free>(비어 있는 슬롯 수)
+  target-info:
+    enabled: true
+    position: bottom         # top | bottom
+    separator: " "
+    lines:
+      - "<yellow>클릭하면 인챈트를 무작위로 부여합니다"
+      - "<gray>슬롯 <white><capacity></white>/<max> <dark_gray>(다음 슬롯 확장 확률 <growth>%)"
+      - "<enchants>"
+      - "<costs>"
+    blocked-lines:           # 모든 슬롯이 고정되어 굴릴 수 없을 때
+      - "<red>모든 슬롯이 고정되어 있어 굴릴 수 없습니다."
+      - "<enchants>"
+
+  # 굴리기 버튼 (별도 아이콘으로 쓰고 싶을 때)
+  roll-button:
+    enabled: false
+    slot: 31
+    click-roll: true
+    empty:
+      material: ENCHANTING_TABLE
+      name: "<gray>인챈트할 아이템을 선택하세요"
+    ready:
+      material: ENCHANTING_TABLE
+      name: "<light_purple>인챈트 굴리기"
+      lore: ["<costs>"]
+    blocked:
+      material: BARRIER
+      name: "<red>굴릴 수 없습니다"
+      lore: ["<gray>모든 슬롯이 고정되어 있습니다."]
+
+  # 설정(고정) 버튼: 클릭하면 인챈트 고정 창으로 이동. 기본 위치 = 아이템 바로 아래(22)
+  settings-button:
+    enabled: true
+    slot: 22
+    empty:
+      material: GRAY_DYE
+      name: "<gray>아이템을 먼저 선택하세요"
+    ready:
+      material: COMPARATOR
+      name: "<gold>인챈트 고정 설정"
+      lore:
+        - "<gray>붙어 있는 인챈트를 고정해"
+        - "<gray>다시 굴려도 바뀌지 않게 합니다."
+        - "<yellow>클릭하여 열기"
+    blocked:
+      material: BARRIER
+      name: "<red>고정할 수 없습니다"
+      lore: ["<gray>인챈트가 붙어 있지 않거나 고정 기능이 꺼져 있습니다."]
+
+# ----------------------------------------------------------------------------
+#  13) 인챈트 고정 창
+#      첫 줄 가운데 = 현재 아이템, 그 아래 줄부터 인챈트마다 인챈트북이 가운데 정렬로 자동 배치됩니다.
+#      줄 수는 인챈트 개수에 맞춰 자동으로 정해집니다.
+#      책 lore 의 특수 줄: <costs>(고정/해제 비용)   치환자: <enchant> <level> <level-number> <locks> <max-locks>
+# ----------------------------------------------------------------------------
+lock-gui:
+  title: "<dark_gray>인챈트 고정"
+  item-column: 4             # 첫 줄에서 현재 아이템이 놓이는 칸 (0~8, 4 = 가운데)
+  books-per-row: 9           # 한 줄에 놓을 인챈트북 수 (1~9)
+  max-rows: 6                # 최대 줄 수 (2~6)
+  click-cooldown-ticks: 4
+  design:
+    enable: false
+    name: lock
+    show-title: true
+    x-offset: 0
+    only-with-pack: false
+  filler:
+    enabled: true
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    hide-tooltip: true
+  back-button:               # 메인 창으로 돌아가기 (첫 줄)
+    enabled: true
+    column: 0
+    material: ARROW
+    name: "<gray>← 돌아가기"
+  item-info:                 # 현재 아이템 lore 에 붙는 안내
+    enabled: true
+    position: bottom
+    separator: " "
+    lines:
+      - "<gray>슬롯 <white><capacity></white>/<max>  <dark_gray>고정 <locked><dark_gray>개"
+  book:
+    free:                    # 고정할 수 있는 인챈트
+      material: ENCHANTED_BOOK
+      name: "<white><enchant> <level>"
+      lore:
+        - "<gray>상태: <white>고정 안 됨"
+        - "<costs>"
+        - "<yellow>클릭하면 이 인챈트를 고정합니다"
+    locked:                  # 사용자가 고정한 인챈트
+      material: ENCHANTED_BOOK
+      name: "<gold><enchant> <level>"
+      lore:
+        - "<gray>상태: <gold>고정됨"
+        - "<gray>다시 굴려도 이 인챈트는 바뀌지 않습니다."
+    unlockable:              # 해제 기능(unlock.enabled)이 켜져 있을 때의 고정된 인챈트
+      material: ENCHANTED_BOOK
+      name: "<gold><enchant> <level>"
+      lore:
+        - "<gray>상태: <gold>고정됨"
+        - "<costs>"
+        - "<yellow>클릭하면 고정을 해제합니다"
+    permanent:               # 영구 고정(저주)
+      material: ENCHANTED_BOOK
+      name: "<dark_red><enchant>"
+      lore:
+        - "<gray>상태: <dark_red>영구 고정"
+        - "<gray>저주는 어떤 방법으로도 바꿀 수 없습니다."
+    limit:                   # 고정 최대 개수(lock.max-locks)에 도달해서 더 고정할 수 없을 때
+      material: ENCHANTED_BOOK
+      name: "<gray><enchant> <level>"
+      lore:
+        - "<red>더 이상 고정할 수 없습니다. <gray>(최대 <max-locks>개)"
+
+# ----------------------------------------------------------------------------
+#  14) 소리 / 파티클 / 메시지
+# ----------------------------------------------------------------------------
+#  소리: sound 를 빈 값 또는 none 으로 두면 재생 안 함
+sounds:
+  select:    { sound: "ui.button.click",           volume: 1.0, pitch: 1.2 }
+  invalid:   { sound: "entity.villager.no",        volume: 1.0, pitch: 1.0 }
+  roll:      { sound: "block.enchantment_table.use", volume: 1.0, pitch: 1.0 }
+  grow:      { sound: "entity.player.levelup",     volume: 0.8, pitch: 1.3 }
+  curse:     { sound: "entity.wither.spawn",        volume: 0.4, pitch: 1.6 }
+  lock:      { sound: "block.anvil.use",            volume: 0.8, pitch: 1.4 }
+  unlock:    { sound: "block.chest.open",           volume: 0.8, pitch: 1.2 }
+  no-cost:   { sound: "entity.villager.no",        volume: 1.0, pitch: 0.8 }
+
+#  파티클: particle 이름(minecraft: 생략), count 개수, spread 퍼짐, speed 속도
+effects:
+  roll:  { particle: "enchant",        count: 40, spread: 0.5, speed: 0.5 }
+  grow:  { particle: "happy_villager", count: 15, spread: 0.5, speed: 0.0 }
+  curse: { particle: "soul",           count: 25, spread: 0.4, speed: 0.05 }
+  lock:  { particle: "crit",           count: 15, spread: 0.3, speed: 0.1 }
+
+#  메시지: 문자열 하나면 chat 으로 전송. chat / actionbar / title / subtitle / broadcast 사용 가능 (비우면 전송 안 함)
+#  broadcast-min-level: 결과의 최대 인챈트 레벨이 이 값 이상일 때만 공지
+#  공통 치환자: <player> <item> <capacity> <max> <rolls> <enchants> <locked>
+#  메시지별 치환자: roll-success <list>(붙은 인챈트 목록) / roll-curse <curse>(저주 이름) / lock-* <enchant> <level>
+#                  not-enough-cost <missing>(부족한 비용)
+messages:
+  roll-success:
+    chat: "<light_purple>인챈트 부여! <white><item> <gray>→ <list>"
+    broadcast: ""
+    broadcast-min-level: 0
+  roll-grew:
+    chat: "<green>인챈트 슬롯이 <white><capacity></white>개로 늘어났습니다! <dark_gray>(다음 굴리기부터 적용)"
+  roll-curse:
+    chat: "<dark_red>저주가 깃들었습니다... <white><curse><dark_red>(이)가 영구히 고정되었습니다."
+    broadcast: ""
+    broadcast-min-level: 0
+  roll-no-candidates: "<red>이 아이템에 부여할 수 있는 인챈트가 없습니다."
+  roll-all-locked: "<red>모든 슬롯이 고정되어 있어 굴릴 수 없습니다."
+  lock-success: "<gold><enchant> <level> <gray>인챈트를 고정했습니다."
+  unlock-success: "<gray><enchant> <gold>고정을 해제했습니다."
+  lock-disabled: "<red>인챈트 고정 기능이 꺼져 있습니다."
+  unlock-disabled: "<red>고정 해제는 할 수 없습니다."
+  lock-permanent: "<dark_red>저주는 해제할 수 없습니다."
+  lock-limit: "<red>더 이상 고정할 수 없습니다. <gray>(최대 <max-locks>개)"
+  lock-no-enchants: "<red>고정할 인챈트가 없습니다. 먼저 인챈트를 굴려 주세요."
+  not-enough-cost: "<red>비용이 부족합니다: <white><missing>"
+  cost-failed: "<red>비용을 차감하지 못했습니다."
+  not-enchantable: "<red>인챈트할 수 없는 아이템입니다."
+  source-missing: "<red>원본 아이템을 찾을 수 없습니다."
+  gui-denied: "<red>이 월드에서는 랜덤 인챈트를 사용할 수 없습니다."
+  disabled: "<red>랜덤 인챈트 시스템이 꺼져 있습니다."
+  grindstone-blocked: "<red>고정된 인챈트가 있는 아이템은 숫돌로 인챈트를 지울 수 없습니다."

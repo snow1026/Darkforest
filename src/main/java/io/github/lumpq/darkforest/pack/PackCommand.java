@@ -1,6 +1,5 @@
 package io.github.lumpq.darkforest.pack;
 
-import java.util.Arrays;
 import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.pack.GlyphRegistry.Glyph;
 import net.kyori.adventure.text.Component;
@@ -11,6 +10,7 @@ import org.bukkit.entity.Player;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
