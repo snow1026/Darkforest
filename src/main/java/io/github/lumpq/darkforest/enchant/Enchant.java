@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.enchant;
 
 import io.github.lumpq.darkforest.common.Common;
+import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.Feedback;
 import io.github.lumpq.darkforest.enchant.cost.EnchantCostConfig;
 import io.papermc.paper.registry.RegistryAccess;
@@ -9,6 +10,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -63,6 +65,7 @@ public final class Enchant {
     public static void reload() {
         YamlConfiguration yaml = Common.loadYaml(FILE);
         EnchantConfig loaded = EnchantConfig.load(plugin.getLogger(), yaml);
+        CommonConfig.reload();
         EnchantCostConfig c = EnchantCostConfig.load(plugin.getLogger(), yaml);
         cfg = loaded;
         costs = c;
@@ -412,7 +415,7 @@ public final class Enchant {
                 Placeholder.unparsed("rolls", String.valueOf(st.rolls())),
                 Placeholder.unparsed("locked", String.valueOf(st.locks().size())));
         List<Component> out = new ArrayList<>();
-        for (String line : il.lines()) {
+        for (String line : slotLines(il.lines())) {
             if (line.trim().equals("<lock-list>")) {
                 for (Lock l : st.locks().values()) {
                     Enchantment e = enchantmentOf(l.key());
@@ -424,6 +427,12 @@ public final class Enchant {
             out.add(Common.mm(line, res));
         }
         return out;
+    }
+
+    /** display.show-slot-count: false 면 슬롯 수(<capacity>)가 들어간 줄을 뺌 */
+    static List<String> slotLines(List<String> lines) {
+        if (cfg.display().showSlotCount()) return lines;
+        return lines.stream().filter(l -> !l.contains("<capacity>")).toList();
     }
 
     private static String joinPlain(List<Component> lines) {
@@ -470,7 +479,20 @@ public final class Enchant {
         Feedback.send(p, cfg.messages().get(key), res, level);
     }
 
-    public static void play(Player p, String key) { Feedback.play(p, cfg.sounds().get(key)); }
+    public static void play(Player p, String key) {
+        Feedback.play(p, cfg.sounds().containsKey(key) ? cfg.sounds().get(key) : CommonConfig.sound(key));
+    }
 
-    public static void effect(Player p, String key) { Feedback.effect(p, cfg.effects().get(key)); }
+    public static void effect(Player p, String key, Location block) { Feedback.effect(p, cfg.effects().get(key), block); }
+
+    /** 슬롯 확장 알림. 슬롯 수를 숨기는 설정이면 개수 없는 메시지(messages.roll-grew-hidden)를 사용 */
+    public static void sendGrew(Player p, TagResolver res, int capacity) {
+        if (cfg.display().showSlotCount()) {
+            send(p, "roll-grew", res, capacity);
+            return;
+        }
+        Feedback.Msg m = cfg.messages().get("roll-grew-hidden");
+        if (m == null) m = new Feedback.Msg("<green>인챈트 슬롯이 늘어났습니다!", null, null, null, null, 0);
+        Feedback.send(p, m, res, capacity);
+    }
 }

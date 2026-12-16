@@ -39,9 +39,10 @@ import java.util.regex.Pattern;
 public final class SettingsCommand {
     private static final String CONFIG = "config.yml";
     private static final String FORCE = "force/force.yml";
-    private static final String COSTS = "force/costs.yml";
+    private static final String COSTS = "costs.yml";
     private static final String ENCHANT = "enchant/enchant.yml";
     private static final String PACK = "pack.yml";
+    private static final String COMMON = "common.yml";
     private static final int MAX_SUGGESTIONS = 2000;
 
     private enum Kind { BOOL, INT, DOUBLE, CHOICE, TEXT, MATERIAL, SOUND, PARTICLE, ENTITY, DURATION, TIME, DATETIME, ZONE, WORLDS }
@@ -63,7 +64,13 @@ public final class SettingsCommand {
         return l;
     }
 
+    private static void common(List<Setting> l) {
+        add(l, "effects-enabled", COMMON, "effects.enabled", Kind.BOOL);
+        l.add(new Setting("effects-origin", COMMON, "effects.origin", Kind.CHOICE, 0, 0, List.of("player", "block")));
+    }
+
     private static void force(List<Setting> l) {
+        common(l);
         add(l, "enabled", CONFIG, "force.enabled", Kind.BOOL);
         add(l, "debug", CONFIG, "debug", Kind.BOOL);
         same(l, CONFIG, "logging.enhance-results", Kind.BOOL);
@@ -138,6 +145,8 @@ public final class SettingsCommand {
     }
 
     private static void enchant(List<Setting> l) {
+        common(l);
+        same(l, ENCHANT, "display.show-slot-count", Kind.BOOL);
         add(l, "enabled", CONFIG, "enchant.enabled", Kind.BOOL);
         add(l, "debug", CONFIG, "debug", Kind.BOOL);
         for (String id : List.of("item", "exp-level", "exp-points", "food", "health", "money")) {

@@ -9,13 +9,13 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 /**
- * 특수 능력: 특정 강화 단계(기본: 최대 강화)에서 발동하는 효과. 설정 파일은 force/details/skills/{id}.yml
+ * 특수 능력: 특정 강화 단계(기본: 최대 강화)에서 발동하는 효과. 설정 파일은 force/skills/{id}.yml
  * 이벤트가 필요하면 Listener 도 함께 구현하세요. ForceApi.registerSkill 이 자동으로 이벤트를 등록합니다.
  */
 public abstract class ForceSkill extends ForceEffect {
     protected ForceSkill(Plugin owner, String id) { super(owner, id); }
 
-    @Override public final String folder() { return "details/skills"; }
+    @Override public final String folder() { return "skills"; }
 
     /** level 을 생략하면 아이템의 최대 강화에서 발동 */
     @Override protected int defaultMinLevel() { return -1; }

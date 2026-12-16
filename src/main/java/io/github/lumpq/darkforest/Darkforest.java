@@ -8,6 +8,7 @@ import io.github.lumpq.darkforest.avatar.AvatarManager;
 import io.github.lumpq.darkforest.avatar.AvatarMenuListener;
 import io.github.lumpq.darkforest.command.DarkforestCommand;
 import io.github.lumpq.darkforest.common.Common;
+import io.github.lumpq.darkforest.common.LegacyFiles;
 import io.github.lumpq.darkforest.common.cost.*;
 import io.github.lumpq.darkforest.enchant.Enchant;
 import io.github.lumpq.darkforest.enchant.EnchantCommand;
@@ -58,7 +59,8 @@ public final class Darkforest extends JavaPlugin {
         Common.init(this);     // 강화/랜덤 인챈트 공용 도구
 
         saveDefaultConfig();      // config.yml (registry 포함)
-        Force.init(this);      // force/force.yml, force/items.yml
+        LegacyFiles.migrate(this);   // force/costs.yml, force/details/** 를 새 위치로 이동
+        Force.init(this);      // common.yml, force/force.yml, force/items.yml
         ForceApi.init(this);
         registerBuiltins();
         Pack.init(this);       // pack.yml, pack/
@@ -143,7 +145,7 @@ public final class Darkforest extends JavaPlugin {
     }
 
     private void registerBuiltins() {
-        // 강화 비용 종류 - 세부 설정은 force/costs.yml, 사용 여부는 config.yml registry.costs
+        // 강화 비용 종류 - 세부 설정은 costs.yml, 사용 여부는 config.yml registry.costs
         ForceApi.registerCostType(new ItemCostType(this));
         ForceApi.registerCostType(new ExpCostType(this, ExpCostType.Unit.LEVEL));
         ForceApi.registerCostType(new ExpCostType(this, ExpCostType.Unit.POINTS));
@@ -151,7 +153,7 @@ public final class Darkforest extends JavaPlugin {
         ForceApi.registerCostType(new HealthCostType(this));
         ForceApi.registerCostType(new MoneyCostType(this));
 
-        // 능력치 (id, 기본 attribute, 기본 단위) - 세부 설정은 force/details/<id>.yml
+        // 능력치 (id, 기본 attribute, 기본 단위) - 세부 설정은 force/attributes/<id>.yml
         ForceApi.registerStat(new AttributeStat(this, "attack-speed", "attack_speed", AttributeStat.Mode.PERCENT));
         ForceApi.registerStat(new DamageStat(this));
         ForceApi.registerStat(new AttributeStat(this, "mining-efficiency", "block_break_speed", AttributeStat.Mode.PERCENT));
@@ -160,7 +162,7 @@ public final class Darkforest extends JavaPlugin {
         ForceApi.registerStat(new AttributeStat(this, "armor", "armor", AttributeStat.Mode.FLAT));
         ForceApi.registerStat(new AttributeStat(this, "move-speed", "movement_speed", AttributeStat.Mode.PERCENT));
 
-        // 특수 능력 - 세부 설정은 force/details/skills/<id>.yml
+        // 특수 능력 - 세부 설정은 force/skills/<id>.yml
         ForceApi.registerSkill(new IgnoreInvulnerabilitySkill(this));
         ForceApi.registerSkill(new ShieldSkill(this, "shield-delete", ShieldSkill.Action.DELETE));
         ForceApi.registerSkill(new ShieldSkill(this, "shield-break", ShieldSkill.Action.BREAK));

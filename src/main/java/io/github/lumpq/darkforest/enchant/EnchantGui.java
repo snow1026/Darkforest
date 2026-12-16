@@ -16,6 +16,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -50,6 +51,7 @@ public class EnchantGui implements Listener {
         int slot = -1;
         Material type;
         ItemStack snapshot;
+        Location block;          // 사용한 인챈트 테이블 (명령어로 열면 null)
     }
 
     public static final class MainHolder implements InventoryHolder {
@@ -97,7 +99,9 @@ public class EnchantGui implements Listener {
         if (e.getInventory().getType() != InventoryType.ENCHANTING) return;
         if (!Enchant.config().gui().openOnTable() || isDenied(player)) return;
         e.setCancelled(true);
-        Bukkit.getScheduler().runTask(plugin, () -> open(player));
+        Sel sel = new Sel();
+        sel.block = e.getInventory().getLocation();
+        Bukkit.getScheduler().runTask(plugin, () -> openMain(player, sel));
     }
 
     public void open(Player p) { openMain(p, new Sel()); }
@@ -108,6 +112,7 @@ public class EnchantGui implements Listener {
         h.sel.slot = sel.slot;
         h.sel.type = sel.type;
         h.sel.snapshot = sel.snapshot;
+        h.sel.block = sel.block;
         h.inv = Bukkit.createInventory(h, g.size(), title(p, g.title(), g.design()));
 
         TagResolver base = Enchant.placeholders(p, null, null);
@@ -286,18 +291,18 @@ public class EnchantGui implements Listener {
         Component list = Component.join(JoinConfiguration.separator(Component.text(", ")), names);
         Enchant.send(p, "roll-success", Enchant.placeholders(p, work, after, Placeholder.component("list", list)), top);
         Enchant.play(p, "roll");
-        Enchant.effect(p, "roll");
+        Enchant.effect(p, "roll", h.sel.block);
 
         for (Enchant.Applied c : result.curses()) {
             Enchant.send(p, "roll-curse", Enchant.placeholders(p, work, after,
                     Placeholder.component("curse", Enchant.enchantLine(c.enchantment(), c.level()))), c.level());
             Enchant.play(p, "curse");
-            Enchant.effect(p, "curse");
+            Enchant.effect(p, "curse", h.sel.block);
         }
         if (result.grew()) {
-            Enchant.send(p, "roll-grew", Enchant.placeholders(p, work, after), after.capacity());
+            Enchant.sendGrew(p, Enchant.placeholders(p, work, after), after.capacity());
             Enchant.play(p, "grow");
-            Enchant.effect(p, "grow");
+            Enchant.effect(p, "grow", h.sel.block);
         }
 
         Common.debug(p.getName() + " " + work.getType() + " roll -> " + result.added().size() + " enchants, "
@@ -335,7 +340,7 @@ public class EnchantGui implements Listener {
         ItemStack display = real.clone();
         EnchantConfig.TargetInfo ti = g.targetInfo();
         if (ti.enabled()) {
-            appendInfo(display, ConfigItem.expand(blocked && !ti.blockedLines().isEmpty() ? ti.blockedLines() : ti.lines(),
+            appendInfo(display, ConfigItem.expand(Enchant.slotLines(blocked && !ti.blockedLines().isEmpty() ? ti.blockedLines() : ti.lines()),
                     res, blocks, MAIN_TOKENS), ti);
         }
         h.inv.setItem(g.targetSlot(), display);
@@ -388,7 +393,7 @@ public class EnchantGui implements Listener {
         ItemStack real = validSource(sel, p);
         if (real == null) {
             Enchant.send(p, "source-missing", Enchant.placeholders(p, null, null), 0);
-            open(p);
+            openMain(p, sel);
             return;
         }
         Enchant.State st = Enchant.state(real);
@@ -416,7 +421,7 @@ public class EnchantGui implements Listener {
     private void fillLock(LockHolder h, Player p) {
         ItemStack real = validSource(h.sel, p);
         if (real == null) {
-            Bukkit.getScheduler().runTask(plugin, () -> open(p));
+            Bukkit.getScheduler().runTask(plugin, () -> openMain(p, h.sel));
             return;
         }
         List<Map.Entry<Enchantment, Integer>> list = sortedEnchants(real);
@@ -450,7 +455,7 @@ public class EnchantGui implements Listener {
                 Placeholder.unparsed("free", String.valueOf(Enchant.freeSlots(st))));
         ItemStack display = real.clone();
         if (lg.itemInfo().enabled()) {
-            appendInfo(display, ConfigItem.expand(lg.itemInfo().lines(), itemRes, Map.of(), BOOK_TOKENS), lg.itemInfo());
+            appendInfo(display, ConfigItem.expand(Enchant.slotLines(lg.itemInfo().lines()), itemRes, Map.of(), BOOK_TOKENS), lg.itemInfo());
         }
         inv.setItem(h.itemSlot, display);
 
@@ -577,7 +582,7 @@ public class EnchantGui implements Listener {
         Enchant.State after = Enchant.state(real);
         Enchant.send(p, unlock ? "unlock-success" : "lock-success", Enchant.placeholders(p, real, after, tags), level);
         Enchant.play(p, unlock ? "unlock" : "lock");
-        Enchant.effect(p, "lock");
+        Enchant.effect(p, "lock", h.sel.block);
         Common.debug(p.getName() + " " + real.getType() + (unlock ? " unlock " : " lock ") + key);
         Bukkit.getPluginManager().callEvent(new EnchantLockedEvent(p, real, e, level, !unlock));
         fillLock(h, p);

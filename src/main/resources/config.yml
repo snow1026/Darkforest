@@ -1,10 +1,11 @@
 # ============================================================
 # 다크포레스트 기본 설정 (게임 전반의 근본적인 설정)
-#  강화 설정   : force/force.yml, force/items.yml, force/costs.yml
-#  능력치 설정 : force/details/*.yml
-#  특수 능력   : force/details/skills/*.yml
+#  공용 설정   : common.yml (강화·인챈트 공통), costs.yml (비용·커스텀 아이템·보호석)
+#  강화 설정   : force/force.yml, force/items.yml
+#  능력치 설정 : force/attributes/*.yml
+#  특수 능력   : force/skills/*.yml
 # ============================================================
-# 설정 구조 버전입니다. 플러그인 내부에서 사용하므로 직접 변경하지 마세요.
+# [변경 비권장] 설정 구조 버전입니다. 플러그인 내부에서 사용하므로 직접 변경하지 마세요.
 config-version: 2
 
 # 강화(Force) 시스템 전체 사용 여부.

@@ -41,7 +41,7 @@ public final class Feedback {
         if (ss == null) return out;
         for (String key : ss.getKeys(false)) {
             SoundCfg s = parseSound(ss.getConfigurationSection(key), log, file, key);
-            if (s != null) out.put(key, s);
+            out.put(key, s);   // none 도 기록 (common.yml 값으로 대체되지 않게)
         }
         return out;
     }
@@ -98,13 +98,13 @@ public final class Feedback {
         p.playSound(Sound.sound(s.key(), Sound.Source.MASTER, s.volume(), s.pitch()), Sound.Emitter.self());
     }
 
-    /** 파티클을 플레이어 위치에 표시 (잘못된 이름이면 조용히 무시) */
-    public static void effect(Player p, ParticleCfg pc) {
-        if (pc == null) return;
+    /** 파티클 표시 (위치는 common.yml effects.origin, 잘못된 이름이면 무시) */
+    public static void effect(Player p, ParticleCfg pc, Location block) {
+        if (pc == null || !CommonConfig.effectsEnabled()) return;
         try {
             Particle particle = Registry.PARTICLE_TYPE.get(NamespacedKey.minecraft(pc.name()));
             if (particle == null) return;
-            Location loc = p.getLocation().add(0, 1.0, 0);
+            Location loc = CommonConfig.effectLocation(p, block);
             p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());
         } catch (RuntimeException ignored) { }
     }

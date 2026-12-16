@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.enchant.cost;
 
+import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.cost.CostLines;
 import io.github.lumpq.darkforest.common.cost.CostSpec;
 import io.github.lumpq.darkforest.common.cost.CustomItems;
@@ -37,12 +38,12 @@ public final class EnchantCostConfig {
                 ScaledCost.parse(yaml.getConfigurationSection("roll"), log, "enchant.yml roll"),
                 ScaledCost.parse(yaml.getConfigurationSection("lock"), log, "enchant.yml lock"),
                 ScaledCost.parse(yaml.getConfigurationSection("unlock"), log, "enchant.yml unlock"),
-                CostLines.parse(yaml.getConfigurationSection("lines")), log);
+                CostLines.parse(CommonConfig.costLines(yaml.getConfigurationSection("lines"))), log);
     }
 
     public CostLines lines() { return lines; }
 
-    /** force/costs.yml 의 커스텀 아이템 정의를 공유 */
+    /** costs.yml 의 커스텀 아이템 정의를 공유 */
     private CustomItems items() {
         return Force.costs() != null ? Force.costs().items() : CustomItems.EMPTY;
     }

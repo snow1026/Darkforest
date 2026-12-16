@@ -96,7 +96,7 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
             }
             if (all || target.equals("force")) {
                 Force.reload();          // force/force.yml, force/items.yml
-                ForceApi.reloadAll();    // force/details/*, force/details/skills/*, force/costs.yml
+                ForceApi.reloadAll();    // force/attributes/*, force/skills/*, costs.yml
             }
             if (all || target.equals("enchant")) {
                 EnchantApi.refreshActive();

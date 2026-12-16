@@ -82,11 +82,16 @@ public final class LoreRenderer {
     private static List<Component> vanillaStatLines(ForceConfig.Rule rule, int level, ItemStack item,
                                                     ForceConfig.LoreCfg.Stats sc) {
         List<Component> out = new ArrayList<>(VanillaRenderer.render(rule, level, item));
-        if (!sc.vanilla().extraLines()) return out;
         for (ForceStat stat : orderedStats(sc.order())) {
             LoreContext ctx = context(stat, rule, level, item);
             if (ctx == null || ctx.locked() || !ctx.spec().shown()) continue;
-            if (!stat.vanillaMods(ctx.active()).isEmpty()) continue;
+            if (!stat.vanillaMods(ctx.active()).isEmpty()) {
+                if (VanillaRenderer.isBonusDamage(rule, stat) && Math.abs(ctx.rawValue()) >= 1e-9) {
+                    out.add(LoreParser.parse(sc.vanilla().bonusLine(), ctx));
+                }
+                continue;
+            }
+            if (!sc.vanilla().extraLines()) continue;
             if (!sc.showZero() && Math.abs(ctx.rawValue()) < 1e-9) continue;
             out.addAll(stat.loreLines(ctx));
         }

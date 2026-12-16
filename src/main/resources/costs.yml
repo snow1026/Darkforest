@@ -1,5 +1,5 @@
 # ============================================================
-# 강화 비용 / 보호 아이템 설정 (force/costs.yml)
+# 강화 비용 / 보호 아이템 설정 (costs.yml)
 # 비용 종류(type): item | exp-level | exp-points | food | health | money(Vault)
 #                  + 외부 플러그인이 등록한 종류. 사용 여부는 config.yml 의 registry.costs 에서 설정
 # 비용은 강화 시도 시 먼저 차감되고, 아래 refund 비율만큼 결과에 따라 돌려받을 수 있습니다.
@@ -14,14 +14,10 @@ refund:
   destroy: 0
 
 # 강화 창 lore 의 <costs> / <protections> 자리에 들어가는 줄 형식
-#  costs 치환자: <name> <amount> <unit> <have>(보유량) <status> <type>
+#  header / format / status-ok / status-no 는 common.yml 의 cost-lines 를 사용합니다. 여기에 같은 키를 적으면 덮어씁니다.
 #  protection 치환자: <name> <amount> <have> <protects>
 lines:
-  header: "<gray>필요 비용:"
-  format: "<gray>- <name> <white><amount><unit> <status>"
   free: ""                      # 비용이 없을 때 표시할 줄 (빈 값 = 표시 안 함)
-  status-ok: "<green>✔"
-  status-no: "<red>✘"
   protection: "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"
   protect-names:                # 보호 대상 이름 (destroy / down)
     destroy: "파괴"
@@ -37,6 +33,7 @@ lines:
 #  pdc                : { "네임스페이스:키": "값" }  (문자열 PDC 값, 다른 플러그인 아이템과 연동할 때)
 #  match              : 비용으로 인정할 때 검사할 항목. 기본 [material, custom-model-data, item-model]
 #                       선택: material | custom-model-data | item-model | marker(우리가 붙이는 식별자) | name | pdc
+# [변경 비권장] 이미 지급한 아이템이 있다면 id, custom-model-data, item-model, match 는 바꾸지 마세요.
 items:
   enhance-stone:
     material: PRISMARINE_SHARD
@@ -62,7 +59,7 @@ items:
   #   item-model: "darkforest:high_stone"
   #   match: [marker]
 
-# 보호 아이템: 파괴(destroy) / 하락(down) 결과가 나왔을 때 보유 중이면 자동으로 소모되어 결과를 "실패(단계 유지)"로 바꿉니다.
+# 보호 아이템 (기본: 꺼짐. 쓰려면 enabled: true): 파괴(destroy) / 하락(down) 결과가 나왔을 때 보유 중이면 자동으로 소모되어 결과를 "실패(단계 유지)"로 바꿉니다.
 # 성공하거나 일반 실패일 때는 소모되지 않습니다.
 #  item     : items: 에 정의한 id (또는 material 등을 직접 적을 수 있음)
 #  amount   : 한 번에 소모할 개수
@@ -73,7 +70,7 @@ items:
 #  enabled  : false 면 사용 안 함
 protections:
   destroy-guard:
-    enabled: true
+    enabled: false
     item: protect-stone
     amount: 1
     protects: [destroy, down]

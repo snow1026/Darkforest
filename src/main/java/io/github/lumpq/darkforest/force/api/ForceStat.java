@@ -9,13 +9,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 능력치: 강화 단계에 따라 수치가 증가. 설정 파일은 force/details/{id}.yml
+ * 능력치: 강화 단계에 따라 수치가 증가. 설정 파일은 force/attributes/{id}.yml
  * attribute 기반이면 AttributeStat 을 그대로 쓰거나 상속하세요.
  */
 public abstract class ForceStat extends ForceEffect {
     protected ForceStat(Plugin owner, String id) { super(owner, id); }
 
-    @Override public final String folder() { return "details"; }
+    @Override public final String folder() { return "attributes"; }
 
     /** 틱 합산 버킷 이름. null 이면 틱 합산에서 제외(이벤트로 처리하는 능력치) */
     public String bucket(Binding binding) { return ""; }

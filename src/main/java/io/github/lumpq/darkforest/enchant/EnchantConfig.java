@@ -36,7 +36,7 @@ public final class EnchantConfig {
         public double chance(String key) { return chances.getOrDefault(key, defaultChance); }
     }
     public record LockCfg(boolean enabled, int maxLocks, boolean blockGrindstone, boolean unlockEnabled) {}
-    public record Display(String normal, String curse, String lockedMark, String permanentMark) {}
+    public record Display(String normal, String curse, String lockedMark, String permanentMark, boolean showSlotCount) {}
     public record ItemLore(boolean enabled, boolean top, List<String> lines, String lockLine, String permanentLine) {}
 
     public record Deco(List<Integer> slots, ConfigItem item) {}
@@ -180,7 +180,8 @@ public final class EnchantConfig {
         ConfigurationSection ds = sec(cfg, "display");
         Display display = new Display(ds.getString("normal", "<gray><enchant> <level>"),
                 ds.getString("curse", "<red><enchant>"), ds.getString("locked-mark", "<gold>[고정]"),
-                ds.getString("permanent-mark", "<dark_red>[영구]"));
+                ds.getString("permanent-mark", "<dark_red>[영구]"),
+                ds.getBoolean("show-slot-count", false));
         ConfigurationSection il = sec(cfg, "item-lore");
         ItemLore itemLore = new ItemLore(il.getBoolean("enabled", true),
                 !"bottom".equalsIgnoreCase(il.getString("position", "bottom")),

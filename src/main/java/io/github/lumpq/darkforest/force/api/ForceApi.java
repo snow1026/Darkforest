@@ -183,7 +183,7 @@ public final class ForceApi {
     public static boolean refreshLore(ItemStack item) { return Force.refresh(item); }
 
     // ------------------------------------------------------------ 설정
-    /** config.yml registry + force/details/... yml + costs.yml 다시 읽기 */
+    /** config.yml registry + force/attributes, force/skills + costs.yml 다시 읽기 */
     public static void reloadAll() {
         refreshActive();
         for (ForceEffect e : all()) configure(e);
@@ -197,7 +197,7 @@ public final class ForceApi {
         e.setEnabled(main.getBoolean("registry." + section + "." + e.id(), def));
 
         File file = new File(plugin.getDataFolder(), "force/" + e.folder() + "/" + e.id() + ".yml");
-        if (!file.exists() && e.defaultResource() != null) copyDefault(e, file);
+        if (!file.exists() && resourceOf(e) != null) copyDefault(e, file);
         YamlConfiguration yaml = file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
         applyDefaults(e, yaml);
         try {
@@ -211,12 +211,21 @@ public final class ForceApi {
 
     /** 서버의 설정 파일에 빠진 키는 jar 안의 기본값으로 대체 (파일은 수정하지 않음) */
     private static void applyDefaults(ForceEffect e, YamlConfiguration yaml) {
-        if (e.defaultResource() == null) return;
-        try (InputStream in = e.owner().getResource(e.defaultResource())) {
+        String resource = resourceOf(e);
+        if (resource == null) return;
+        try (InputStream in = e.owner().getResource(resource)) {
             if (in != null) {
                 yaml.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
             }
         } catch (IOException ignored) { }
+    }
+
+    /** 기본 설정 리소스. 새 경로에 없으면 예전 애드온의 force/details/ 경로를 사용 */
+    private static String resourceOf(ForceEffect e) {
+        String path = e.defaultResource();
+        if (path == null || e.owner().getResource(path) != null) return path;
+        String old = path.replace("force/attributes/", "force/details/").replace("force/skills/", "force/details/skills/");
+        return e.owner().getResource(old) != null ? old : path;
     }
 
     /** targets 에 items.yml 에 없는 그룹 이름(오타 등)이 있으면 경고 */
@@ -231,7 +240,7 @@ public final class ForceApi {
     }
 
     private static void copyDefault(ForceEffect e, File target) {
-        try (InputStream in = e.owner().getResource(e.defaultResource())) {
+        try (InputStream in = e.owner().getResource(resourceOf(e))) {
             if (in == null) return;
 
             File parent = target.getParentFile();

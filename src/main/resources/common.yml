@@ -1,0 +1,27 @@
+# ============================================================
+# 강화(force)와 랜덤 인챈트(enchant)가 함께 쓰는 설정 (common.yml)
+# /darkforest reload force | enchant | all 로 다시 읽습니다.
+#  - 커스텀 아이템(강화석 등) 정의도 두 시스템이 함께 쓰며 costs.yml 의 items: 에 있습니다.
+# ============================================================
+
+# 강화/인챈트 결과 파티클과 최대 강화 번개 연출
+effects:
+  enabled: false          # true 로 바꿔야 force.yml / enchant.yml 의 effects 가 표시됩니다.
+  origin: player          # player: 작업하는 사람 위치 | block: 사용한 모루/인챈트 테이블 위치
+                          #  (명령어로 창을 열어 블록이 없으면 player 위치)
+
+# 전체 방송·메시지의 아이템 이름에 마우스를 올리면 아이템 정보(이름, 인챈트, 강화 lore)를 표시
+item-hover:
+  enabled: true
+
+# 공용 사운드. force.yml / enchant.yml 의 sounds 에 같은 키를 적으면 그 값이 우선합니다.
+sounds:
+  select: { sound: "ui.button.click", volume: 1.0, pitch: 1.2 }
+
+# 창 lore 의 비용 줄 형식. costs.yml / enchant.yml 의 lines 에 같은 키를 적으면 그 값이 우선합니다.
+#  치환자: <name> <amount> <unit> <have>(보유량) <status> <type>
+cost-lines:
+  header: "<gray>필요 비용:"
+  format: "<gray>- <name> <white><amount><unit> <status>"
+  status-ok: "<green>✔"
+  status-no: "<red>✘"

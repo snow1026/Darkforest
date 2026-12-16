@@ -131,9 +131,11 @@ public final class EnchantCommand {
             return;
         }
         Enchant.State st = Enchant.state(hand);
-        p.sendMessage(Component.text("[" + hand.getType() + "] 슬롯 " + st.capacity() + "/" + Enchant.config().count().max()
-                + " · 굴린 횟수 " + st.rolls() + " · 고정 " + st.locks().size() + "개", NamedTextColor.YELLOW));
-        p.sendMessage(Component.text(String.format(Locale.ROOT, "다음 슬롯 확장 확률: %.2f%%  (남은 빈 슬롯 %d)",
+        boolean slots = Enchant.config().display().showSlotCount() || p.hasPermission("darkforest.admin");
+        p.sendMessage(Component.text("[" + hand.getType() + "]"
+                + (slots ? " 슬롯 " + st.capacity() + "/" + Enchant.config().count().max() + " ·" : "")
+                + " 굴린 횟수 " + st.rolls() + " · 고정 " + st.locks().size() + "개", NamedTextColor.YELLOW));
+        if (slots) p.sendMessage(Component.text(String.format(Locale.ROOT, "다음 슬롯 확장 확률: %.2f%%  (남은 빈 슬롯 %d)",
                 Enchant.growthChance(hand, st), Enchant.freeSlots(st)), NamedTextColor.GRAY));
         for (Component line : Enchant.enchantLines(hand, st)) p.sendMessage(line);
     }

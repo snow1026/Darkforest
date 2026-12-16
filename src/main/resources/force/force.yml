@@ -1,10 +1,11 @@
+# [변경 비권장] sounds / effects / messages 의 키 이름은 코드가 사용합니다. 값만 바꾸세요. (README '설정할 때 주의할 점')
 # ============================================================
 # 강화 시스템 설정 (force/force.yml)
 # 모든 텍스트는 MiniMessage 형식입니다. (<red>, <bold>, <gradient:red:blue> ...)
 # 치환자: <player> <item> <level> <prev> <next> <max> <success> <down> <destroy> <fail>
 #   level = 현재(또는 결과) 강화 단계, prev = 시도 전 단계, next = level+1
 #   success/down/destroy/fail = 다음 강화 확률(%)
-# 강화 가능 아이템 목록: force/items.yml, 비용/보호 아이템: force/costs.yml
+# 강화 가능 아이템 목록: force/items.yml, 비용/보호 아이템: costs.yml
 # 설정을 바꾼 뒤에는 /darkforest reload 로 적용합니다. (stats.tick-interval 만 서버 재시작 필요)
 # ============================================================
 
@@ -45,7 +46,7 @@ restrictions:
 
 # 최대 강화(기본 10강) 달성 시 연출
 #  broadcast : 전체 메시지.  <item> = 최종 아이템 이름, <base> = 원래 아이템 이름(예: 네더라이트 검)
-#  lightning : true 면 강화한 플레이어 위치에 번개 연출(피해/불 없음)
+#  lightning : true 면 번개 연출(피해/불 없음). common.yml effects.enabled 가 true 일 때만, 위치는 effects.origin
 #  rename    : 아이템 이름 변경. <item> = 원래 아이템 이름
 legendary:
   broadcast:
@@ -57,7 +58,8 @@ legendary:
     enabled: false
     text: "<yellow><player>의 <item>"
 
-# 강화 결과 파티클 (키: success | fail | down | destroy | protect | legendary).
+# 강화 결과 파티클. 기본은 모두 꺼짐: common.yml 의 effects.enabled: true 로 켭니다. (위치: effects.origin)
+# (키: success | fail | down | destroy | protect | legendary).
 #  particle 은 바닐라 파티클 이름 (예: happy_villager, smoke, large_smoke, totem_of_undying). 비우면 표시 안 함
 #  count 는 개수, spread 는 플레이어 주변 범위, speed 는 파티클 속도/분산값입니다. 파티클 키를 지우면 기본값이 사용됩니다.
 effects:
@@ -119,6 +121,10 @@ lore:
       base-color: dark_green       # 기본 공격 피해/공격 속도 합계 색 (바닐라: 진한 초록)
       plus-color: blue             # 증가 (바닐라: 파랑)
       minus-color: red             # 감소 (바닐라: 빨강)
+      # 아래 그룹(items.yml)의 공격 피해 증가(damage-boost)는 속성 수치에 합산하지 않고 별도 줄로 표시합니다.
+      #  빈 목록 [] 이면 모두 속성 수치에 합산합니다. 줄 형식의 치환자는 <value> <unit> <name> 등
+      bonus-damage-groups: [mace, spear, axe]
+      bonus-damage-line: "<blue>추가 피해 +<value><unit>"
   skills:
     enabled: true
     header: ""
@@ -258,14 +264,13 @@ gui:
 # 바닐라 사운드 이벤트 이름 (예: block.anvil.use). sound를 빈 값/none 으로 두면 재생 안 함
 # volume 은 음량, pitch 는 음높이입니다. 키 이름은 성공/실패 등 결과 종류와 일치해야 합니다.
 sounds:
-  select:  { sound: "ui.button.click",    volume: 1.0, pitch: 1.2 }
-  invalid: { sound: "entity.villager.no", volume: 1.0, pitch: 1.0 }
-  success: { sound: "block.anvil.use",    volume: 1.0, pitch: 1.2 }
-  fail:    { sound: "entity.villager.no", volume: 1.0, pitch: 1.0 }
-  down:    { sound: "block.anvil.land",   volume: 1.0, pitch: 0.8 }
+  invalid: { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+  success: { sound: "block.smithing_table.use", volume: 1.0, pitch: 1.2 }
+  fail:    { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+  down:    { sound: "block.beacon.activate", volume: 1.0, pitch: 1.5 }
   destroy: { sound: "entity.item.break",  volume: 1.0, pitch: 1.0 }
-  max:     { sound: "entity.villager.no", volume: 1.0, pitch: 1.0 }
-  no-cost: { sound: "entity.villager.no", volume: 1.0, pitch: 0.8 }
+  max:     { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+  no-cost: { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
   protect: { sound: "item.totem.use",     volume: 0.6, pitch: 1.4 }
 
 # 메시지: 문자열 하나만 쓰면 chat으로 전송됩니다.
@@ -286,8 +291,10 @@ messages:
     chat: "<gold>강화 실패! 단계가 하락했습니다. <gray>+<prev> → <white>+<level>"
   destroy:
     chat: "<red>강화 실패! <white><item><red>이(가) 파괴되었습니다."
-    broadcast: ""
-    broadcast-min-level: 0
+    # 파괴 시 전체 방송. broadcast-min-level 이상의 아이템이 파괴될 때만 (destroy-guaranteed 에도 적용)
+    #  <item> 에 마우스를 올리면 아이템 정보가 보입니다. <player> 를 쓰면 누구인지도 표시할 수 있습니다.
+    broadcast: "<gray>누군가의 '<item><gray>'이(가) 연기가 되어 사라졌습니다."
+    broadcast-min-level: 7
   # 실패했을 때 하락(또는 파괴)이 100% 인 단계에서 하락(파괴)했을 때 보내는 별도 메시지. 지우면 down / destroy 메시지를 사용
   down-guaranteed:
     chat: "<gold>강화 실패! 이 구간은 실패하면 단계가 하락합니다. <gray>+<prev> → <white>+<level>"

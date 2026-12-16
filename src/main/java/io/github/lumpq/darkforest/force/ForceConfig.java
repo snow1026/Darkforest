@@ -108,7 +108,8 @@ public final class ForceConfig {
     /** lore.stats.mode: minecraft 설정 (바닐라 속성 툴팁 모양으로 표시) */
     public record VanillaCfg(boolean enabled, boolean includeEnchantments, boolean hideVanillaTooltip,
                              boolean extraLines, boolean blankLine,
-                             String headerColor, String baseColor, String plusColor, String minusColor) {}
+                             String headerColor, String baseColor, String plusColor, String minusColor,
+                             Set<String> bonusGroups, String bonusLine) {}
 
     /** gui.design: 리소스팩 배경 (pack/ui/force/<name>.png) */
     public record Design(boolean enable, String name, boolean showTitle, int xOffset, boolean onlyWithPack) {}
@@ -319,7 +320,10 @@ public final class ForceConfig {
                 mc.getBoolean("include-enchantments", true), mc.getBoolean("hide-vanilla-tooltip", true),
                 mc.getBoolean("extra-lines", true), mc.getBoolean("blank-line", true),
                 mc.getString("header-color", "gray"), mc.getString("base-color", "dark_green"),
-                mc.getString("plus-color", "blue"), mc.getString("minus-color", "red"));
+                mc.getString("plus-color", "blue"), mc.getString("minus-color", "red"),
+                Set.copyOf(mc.isList("bonus-damage-groups") ? mc.getStringList("bonus-damage-groups")
+                        : List.of("mace", "spear", "axe")),
+                mc.getString("bonus-damage-line", "<blue>추가 피해 +<value><unit>"));
         LoreCfg lore = new LoreCfg(lc.getBoolean("enabled", true), loreTop,
                 lc.getBoolean("refresh-on-gui-open", true), lc.getBoolean("refresh-on-join", false),
                 layout, lc.getString("separator", ""),
@@ -344,7 +348,7 @@ public final class ForceConfig {
         ConfigurationSection ss = sec(cfg, "sounds");
         for (String key : ss.getKeys(false)) {
             SoundCfg s = parseSound(ss.getConfigurationSection(key), log, key);
-            if (s != null) sounds.put(key, s);
+            sounds.put(key, s);   // none 도 기록해야 common.yml 값으로 대체되지 않음
         }
 
         // effects (particles)

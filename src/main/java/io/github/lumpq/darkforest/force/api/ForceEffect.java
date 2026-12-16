@@ -51,7 +51,7 @@ public abstract class ForceEffect {
     public final boolean enabled() { return enabled; }
     final void setEnabled(boolean enabled) { this.enabled = enabled; }
 
-    /** force/ 아래 폴더: "details" 또는 "details/skills" */
+    /** force/ 아래 폴더: "attributes" 또는 "skills" */
     public abstract String folder();
 
     /** owner jar 안의 기본 설정 파일 경로 (null 이면 기본 파일 없음) */

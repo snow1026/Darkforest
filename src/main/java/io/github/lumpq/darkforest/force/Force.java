@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.force;
 
+import io.github.lumpq.darkforest.common.CommonConfig;
+import io.github.lumpq.darkforest.common.Feedback;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
 import io.github.lumpq.darkforest.force.lore.LoreRenderer;
 import net.kyori.adventure.sound.Sound;
@@ -41,7 +43,7 @@ public final class Force {
 
     private static final String FORCE_FILE = "force/force.yml";
     private static final String ITEMS_FILE = "force/items.yml";
-    private static final String COSTS_FILE = "force/costs.yml";
+    private static final String COSTS_FILE = "costs.yml";
     private static final String LOG_FILE = "force/enhance-log.txt";
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
@@ -72,10 +74,11 @@ public final class Force {
         YamlConfiguration force = loadYaml(FORCE_FILE);
         YamlConfiguration items = loadYaml(ITEMS_FILE);
         cfg = ForceConfig.load(plugin.getLogger(), force, items);
+        CommonConfig.reload();
     }
 
     /**
-     * force/costs.yml 다시 읽기. 비용 종류(ForceApi.registerCostType)가 등록된 뒤에 호출해야 하며,
+     * costs.yml 다시 읽기. 비용 종류(ForceApi.registerCostType)가 등록된 뒤에 호출해야 하며,
      * warn = true 면 알 수 없는 비용 종류/그룹 이름에 대한 경고도 출력
      */
     public static void reloadCosts(boolean warn) {
@@ -257,9 +260,9 @@ public final class Force {
     }
 
     /** 최대 강화 달성 시: 이름 변경(선택) + 전체 메시지/사운드(선택) + 번개/파티클 연출. 인벤토리에 다시 넣기 전에 호출 */
-    public static void onMaxLevel(Player p, ItemStack item, int level, int max) {
+    public static void onMaxLevel(Player p, ItemStack item, int level, int max, Location block) {
         ForceConfig.Legendary lg = cfg.legendary();
-        Component baseName = item.effectiveName();
+        Component baseName = CommonConfig.itemName(item);
         if (lg.renameOn()) {
             TagResolver res = placeholders(p, item, level, level - 1, max, null);
             item.editMeta(m -> m.displayName(mm(lg.renameText(), res)));
@@ -274,8 +277,10 @@ public final class Force {
                 for (Player o : Bukkit.getOnlinePlayers()) o.playSound(sound, Sound.Emitter.self());
             }
         }
-        if (lg.lightning()) p.getWorld().strikeLightningEffect(p.getLocation());
-        playEffect(p, "legendary");
+        if (lg.lightning() && CommonConfig.effectsEnabled()) {
+            p.getWorld().strikeLightningEffect(CommonConfig.effectLocation(p, block).subtract(0, 1.0, 0));
+        }
+        playEffect(p, "legendary", block);
     }
 
     // ------------------------------------------------------------ 확률
@@ -317,7 +322,7 @@ public final class Force {
                                            ForceConfig.Chance c) {
         List<TagResolver> l = new ArrayList<>();
         l.add(Placeholder.unparsed("player", p.getName()));
-        l.add(item != null ? Placeholder.component("item", item.effectiveName())
+        l.add(item != null ? Placeholder.component("item", CommonConfig.itemName(item))
                 : Placeholder.unparsed("item", ""));
         l.add(Placeholder.unparsed("level", String.valueOf(level)));
         l.add(Placeholder.unparsed("prev", String.valueOf(prev)));
@@ -348,25 +353,33 @@ public final class Force {
                     m.title() != null ? mm(m.title(), res) : Component.empty(),
                     m.subtitle() != null ? mm(m.subtitle(), res) : Component.empty()));
         }
-        if (m.broadcast() != null && level >= m.broadcastMinLevel()) {
-            Bukkit.broadcast(mm(m.broadcast(), res));
+        // 확정 파괴 메시지에 broadcast 가 없으면 destroy 의 방송 설정을 사용
+        ForceConfig.Msg b = m;
+        if (m.broadcast() == null && key.equals("destroy-guaranteed")) b = cfg.messages().get("destroy");
+        if (b != null && b.broadcast() != null && level >= b.broadcastMinLevel()) {
+            Bukkit.broadcast(mm(b.broadcast(), res));
         }
     }
 
     public static void play(Player p, String key) {
+        if (!cfg.sounds().containsKey(key)) {   // force.yml 에 없는 키는 common.yml 값
+            Feedback.play(p, CommonConfig.sound(key));
+            return;
+        }
         ForceConfig.SoundCfg s = cfg.sounds().get(key);
         if (s == null) return;
         p.playSound(Sound.sound(s.key(), Sound.Source.MASTER, s.volume(), s.pitch()), Sound.Emitter.self());
     }
 
-    /** force.yml effects 의 파티클을 플레이어 위치에 표시 (잘못된 이름이면 조용히 무시) */
-    public static void playEffect(Player p, String key) {
+    /** force.yml effects 의 파티클을 표시 (위치는 common.yml effects.origin, 잘못된 이름이면 무시) */
+    public static void playEffect(Player p, String key, Location block) {
+        if (!CommonConfig.effectsEnabled()) return;
         ForceConfig.ParticleCfg pc = cfg.effects().get(key);
         if (pc == null) return;
         try {
             Particle particle = Registry.PARTICLE_TYPE.get(NamespacedKey.minecraft(pc.name()));
             if (particle == null) return;
-            Location loc = p.getLocation().add(0, 1.0, 0);
+            Location loc = CommonConfig.effectLocation(p, block);
             p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());
         } catch (RuntimeException ignored) { }
     }

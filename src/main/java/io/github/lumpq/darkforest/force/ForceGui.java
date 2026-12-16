@@ -16,6 +16,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -49,6 +50,7 @@ public class ForceGui implements Listener {
         int targetSlot;
         int infoSlot;
         int anvilSlot;
+        Location block;               // 사용한 모루 (명령어로 열면 null)
         int sourceSlot = -1;          // 플레이어 인벤토리 상 원본 위치
         Material sourceType = null;
         ItemStack sourceSnapshot = null;       // 선택한 원본의 복사본 (중간에 바뀌었는지 확인용)
@@ -77,7 +79,7 @@ public class ForceGui implements Listener {
             Force.send(p, "gui-denied", Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null), 0);
             return;
         }
-        open(p);
+        open(p, null);
     }
 
     // 모루 열기 → 커스텀 GUI (gui.open-on-anvil: false 거나 제한된 경우에는 바닐라 모루)
@@ -87,14 +89,18 @@ public class ForceGui implements Listener {
         if (e.getInventory().getType() != InventoryType.ANVIL) return;
         if (!Force.config().gui().openOnAnvil() || isDenied(player)) return;
         e.setCancelled(true);
-        Bukkit.getScheduler().runTask(plugin, () -> open(player));
+        Location block = e.getInventory().getLocation();
+        Bukkit.getScheduler().runTask(plugin, () -> open(player, block));
     }
 
-    public void open(Player p) {
+    public void open(Player p) { open(p, null); }
+
+    private void open(Player p, Location block) {
         ForceConfig.Gui g = Force.config().gui();
         if (Force.config().lore().refreshOnGuiOpen()) Force.refreshInventory(p);
 
         Holder h = new Holder();
+        h.block = block;
         h.targetSlot = g.targetSlot();
         h.infoSlot = g.info().slot();
         h.anvilSlot = g.anvil().slot();
@@ -249,7 +255,7 @@ public class ForceGui implements Listener {
         switch (result) {
             case SUCCESS -> {
                 Force.setLevel(real, target);
-                if (target >= max) Force.onMaxLevel(p, real, target, max);   // 전설 메시지 / 이름 변경
+                if (target >= max) Force.onMaxLevel(p, real, target, max, h.block);   // 전설 메시지 / 이름 변경
                 p.getInventory().setItem(h.sourceSlot, real);
                 h.sourceSnapshot = real.clone();
                 resultLevel = target;
@@ -276,11 +282,11 @@ public class ForceGui implements Listener {
                     Placeholder.unparsed("blocked", Force.costs().lines().protectNames().getOrDefault(blockedKey, blockedKey)));
             Force.send(p, "protected", pr, resultLevel);
             Force.play(p, "protect");
-            Force.playEffect(p, "protect");
+            Force.playEffect(p, "protect", h.block);
         } else {
             Force.send(p, Force.messageKey(result, chance), resultRes, resultLevel);
             Force.play(p, result.key());
-            Force.playEffect(p, result.key());
+            Force.playEffect(p, result.key(), h.block);
         }
 
         Force.logEnhance(p, snapshot, level, resultLevel, result, protection != null);

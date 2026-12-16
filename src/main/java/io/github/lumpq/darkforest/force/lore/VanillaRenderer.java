@@ -123,7 +123,7 @@ public final class VanillaRenderer {
             Active a = stat.active(rule, level);
             if (a == null) continue;
             List<AttributeMod> mods = stat.vanillaMods(a);
-            if (mods.isEmpty()) continue;
+            if (mods.isEmpty() || isBonusDamage(rule, stat)) continue;   // 추가 피해는 속성 합계에 넣지 않음
 
             List<String> groups = new ArrayList<>();
             if (b.slots().isEmpty()) groups.add(slotName(ForceApi.naturalSlot(item.getType())));
@@ -135,6 +135,12 @@ public final class VanillaRenderer {
                 }
             }
         }
+    }
+
+    /** 속성 툴팁에 합산하지 않고 "추가 피해" 줄로 따로 보여줄 능력치인지 */
+    static boolean isBonusDamage(ForceConfig.Rule rule, ForceStat stat) {
+        return stat.id().equals("damage-boost")
+                && Force.config().lore().stats().vanilla().bonusGroups().contains(rule.name());
     }
 
     // ------------------------------------------------------------ 줄 만들기

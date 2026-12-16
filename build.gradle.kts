@@ -9,7 +9,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
     compileOnly("net.dv8tion:JDA:6.7.0")
     compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
 

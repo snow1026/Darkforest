@@ -72,7 +72,7 @@ public final class EnchantApi {
     public static void refreshLore(ItemStack item) { Enchant.refreshLore(item); }
 
     // ------------------------------------------------------------ 비용 종류
-    /** enchant.yml 과 force/costs.yml 에서 type 으로 쓸 수 있는 비용 종류를 등록 */
+    /** enchant.yml 과 costs.yml 에서 type 으로 쓸 수 있는 비용 종류를 등록 */
     public static void registerCostType(CostType type) { CostRegistry.register(type); }
 
     public static void unregisterCostType(String id) { CostRegistry.unregister(id); }

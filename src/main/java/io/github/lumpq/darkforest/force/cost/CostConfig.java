@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.force.cost;
 
+import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.cost.*;
 import io.github.lumpq.darkforest.force.ForceConfig;
 import org.bukkit.configuration.ConfigurationSection;
@@ -9,7 +10,7 @@ import java.util.*;
 import java.util.logging.Logger;
 
 /**
- * force/costs.yml 을 읽은 결과: 단계별 비용, 환급 비율, 커스텀 아이템, 보호 아이템.
+ * costs.yml 을 읽은 결과: 단계별 비용, 환급 비율, 커스텀 아이템, 보호 아이템.
  * 비용 항목/표/파서/커스텀 아이템은 enchant 와 함께 쓰는 io.github.lumpq.darkforest.common.cost 패키지에 있습니다.
  */
 public final class CostConfig {
@@ -97,7 +98,7 @@ public final class CostConfig {
         Map<String, String> names = new HashMap<>(Map.of("destroy", "파괴", "down", "하락"));
         ConfigurationSection pn = ls.getConfigurationSection("protect-names");
         if (pn != null) for (String k : pn.getKeys(false)) names.put(k.toLowerCase(Locale.ROOT), pn.getString(k, k));
-        CostLines base = CostLines.parse(ls);
+        CostLines base = CostLines.parse(CommonConfig.costLines(ls));
         Lines lines = new Lines(base.header(), base.format(), base.free(), base.statusOk(), base.statusNo(),
                 ls.getString("protection", "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"),
                 names);
