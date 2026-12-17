@@ -1,41 +1,27 @@
 plugins {
-    id("java-library")
-    id("xyz.jpenilla.run-paper") version "3.1.0"
+    base
+    id("io.papermc.paperweight.userdev") version "2.0.0-beta.24" apply false
 }
 
-repositories {
-    mavenCentral()
-    maven("https://repo.papermc.io/repository/maven-public/")
-}
+providers.gradleProperty("releaseVersion").orNull?.let { version = it }
 
-dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
-    compileOnly("net.dv8tion:JDA:6.7.0")
-    compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
+allprojects {
+    group = rootProject.group
+    version = rootProject.version
 
-    testImplementation("io.papermc.paper:paper-api:26.3.build.+")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(25)
-}
-
-tasks {
-    test {
-        useJUnitPlatform()
+    repositories {
+        mavenCentral()
+        maven("https://repo.papermc.io/repository/maven-public/")
     }
+}
 
-    runServer {
-        minecraftVersion("26.3")
-        jvmArgs("-Xms2G", "-Xmx2G")
-    }
+tasks.register("test") {
+    description = ""
+    dependsOn(":darkforest-common:test")
+    dependsOn(":darkforest-core:test")
+    dependsOn(":mappings:test")
+}
 
-    processResources {
-        val props = mapOf("version" to version)
-        filesMatching("plugin.yml") {
-            expand(props)
-        }
-    }
+tasks.named("build") {
+    dependsOn(subprojects.filter { it.childProjects.isEmpty() }.map { "${it.path}:build" })
 }

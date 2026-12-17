@@ -1,6 +1,6 @@
 # Darkforest
 
-Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스팩·디스코드 인증·접속 종료 아바타 플러그인입니다. 강화·인챈트 확률과 비용, 능력치·특수 능력, GUI와 메시지, 엔드 일정과 드래곤, 리소스팩을 YAML로 조정할 수 있으며 애드온용 API도 제공합니다.
+Spigot·Paper·Folia 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스팩·디스코드 인증·접속 종료 아바타 플러그인입니다. 강화·인챈트 확률과 비용, 능력치·특수 능력, GUI와 메시지, 엔드 일정과 드래곤, 리소스팩을 YAML로 조정할 수 있으며 애드온용 API도 제공합니다.
 
 ## 목차
 - [요구 사항 및 설치](#요구-사항-및-설치)
@@ -11,17 +11,18 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 - [랜덤 인챈트 시스템](#랜덤-인챈트-시스템)
 - [명령어와 권한](#명령어와-권한)
 - [확장 API](#확장-api)
+- [모듈 및 플랫폼 설계](#모듈-및-플랫폼-설계)
 - [코드 구성](#코드-구성)
 - [개발 및 검증](#개발-및-검증)
 
 ## 요구 사항 및 설치
 
-- 서버: Paper 26.3 계열. 플러그인 메타데이터의 `api-version`은 `26.3`입니다.
+- Paper 산출물: 1.21.11, 26.1.1, 26.1.2, 26.2, 26.3, 26.4. 별도 Spigot/Folia 산출물은 1.21.11 API 대상으로 빌드합니다. 실제 서버별 smoke test는 아직 수행하지 않았습니다.
 - Java: 빌드 및 서버 실행에 Java 25가 필요합니다.
-- 빌드: 저장소 루트에서 Gradle이 설치된 환경으로 `gradle build`를 실행합니다. 이 저장소에는 Gradle Wrapper 스크립트가 포함되어 있지 않습니다.
-- 설치: `build/libs/Darkforest-<version>.jar`를 서버의 `plugins/`에 복사하고 서버를 재시작합니다.
-- 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. ProtocolLib은 한글 `userName`을 머리 위 이름표에도 표시할 때만 필요합니다. 개발 빌드는 `build.gradle.kts`에서 ProtocolLib API 5.4.0을 compile-only로 사용하므로, 런타임에서는 Paper 26.3과 호환되는 ProtocolLib 플러그인을 서버에 별도로 설치하세요.
-- 첫 실행: Paper가 `plugin.yml`의 `libraries`에 선언된 JDA 6.7.0을 내려받으므로 인터넷 연결이 필요합니다.
+- 빌드: 저장소 루트에서 `.\gradlew.bat build`를 실행하면 기본 JAR과 플랫폼별 JAR이 생성됩니다.
+- 설치: 서버 플랫폼/버전과 일치하는 JAR을 `darkforest-plugin/build/libs/`에서 골라 `plugins/`에 복사하고 서버를 재시작합니다. 분류자가 없는 기본 JAR은 Paper 26.4용입니다.
+- 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. 한글 `userName` 이름표 패킷 변환은 Paper 버전별 JAR에서만 제공됩니다.
+- 첫 실행: Paper는 `plugin.yml`의 `libraries`에 선언된 JDA 6.7.0을 내려받고, Spigot/Folia JAR은 필요한 JDA/Adventure 구성요소를 포함합니다.
 
 플러그인이 처음 실행되면 기본 설정을 `plugins/Darkforest/`에 생성합니다. 운영 서버의 설정과 데이터 폴더를 백업한 뒤 파일을 수정하고 해당 reload 명령을 실행하세요. 설정 파일은 업데이트 시 기존 파일을 덮어쓰지 않으므로 새 옵션이 자동으로 추가되지 않을 수 있습니다. `plugin.yml`은 명령어·권한·라이브러리 등 빌드에 포함되는 메타데이터이며 서버 설정 파일이 아닙니다.
 
@@ -71,8 +72,8 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 
 ### 이름 표시 및 데이터
 
-- 기본 설정에서 영문·숫자·`_`로 된 2~16자 `userName`은 로그인 때 프로필 이름으로 적용되어 탭 목록·채팅·머리 위 이름표에도 표시됩니다. 허용 길이는 `username-pattern`에 따라 달라지며, 이미 접속 중인 플레이어에게는 다음 접속부터 적용됩니다.
-- 한글 이름은 마인크래프트 프로필 이름으로 사용할 수 없어 채팅·탭 목록·접속 메시지에 표시됩니다. 머리 위 이름표에도 적용하려면 호환되는 ProtocolLib을 설치하고 `auth.rename.nametag: true`를 사용하세요. ProtocolLib 없이도 나머지 인증 기능은 작동합니다.
+- 기본 설정의 `auth.rename.minecraft: true`는 등록된 `userName`을 채팅 표시명·탭 목록·접속 메시지와 Bukkit 엔티티 표시 이름에 적용합니다. 마인크래프트 계정/프로필 이름 자체를 바꾸지는 않습니다. 현재 `username-pattern` 기본값은 영문·숫자·`_`·한글 2~16자이며, 표시명 변경은 해당 플레이어의 다음 접속 때 적용됩니다.
+- `auth.rename.nametag: true`는 Paper 버전별 이름표 패킷 매핑을 사용합니다. Paper 서버에서는 버전과 일치하는 Paper JAR의 매핑이 있어야 머리 위 이름표 및 관련 패킷에도 이름을 반영할 수 있습니다. Spigot/Folia는 Bukkit 표시명 fallback을 사용하며 Paper 패킷 변환과 동작이 완전히 같지 않습니다. 매핑이 없거나 버전이 맞지 않으면 시작 로그에 경고가 남지만 나머지 인증 기능은 작동합니다.
 - `plugins/Darkforest/info/users/<userName>.json`에는 계정 연결 정보가, `info/state.json`에는 차단 목록과 등록 정지 상태가 저장됩니다. 직접 수정한 뒤 `/darkforest reload auth`로 다시 읽습니다.
 
 ## 접속 종료 아바타
@@ -93,23 +94,61 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 
 | 서버 파일 | 조정 대상 |
 |---|---|
-| `config.yml` | 강화·랜덤 인챈트 on/off, 효과/비용 등록, 엔드 일정·드래곤·엔드시티, 네더 화염, 워든 드롭, Discord 인증, 접속 종료 아바타, 게임룰 |
-| `force/force.yml` | 기본 최대 강화와 확률, 능력치 갱신 주기, 월드 제한, 10강 연출, 아이템 표시/lore, 강화 미리보기, GUI, 소리·파티클·강화 결과 메시지 |
-| `force/items.yml` | 어떤 재료를 강화할지, 그룹 분류, 제외 패턴, 그룹별 최대 단계와 확률 재정의 |
-| `force/costs.yml` | 단계·그룹별 비용, 비용 결과 환급, 커스텀 재료, 보호 아이템과 보호 단계 |
-| `enchant/enchant.yml` | 랜덤 인챈트 대상, 인챈트·레벨 가중치, 슬롯 확장 확률, 저주, 굴리기·고정·해제 비용, GUI와 안내 문구 |
-| `force/details/attack-speed.yml` | 공격 속도 증가 |
-| `force/details/damage-boost.yml` | 근접 및 원거리 공격 피해 증가 |
-| `force/details/mining-efficiency.yml` | 채굴 속도 증가 |
-| `force/details/projectile-count.yml` | 활·쇠뇌·삼지창의 추가 투사체 |
-| `force/details/max-health.yml` | 최대 체력 증가 |
-| `force/details/armor.yml` | 방어력 증가 |
-| `force/details/move-speed.yml` | 이동 속도 증가 |
-| `force/details/skills/*.yml` | 무적시간 무시, 방패 삭제/파괴, 방어력 무시, 기절, 광물/작물 추가 드롭, 자동 줍기, 번개, 피해 면역/감소, 가시, 이중 점프, 파괴 불가, 흡혈 등 14개 특수 능력 |
+| `config.yml` | 강화·랜덤 인챈트 on/off, 효과 등록, 엔드 일정·드래곤·엔드시티, 네더 화염, 워든 드롭, Discord 인증, 접속 종료 아바타, 게임룰 |
+| `common.yml` | 강화·랜덤 인챈트 공통 파티클 on/off·표시 위치, 아이템 hover, 공통 소리와 비용 lore |
+| `force/force.yml` | 강화 최대 단계·확률, 능력치 갱신 주기, 월드 제한, 최대 단계 연출, 아이템 lore, 강화 미리보기, GUI와 결과 메시지 |
+| `force/items.yml` | 강화 가능한 재료 패턴·그룹과 그룹별 단계·확률 재정의 |
+| `costs.yml` | 단계·그룹별 강화 비용, 환급률, 커스텀 재료, 보호 아이템과 적용 단계 |
+| `enchant/enchant.yml` | 랜덤 인챈트 대상·가중치·레벨, 슬롯 증가, 저주, 굴리기·고정·해제 비용, GUI와 lore |
+| `force/attributes/*.yml` (7개) | `attack-speed`, `damage-boost`, `mining-efficiency`, `projectile-count`, `max-health`, `armor`, `move-speed` 능력치와 그룹별 값 |
+| `force/skills/*.yml` (14개) | `invulnerability-ignore`, `shield-delete`, `shield-break`, `armor-ignore`, `stun`, `double-drop`, `auto-pickup`, `thunder-strike`, `damage-immunity`, `damage-reduction`, `thorns`, `double-jump`, `unbreakable`, `life-steal` |
 | `pack.yml` | 리소스팩 생성 형식, 원본 에셋 변환, zip 출력, 플레이어 전송 및 내장 호스팅 |
 | `plugin.yml` | Paper 메타데이터, 자동 다운로드 라이브러리, 루트 명령어·별칭·기본 권한 (서버 설정용이 아님) |
 
 `plugins/Darkforest/`의 `data.yml`, `info/`, `force/enhance-log.txt`, `pack/build/`, `pack/registry.yml`은 실행 중 생성·갱신되는 데이터입니다. `data.yml`에는 드래곤 처치에 따른 엔드 폐쇄 상태가, `info/`에는 인증 및 아바타 저장 데이터가 들어갑니다. `pack/registry.yml`은 글리프 코드포인트 배정 기록이므로 직접 삭제하지 마세요.
+
+### 기본값 빠른 참조
+
+아래 값은 JAR에 포함된 기본 YAML 템플릿 기준입니다. 서버의 YAML에서 키를 생략하면 이 기본값이 적용됩니다. 강화 단계별 효과를 자세히 바꾸려면 `force/attributes/`와 `force/skills/`의 실제 파일을 기준으로 조정하세요.
+
+| 파일/기능 | 기본 동작 |
+|---|---|
+| `config.yml` | `force.enabled: true`, `enchant.enabled: true`, `debug: false`; 엔드는 서울 시간 매일 19:00부터 2시간 열림, 드래곤 체력 400·근접 피해 15; 네더 화염 규칙과 워든 드롭 활성화(드롭 확률 1%, 3시간 화염 저항); Discord 인증 활성화(OP 우회 꺼짐, `userName` 사용·게임 표시명·Discord 닉네임 변경 켜짐); 아바타 활성화(등록자만, 청크 유지); `keep-inventory: false`, `spawn-phantoms: false`, 탭 핑 표시 활성화. 인증을 쓰지 않을 때는 `auth.enabled: false`로 바꾸세요. |
+| `common.yml` | 파티클/번개 연출은 꺼짐(`effects.enabled: false`), 아이템 hover 정보는 켜짐, 기본 선택 소리는 `ui.button.click`. |
+| `force/force.yml` | 최대 10강, `on-fail` 확률 모드, 능력치 장비 검사 매 틱, 강화 모루 GUI 활성화. 1~5강 성공 확률은 100/90/80/70/60%, 6~10강은 50%; 6강부터 파괴 확률이 있으며 7~10강은 파괴되지 않은 실패가 단계 하락으로 처리됩니다. |
+| `force/items.yml` | 검·창·도끼·도구·활/쇠뇌·방어구·겉날개·말/앵무조개 갑옷 등 17개 재료 그룹. 별도 `enabled`, `max-level`, `chances`를 지정하지 않은 그룹은 공통 설정을 따릅니다. |
+| `costs.yml` | 강화 비용은 1~10강 모두 무료, 환급은 0%; 강화석/보호석 정의가 포함되지만 보호 기능은 꺼져 있습니다. 돈 비용은 Vault 연동이 없으면 사용할 수 없습니다. |
+| `enchant/enchant.yml` | 책을 제외한 모든 재료가 대상, 슬롯은 1개에서 최대 8개, 슬롯 성장 확률은 고정 10%; 인챈트 가중치는 동일하고 레벨은 균등 무작위. 저주별 확률 0.1%, 굴리기는 청금석 1개+경험치 레벨 1, 고정은 5레벨부터 시작해 고정 횟수마다 2배, 해제는 비활성화. |
+| `pack.yml` | 리소스팩 생성과 시작/리로드 시 빌드는 켜짐. `pack-format` 기본값은 75(대상 Minecraft 버전에 맞춰 조정), 접속 시 자동 전송과 내장 HTTP 호스팅은 꺼져 있습니다. |
+
+강화 능력치의 기본 최대 단계 수치는 다음과 같습니다. 각 파일의 `targets`에서 그룹·단계·수치를 바꾸거나 `levels`로 단계별 값을 지정할 수 있습니다.
+
+| 설정 파일 | 기본 대상 및 최대 단계 효과 |
+|---|---|
+| `attack-speed.yml` | 검 공격 속도 +100% |
+| `damage-boost.yml` | 활/쇠뇌 원거리 피해 +100%, 도끼·창 근접 피해 +10, 철퇴 근접 피해 +50% |
+| `mining-efficiency.yml` | 곡괭이·삽·괭이 채굴 효율 +100% |
+| `projectile-count.yml` | 삼지창 추가 투사체 10개(퍼짐 6도, 추가 투사체 상한 30) |
+| `max-health.yml` | 흉갑·레깅스·겉날개 최대 체력 +20(하트 10칸) |
+| `armor.yml` | 투구 방어력 +5, 말·앵무조개 갑옷 방어력 +10 |
+| `move-speed.yml` | 부츠 이동 속도 +50% |
+
+특수 능력은 기본적으로 해당 장비의 최대 강화에서 해금됩니다. 기본 장비별 효과는 다음과 같습니다.
+
+| 설정 파일 | 기본 대상과 효과 |
+|---|---|
+| `invulnerability-ignore.yml` | 검: 적중 후 대상 무적시간을 0틱으로 설정 |
+| `shield-delete.yml`, `shield-break.yml` | 활/쇠뇌는 방패 삭제, 창은 방패 파괴 |
+| `armor-ignore.yml` | 도끼: 대상 방어력 5 무시 |
+| `stun.yml` | 철퇴: 대상 최대 체력의 30% 이상 피해 시 20틱 기절, 공격/상호작용 차단 |
+| `double-drop.yml`, `auto-pickup.yml` | 곡괭이 광석·고대 잔해 및 괭이 작물 드롭 2배(확률 100%); 삽은 블록 드롭 자동 줍기 |
+| `thunder-strike.yml` | 삼지창: 적중 시 번개와 추가 피해 6, 추가 투사체에는 미적용 |
+| `damage-immunity.yml` | 겉날개 낙하/벽 충돌, 레깅스 화염/용암, 투구 익사 피해 면역 |
+| `damage-reduction.yml`, `thorns.yml` | 말·앵무조개 갑옷 피해 25% 감소, 흉갑은 근접 피해 30% 반사 |
+| `double-jump.yml` | 부츠: 공중 점프 도약, 수평 속도 1.2·수직 0.45, 재사용 20틱·피해 후 제한 30틱 |
+| `unbreakable.yml`, `life-steal.yml` | 모든 강화 장비 내구도 소모 방지; 검은 적중마다 체력 2 회복 |
+
+모든 개별 YAML의 옵션 주석에는 필드별 허용값과 기본값이 들어 있습니다. 전체 설정은 한꺼번에 덮어쓰지 말고 필요한 키만 수정하세요.
 
 ### 설정 반영과 기본값
 - `/darkforest reload` 또는 `/darkforest reload all`: 공통 설정, 강화, 랜덤 인챈트, 리소스팩, 엔드/네더, Discord 인증, 아바타, 게임룰 설정을 다시 읽습니다.
@@ -158,7 +197,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 | `slots` | 적용 장착 칸을 지정합니다. 예: `[HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, BODY]`. 생략하면 재료의 기본 장착 위치에 적용됩니다. |
 | `lore` | 해당 효과 또는 대상 그룹에만 표시 이름·단위·숫자 형식·줄 설명을 덮어씁니다. |
 
-능력치의 `mode`는 `percent`(기본 attribute 값에 비례해 증가) 또는 `flat`(수치를 그대로 더함)입니다. 특수 효과별 추가 키와 적용 방식을 포함한 예제는 각각의 `force/details/*.yml` 및 `force/details/skills/*.yml` 주석을 참고하세요. `config.yml`의 `registry.stats`, `registry.skills`에서 ID별로 효과를 끌 수 있습니다.
+능력치의 `mode`는 `percent`(기본 attribute 값에 비례해 증가) 또는 `flat`(수치를 그대로 더함)입니다. 특수 효과별 추가 키와 적용 방식을 포함한 예제는 각각의 `force/attributes/*.yml` 및 `force/skills/*.yml` 주석을 참고하세요. `config.yml`의 `registry.stats`, `registry.skills`에서 ID별로 효과를 끌 수 있습니다.
 
 기본 설정의 최대 단계 기준 효과 예시는 아래와 같습니다. 실제 값과 그룹 연결은 모두 각 상세 YAML에서 변경할 수 있습니다.
 
@@ -179,7 +218,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 | 말/앵무조개 갑옷 | 방어력 +10 | 받는 피해 25% 감소 |
 
 ### 비용·커스텀 아이템·보호석
-`force/costs.yml`의 내장 비용 타입은 `item`, `exp-level`, `exp-points`, `food`, `health`, `money`입니다. `money`는 Vault 경제 연동이 있어야 실제 사용할 수 있습니다. `items:` 아래 커스텀 아이템을 정의한 뒤 비용이나 보호석에서 해당 ID를 참조하고, `/darkforest force give <플레이어> <id> [수량]`으로 지급할 수 있습니다.
+`costs.yml`의 내장 비용 타입은 `item`, `exp-level`, `exp-points`, `food`, `health`, `money`입니다. `money`는 Vault 경제 연동이 있어야 실제 사용할 수 있습니다. `items:` 아래 커스텀 아이템을 정의한 뒤 비용이나 보호석에서 해당 ID를 참조하고, `/darkforest force give <플레이어> <id> [수량]`으로 지급할 수 있습니다.
 
 비용 단계 키는 목표 강화 단계이며, 항목이 없으면 비용이 없습니다. `default`에 전역 비용을 넣고 `groups` 아래 그룹별 비용으로 덮어쓸 수 있습니다. `refund`는 결과별 환급률(0~100%)입니다. `protections`는 파괴/하락 결과 때 보호 아이템을 소모해 결과를 단계 유지 실패로 바꿉니다. 해당 기능의 재료 비교 기준(`match`), 적용 단계(`levels`), 그룹(`groups`)을 주석과 함께 조정하세요.
 
@@ -238,7 +277,56 @@ Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`, `/game`, `/gm`은
 
 ## 확장 API
 
-강화 API는 `io.github.lumpq.darkforest.force.api`, 랜덤 인챈트 API는 `io.github.lumpq.darkforest.enchant.api`입니다. 애드온 `plugin.yml`에 `depend: [Darkforest]`를 선언해 Darkforest가 먼저 로드되게 하세요. 애드온 빌드에서는 Darkforest를 compile-only 의존성으로 사용하고 API를 애드온 JAR에 포함하지 마세요. 서버에는 두 플러그인 JAR를 각각 설치합니다.
+기존 확장 API는 `io.github.lumpq.darkforest.force.api`와 `io.github.lumpq.darkforest.enchant.api`입니다. 공개 `ForceApi`·`EnchantApi` facade는 내부 엔진 구현으로 위임합니다. 애드온은 `darkforest-api` 하나를 `compileOnly` 의존성으로 선언해 정적 API, 확장 타입, 이벤트, 비용 계약까지 컴파일할 수 있습니다. `plugin.yml`에는 `depend: [Darkforest]`를 선언하고, API 및 core 클래스를 애드온 JAR에 포함하지 말고 서버에는 Darkforest 플러그인 JAR만 설치합니다.
+
+`io.github.lumpq.darkforest.api.DarkforestApi`는 Bukkit `ServicesManager`에서 찾는 서비스 계약이며 `find()`가 `Optional<DarkforestApi>`를 반환합니다. `force()`와 `enchant()`는 안정적인 조회/조작 인터페이스를 제공합니다. 기존 정적 `ForceApi`·`EnchantApi`, 확장 타입과 이벤트는 호환성을 위해 공개 서명과 패키지를 유지합니다. `darkforest-api` artifact는 이 레거시 공개 서명에 필요한 `darkforest-core`와 `darkforest-common`을 컴파일 의존성으로 사용하며, 배포 워크플로가 세 artifact를 같은 버전으로 발행합니다.
+
+### GitHub Packages에서 API 사용하기
+
+GitHub Release를 `v1.0.0`처럼 발행하면 GitHub Actions가 `darkforest-api`, `darkforest-core`, `darkforest-common`을 `1.0.0` 버전으로 GitHub Packages에 발행합니다. 최초 Release가 생성되기 전에는 해당 버전을 내려받을 수 없습니다. 외부 애드온 빌드에는 API를 `compileOnly`로만 추가하고, 서버에는 플랫폼에 맞는 Darkforest 플러그인 JAR을 별도로 설치해야 합니다.
+
+GitHub Packages 접근용 토큰을 쓰는 경우 GitHub 계정명과 `read:packages` 권한이 있는 Personal Access Token (classic)을 빌드 환경의 Gradle 속성 `gpr.user`, `gpr.key` 또는 환경 변수 `GITHUB_ACTOR`, `GITHUB_TOKEN`으로 전달하세요. 비밀 토큰을 저장소의 `build.gradle.kts`나 커밋되는 `gradle.properties`에 직접 넣지 마세요. GitHub Actions의 발행은 workflow 권한 `packages: write`가 있는 `GITHUB_TOKEN`을 사용합니다.
+
+```kotlin
+repositories {
+    maven {
+        name = "GitHubPackages"
+        url = uri("https://maven.pkg.github.com/snow1026/Darkforest")
+        credentials {
+            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR") ?: ""
+            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN") ?: ""
+        }
+    }
+}
+
+dependencies {
+    compileOnly("io.github.lumpq:darkforest-api:1.0.0")
+    // 애드온을 대상으로 하는 서버 버전에 맞춰 지정합니다.
+    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
+}
+```
+
+`plugin.yml`에 Darkforest를 런타임 의존성으로 선언하면 API 클래스 로딩 순서가 보장됩니다.
+
+```yaml
+depend: [Darkforest]
+```
+
+저장소에서 직접 API를 수정하는 멀티 프로젝트 애드온은 Maven 좌표 대신 `compileOnly(project(":darkforest-api"))`를 사용할 수 있습니다.
+
+```java
+import io.github.lumpq.darkforest.api.DarkforestApi;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+public final class AddonExample {
+    public void inspect(Player player) {
+        DarkforestApi api = DarkforestApi.find().orElseThrow();
+        ItemStack item = player.getInventory().getItemInMainHand();
+        int level = api.force().level(item);
+    }
+}
+```
 
 ### 공개 API 요약
 - 아이템 조회/수정: `ForceApi.isEnhanceable(item)`, `getLevel(item)`, `setLevel(item, level)`, `maxLevel(item)`, `refreshLore(item)`.
@@ -253,7 +341,7 @@ Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`, `/game`, `/gm`은
 
 `EnchantApi`는 인챈트 기능 활성화 상태, 아이템 대상 여부, 슬롯·굴림 횟수·고정 목록 조회와 슬롯 설정, 인챈트 고정/해제/초기화 및 lore 갱신을 제공합니다. `EnchantApi.roll(item)`은 아이템을 직접 변경하지만 비용을 차감하지 않으므로, 플레이어에게 일반 굴리기를 제공할 때는 GUI 흐름이나 비용 처리를 별도로 고려해야 합니다.
 
-GUI에서 굴리거나 고정/해제할 때 `EnchantRollEvent`와 `EnchantLockEvent`가 비용 차감 전에 발생하며 취소할 수 있습니다. 작업이 끝난 뒤에는 `EnchantRolledEvent` 또는 `EnchantLockedEvent`가 발생합니다. `EnchantApi`의 직접 조작 메서드는 비용과 GUI 이벤트를 우회하므로 필요한 검증·처리를 애드온에서 직접 해야 합니다. 공유 비용 API는 `io.github.lumpq.darkforest.common.cost.CostType`입니다. `CostType` 구현체의 `id()`, `owner()`, `parse(ConfigurationSection, CustomItems)`로 비용 항목을 만들고, 반환한 `CostEntry`에서 보유 확인·차감·환급을 구현합니다. 등록한 타입은 `force/costs.yml`과 `enchant/enchant.yml`에서 함께 사용할 수 있습니다.
+GUI에서 굴리거나 고정/해제할 때 `EnchantRollEvent`와 `EnchantLockEvent`가 비용 차감 전에 발생하며 취소할 수 있습니다. 작업이 끝난 뒤에는 `EnchantRolledEvent` 또는 `EnchantLockedEvent`가 발생합니다. `EnchantApi`의 직접 조작 메서드는 비용과 GUI 이벤트를 우회하므로 필요한 검증·처리를 애드온에서 직접 해야 합니다. 공유 비용 API는 `io.github.lumpq.darkforest.common.cost.CostType`입니다. `CostType` 구현체의 `id()`, `owner()`, `parse(ConfigurationSection, CustomItems)`로 비용 항목을 만들고, 반환한 `CostEntry`에서 보유 확인·차감·환급을 구현합니다. 등록한 타입은 `costs.yml`과 `enchant/enchant.yml`에서 함께 사용할 수 있습니다.
 
 ### 바닐라 속성 능력치 등록 예시
 
@@ -280,7 +368,7 @@ public final class ExampleAddon extends JavaPlugin {
 }
 ```
 
-`AttributeStat`은 공격력·이동 속도 같은 Bukkit `Attribute`를 추가하는 간단한 방법입니다. 애드온 JAR의 `src/main/resources/force/details/addon-damage.yml`에 상세 설정을 포함하면 최초 등록 시 Darkforest 데이터 폴더의 같은 경로로 복사됩니다. 예:
+`AttributeStat`은 공격력·이동 속도 같은 Bukkit `Attribute`를 추가하는 간단한 방법입니다. 애드온 JAR의 `src/main/resources/force/attributes/addon-damage.yml`에 상세 설정을 포함하면 최초 등록 시 Darkforest 데이터 폴더의 같은 경로로 복사됩니다. 예:
 
 ```yaml
 lore:
@@ -341,7 +429,7 @@ public final class ExampleAddon extends JavaPlugin {
 }
 ```
 
-이 능력치의 설정은 애드온 JAR의 `src/main/resources/force/details/addon-damage-reduction.yml`에 둡니다. 여기서는 흉갑 그룹에서 최대 강화 시 피해를 15% 줄이는 예입니다.
+이 능력치의 설정은 애드온 JAR의 `src/main/resources/force/attributes/addon-damage-reduction.yml`에 둡니다. 여기서는 흉갑 그룹에서 최대 강화 시 피해를 15% 줄이는 예입니다.
 
 ```yaml
 lore:
@@ -384,19 +472,39 @@ public final class ExampleSkill extends ForceSkill implements Listener {
 }
 ```
 
-이 클래스는 애드온의 `onEnable()`에서 `ForceApi.registerSkill(new ExampleSkill(this))`로 등록하고, `src/main/resources/force/details/skills/addon-example.yml`에 대상 그룹/해금 단계/설정값을 둡니다. `ForceEffect`를 직접 상속하기보다 `ForceStat` 또는 `ForceSkill`을 사용하세요. 효과별 `targets.<그룹>`의 숫자·문자열·불리언 값은 `Active`의 `binding().params()`와 lore 치환자에서 접근할 수 있으며, `parseSettings`를 구현하면 사용자 정의 설정 객체를 `Active.settings(...)`로 전달할 수 있습니다.
+이 클래스는 애드온의 `onEnable()`에서 `ForceApi.registerSkill(new ExampleSkill(this))`로 등록하고, `src/main/resources/force/skills/addon-example.yml`에 대상 그룹/해금 단계/설정값을 둡니다. `ForceEffect`를 직접 상속하기보다 `ForceStat` 또는 `ForceSkill`을 사용하세요. 효과별 `targets.<그룹>`의 숫자·문자열·불리언 값은 `Active`의 `binding().params()`와 lore 치환자에서 접근할 수 있으며, `parseSettings`를 구현하면 사용자 정의 설정 객체를 `Active.settings(...)`로 전달할 수 있습니다.
 
 ### 비용 타입과 이벤트
 - 사용자 비용 타입은 `CostType`을 구현해 `id()`, `owner()`, `parse(ConfigurationSection, CustomItems)`를 제공하고 `ForceApi.registerCostType(...)` 또는 `EnchantApi.registerCostType(...)`로 등록합니다. 반환하는 `CostEntry`는 표시명/수량, 보유 확인(`has`), 차감(`take`), 보유량 표시(`haveText`), 선택적 환급(`refund`)을 구현합니다. YAML에서는 `type: <등록한 id>`를 사용합니다.
 - 강화 시도 전에는 `ForceEnhanceEvent`에서 `getPlayer()`, `getItem()`, `getRule()`, `getLevel()`, `getTarget()`, `getChance()`를 읽고 `setCancelled(...)`, `setCancelMessage(...)`, `setChance(...)`를 사용할 수 있습니다. 아이템은 복사본으로 제공됩니다.
 - 강화 직후 `ForceEnhancedEvent`는 `getFromLevel()`, `getToLevel()`, `getResult()`, `isProtectedUsed()`를 제공합니다. 결과 종류는 `Force.Result`의 `SUCCESS`, `FAIL`, `DOWN`, `DESTROY`입니다.
 
+## 모듈 및 플랫폼 설계
+
+현재 Gradle 하위 프로젝트는 다음과 같습니다.
+
+| 모듈 | 역할 |
+|---|---|
+| `darkforest-common` | 서버 API에 의존하지 않는 수식·비용 스케일링·인챈트 확률 계산과 테스트. API POM의 전이 컴파일 의존성으로 함께 발행합니다. |
+| `darkforest-api` | `DarkforestApi` 서비스 계약과 `ForceApi`·`EnchantApi` facade. 애드온은 이 artifact 하나를 컴파일 의존성으로 사용하고, 기존 공개 서명에 필요한 `darkforest-core`·`darkforest-common`은 전이 의존성으로 가져옵니다. |
+| `darkforest-core` | 게임 기능·Force/Enchant 엔진과 공개 확장 타입/이벤트. Paper/Spigot/Folia variant가 플랫폼 API에 맞춰 같은 기능 소스를 컴파일하며 API의 전이 의존성으로 발행됩니다. |
+| `darkforest-core:spigot`, `darkforest-core:folia` | Spigot 1.21.11 및 Folia 1.21.11 API 검증용 variant. Folia 스케줄러는 런타임에서 지역/엔티티 scheduler로 연결합니다. |
+| `darkforest-plugin` | 플러그인 bootstrap, 리소스, 기본 Paper JAR, Paper 버전별 JAR 및 Spigot/Folia 배포 JAR을 조립합니다. |
+| `mappings` | 이름표 패킷 SPI, exact-version `ServiceLoader` registry, 공통 Paper/Netty 송신 어댑터와 packet 변환기. |
+| `mappings:paper:*` | Paperweight dev bundle을 사용하는 버전별 provider; JAR마다 정확히 하나를 포함합니다. |
+
+이름표 사용자명 치환은 공통 코드에서 NMS packet을 반사적으로 복제하고, Paperweight 모듈은 서버 버전별 provider를 등록합니다. 각 버전의 코어와 provider 컴파일은 통과했으나 실서버에서 packet shape·접속·이름표 동작은 아직 검증하지 않았으므로 배포 전 서버 smoke test가 필요합니다. 신규 계약 구현은 Bukkit `ServicesManager`로 등록되며, 기존 정적 API 구현은 호환성 때문에 core에 유지됩니다.
+
+Spigot/Folia 산출물은 `Darkforest-<version>-spigot-1.21.11.jar` 및 `Darkforest-<version>-folia-1.21.11.jar`로 별도 생성됩니다. Spigot에서는 ArmorStand 기반 아바타와 Bukkit 표시명 fallback을 사용하므로 Paper Mannequin의 실제 플레이어 스킨·자세 및 Paper 이름표 패킷 변환과 완전히 동일하지 않습니다. Folia 스케줄링은 전역·지역·엔티티·비동기 scheduler 어댑터를 사용하며 공유 아바타 GUI는 동시 편집을 방지하기 위해 한 명만 열 수 있습니다.
+
+Spigot/Folia 코어와 패키징은 컴파일 검증했지만 실제 서버에서 로그인·전투·GUI·종료/리로드 동작은 아직 smoke test하지 않았습니다. 특히 플러그인 추가 기능과 서버 버전별 Adventure 런타임 호환성은 대상 서버에서 확인한 뒤 운영 배포하세요. Paper 이름표 패킷 매핑은 Paper 산출물에만 포함됩니다.
+
 ## 코드 구성
 
 | 소스 경로 | 책임 |
 |---|---|
-| `src/main/java/io/github/lumpq/darkforest/Darkforest.java` | 플러그인 시작/종료, 내장 효과 등록, 리스너·반복 작업·명령어 초기화 |
-| `auth/` | Discord 봇(JDA), 계정 등록·저장, 접속 차단, 게임 내 이름 변경 및 선택 ProtocolLib 이름표 |
+| `darkforest-core/src/main/java/io/github/lumpq/darkforest/Darkforest.java` | 플러그인 시작/종료, 내장 효과 등록, 리스너·반복 작업·명령어 초기화 |
+| `auth/` | Discord 봇(JDA), 계정 등록·저장, 접속 차단, 게임 내 이름 변경 및 매핑 어댑터 이름표 연결 |
 | `avatar/` | 접속 종료 플레이어의 인벤토리·체력 저장, 마네킹 복구와 상호작용 GUI |
 | `command/` | `/darkforest` 라우팅, 리로드 및 탭 완성 |
 | `enchant/` | 랜덤 인챈트 슬롯·가중치·저주·비용, 인챈트 GUI와 공개 API/이벤트 |
@@ -411,11 +519,13 @@ public final class ExampleSkill extends ForceSkill implements Listener {
 | `game/ender/` | 엔드 일정·출입·드래곤 처치/부활/스킬·관리 명령 |
 | `game/nether/` | 시간 문자열 파싱과 네더 화염 규칙 |
 | `pack/` | 이미지·아이템·사운드 에셋 변환, 글리프 관리, zip 생성·호스팅·전송 |
-| `src/main/resources/` | 사용자 기본 YAML, `plugin.yml`, 효과별 예제 설정 |
-| `src/test/` | JUnit 테스트 |
+| `darkforest-plugin/src/main/resources/` | 사용자 기본 YAML, `plugin.yml`, 효과별 예제 설정 |
+| `darkforest-core/src/test/` | JUnit 테스트 |
 
 ## 개발 및 검증
 
-- Java toolchain은 `build.gradle.kts`에서 25로 지정됩니다. Paper API 26.3은 compile-only로 사용합니다.
-- 테스트는 JUnit 5이며 프로젝트 루트에서 `gradle test`로 실행합니다. 패키징은 `gradle build`입니다. 저장소에는 Wrapper가 없으므로 Gradle을 별도로 설치해야 합니다.
+- Java toolchain은 `darkforest-core/build.gradle.kts`와 `darkforest-plugin/build.gradle.kts`에서 25로 지정됩니다. 서버 API 의존성은 compile-only로 사용합니다.
+- 테스트는 JUnit 5이며 `.\gradlew.bat test`로 실행합니다. 패키징은 `.\gradlew.bat build`이며, 서버 실행은 `.\gradlew.bat :darkforest-plugin:runServer`입니다.
+- 개별 플랫폼 JAR은 `:darkforest-plugin:spigotJar`, `:darkforest-plugin:foliaJar` 및 기존 Paper 조립 작업으로 생성됩니다.
+- `.github/workflows/publish-api.yml`은 GitHub Release 발행 시 또는 수동 실행 시 API와 컴파일 의존 artifact를 GitHub Packages에 공개합니다. Release 태그의 `v` 접두사는 제거되어 Maven 버전이 되며, 수동 실행은 `version` 입력을 받습니다.
 - 변경 후 YAML 들여쓰기와 재료/그룹 ID를 확인하고 서버 로그에서 설정 파싱 경고를 살펴보세요. 운영 서버 설정을 바꾸기 전에 백업하고, 게임 내 `/darkforest force info`, `/darkforest end status`, `/darkforest pack info`로 반영 여부를 확인하세요.

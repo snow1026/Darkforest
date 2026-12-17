@@ -1,0 +1,682 @@
+package io.github.lumpq.darkforest.avatar;
+
+import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.auth.AuthService;
+import io.github.lumpq.darkforest.auth.AuthUser;
+import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.*;
+import org.bukkit.inventory.*;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.*;
+
+/**
+ * 아바타의 생성·복구·저장을 담당합니다. 모든 메서드는 메인 스레드에서 호출합니다(isBroken 제외).
+ * <p>
+ * 안정성 원칙
+ *  - 저장 파일이 원본입니다. 엔티티는 persistent=false 라서 월드에 남지 않고(중복 방지),
+ *    사라지면 감시 작업이 다시 만듭니다.
+ *  - GUI 가 열려 있으면 GUI 가 최신이므로, 데이터를 읽기 전에 항상 flush 합니다.
+ */
+public final class AvatarManager {
+    private static final class Live {
+        ArmorStand body;
+        final List<Entity> hitboxes = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AvatarMenu menu;
+        World ticketWorld;
+        int chunkX, chunkZ;
+    }
+
+    private final Darkforest plugin;
+    private final AuthService auth;
+    private final AvatarStore store;
+    private final NamespacedKey ownerKey;
+    private final Map<UUID, AvatarData> records = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, Live> live = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<UUID> pendingKill = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<UUID> pendingSync = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<UUID> spawnWarned = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** 퇴장 시 다른 처리가 체력 보정을 없애기 전에 기록: {health, maxHealth} */
+    private final Map<UUID, double[]> quitHealth = new java.util.concurrent.ConcurrentHashMap<>();
+    private AvatarSettings settings;
+    private PlatformScheduler.TaskHandle task;
+
+    public AvatarManager(Darkforest plugin, AuthService auth) {
+        this.plugin = plugin;
+        this.auth = auth;
+        this.store = new AvatarStore(plugin.getDataFolder(), plugin.getLogger());
+        this.ownerKey = new NamespacedKey(plugin, "avatar_owner");
+    }
+
+    AvatarSettings settings() {
+        return settings;
+    }
+
+    boolean isBroken(UUID uuid) {
+        return store.isBroken(uuid);
+    }
+
+    // ------------------------------------------------------------ 시작 / 리로드 / 종료
+    public void start() {
+        settings = AvatarSettings.load(plugin.getConfig());
+        records.clear();
+        for (AvatarData data : store.loadAll()) {
+            UUID owner = data.owner();
+            // 서버 리로드로 이미 접속 중이면 플레이어의 실제 인벤토리가 최신
+            if (!data.dead && Bukkit.getPlayer(owner) != null) store.delete(owner);
+            else records.put(owner, data);
+        }
+        startTask();
+    }
+
+    public void reload() {
+        despawnAll();
+        stopTask();
+        start();
+    }
+
+    public void shutdown() {
+        stopTask();
+        despawnAll();
+        // 서버 종료 시에는 플러그인이 먼저 꺼지므로 접속 중인 사람을 여기서 저장
+        for (Player player : Bukkit.getOnlinePlayers()) PlatformScheduler.runEntity(player, () -> recordQuit(player));
+    }
+
+    private void startTask() {
+        task = PlatformScheduler.runGlobalTimer(plugin, this::watch, 1L, 10L);
+    }
+
+    private void stopTask() {
+        if (task != null) task.cancel();
+        task = null;
+    }
+
+    private void despawnAll() {
+        for (UUID owner : new ArrayList<>(live.keySet())) {
+            AvatarData data = records.get(owner);
+            closeMenu(owner);
+            if (data != null) store.save(data);
+            despawn(owner);
+        }
+    }
+
+    // ------------------------------------------------------------ 퇴장
+    void captureHealth(Player player) {
+        quitHealth.put(player.getUniqueId(), new double[]{player.getHealth(), maxHealth(player)});
+    }
+
+    void recordQuit(Player player) {
+        UUID owner = player.getUniqueId();
+        double[] health = quitHealth.remove(owner);
+        // 접속 시 사망 처리가 끝나기 전에 나감: 기존 기록 유지
+        if (pendingKill.remove(owner) || records.containsKey(owner)) return;
+        if (!settings.enabled() || settings.skipGamemodes().contains(player.getGameMode().name())) return;
+        if (settings.registeredOnly() && auth.store().byUuid(owner) == null) return;
+        boolean dead = player.isDead();
+        if (dead && settings.noAvatarIfDead()) return;
+
+        returnLooseItems(player);
+
+        AuthUser user = auth.store().byUuid(owner);
+        AvatarData data = new AvatarData();
+        data.uuid = owner.toString();
+        data.name = user != null ? user.userName() : player.getName();
+        data.profileName = user != null ? user.minecraftName() : player.getName();
+        Location loc = player.getLocation();
+        data.world = loc.getWorld().getName();
+        data.x = loc.getX();
+        data.y = loc.getY();
+        data.z = loc.getZ();
+        data.yaw = loc.getYaw();
+        data.displayOnly = dead;
+        data.maxHealth = health != null ? health[1] : maxHealth(player);
+        data.health = dead ? data.maxHealth : health != null ? health[0] : player.getHealth();
+        data.leftHanded = player.getMainHand() == MainHand.LEFT;
+        PlayerInventory inv = player.getInventory();
+        data.heldSlot = inv.getHeldItemSlot();
+        if (!dead) {
+            for (int i = 0; i < 36; i++) data.stacks[i] = copy(inv.getItem(i));
+            data.stacks[AvatarData.HELMET] = copy(inv.getHelmet());
+            data.stacks[AvatarData.CHEST] = copy(inv.getChestplate());
+            data.stacks[AvatarData.LEGS] = copy(inv.getLeggings());
+            data.stacks[AvatarData.BOOTS] = copy(inv.getBoots());
+            data.stacks[AvatarData.OFFHAND] = copy(inv.getItemInOffHand());
+        }
+        // 저장에 실패하면 아바타를 만들지 않음 (바닐라 플레이어 데이터가 그대로 사용됨)
+        if (!store.save(data)) return;
+        records.put(owner, data);
+        player.saveData();
+    }
+
+    /** 커서와 2x2 조합칸의 아이템을 인벤토리로 돌려놓음 */
+    private void returnLooseItems(Player player) {
+        List<ItemStack> loose = new ArrayList<>();
+        ItemStack cursor = player.getItemOnCursor();
+        if (!PlatformItems.isEmpty(cursor)) {
+            loose.add(cursor.clone());
+            player.setItemOnCursor(null);
+        }
+        Inventory top = player.getOpenInventory().getTopInventory();
+        if (top instanceof org.bukkit.inventory.CraftingInventory crafting
+                && top.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
+            ItemStack[] matrix = crafting.getMatrix();
+            for (ItemStack item : matrix) if (!PlatformItems.isEmpty(item)) loose.add(item.clone());
+            crafting.setMatrix(new ItemStack[matrix.length]);
+        }
+        for (ItemStack item : loose) {
+            for (ItemStack left : player.getInventory().addItem(item).values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), left);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ 접속
+    void restore(Player player) {
+        UUID owner = player.getUniqueId();
+        AvatarData data = records.get(owner);
+        closeMenu(owner);
+        despawn(owner);
+        if (data == null) return;   // 아바타 기능을 꺼도 남은 기록은 여기까지 내려와 복구됨
+
+        if (data.displayOnly) {
+            forget(owner);
+            return;
+        }
+        applyInventory(player, data);
+
+        World world = Bukkit.getWorld(data.world);
+        if (settings.teleportToAvatar() && world != null && data.y >= world.getMinHeight()) {
+            PlatformText.teleport(player, new Location(world, data.x, data.y, data.z, data.yaw, 0));
+        }
+
+        if (data.dead && settings.killOnJoin()) {
+            pendingKill.add(owner);
+            player.saveData();
+            PlatformScheduler.runEntity(player, () -> {
+                Player online = Bukkit.getPlayer(owner);
+                if (online == null || !pendingKill.remove(owner)) return;
+                // REJOIN 모드 + keepInventory 무시: 바닐라는 보관하므로 직접 드롭
+                if (!settings.dropOnAvatarDeath() && dropsInventory(online.getWorld())
+                        && keepInventoryRule(online.getWorld())) {
+                    dropAll(online);
+                }
+                online.setHealth(0);
+                forget(owner);
+            });
+            return;
+        }
+        if (!data.dead && settings.syncHealth() && !player.isDead()) applyHealth(player, data.health);
+        player.saveData();   // 저장한 뒤에 기록을 지워야 서버가 꺼져도 유실되지 않음
+        forget(owner);
+    }
+
+    private static boolean keepInventoryRule(World world) {
+        @SuppressWarnings("unchecked")
+        GameRule<Boolean> keepInventory = (GameRule<Boolean>) (GameRule<?>) GameRule.getByName("keepInventory");
+        return keepInventory != null && Boolean.TRUE.equals(world.getGameRuleValue(keepInventory));
+    }
+
+    /** keepInventory 게임룰을 따라 아바타 아이템을 떨어뜨리지 않아야 하는지 */
+    private boolean dropsInventory(World world) {
+        return !plugin.getConfig().getBoolean("avatar.death.respect-keep-inventory", true)
+                || !keepInventoryRule(world);
+    }
+
+    private void dropAll(Player player) {
+        List<ItemStack> drops = new ArrayList<>();
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (!PlatformItems.isEmpty(item) && !item.containsEnchantment(Enchantment.VANISHING_CURSE)) {
+                drops.add(item.clone());
+            }
+        }
+        player.getInventory().clear();
+        player.saveData();   // 먼저 저장하고 드롭 (복사 방지)
+        drops.forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+    }
+
+    private void forget(UUID owner) {
+        records.remove(owner);
+        store.delete(owner);
+    }
+
+    private void applyInventory(Player player, AvatarData data) {
+        PlayerInventory inv = player.getInventory();
+        for (int i = 0; i < 36; i++) inv.setItem(i, data.item(i));
+        inv.setHelmet(data.item(AvatarData.HELMET));
+        inv.setChestplate(data.item(AvatarData.CHEST));
+        inv.setLeggings(data.item(AvatarData.LEGS));
+        inv.setBoots(data.item(AvatarData.BOOTS));
+        inv.setItemInOffHand(data.item(AvatarData.OFFHAND));
+        inv.setHeldItemSlot(Math.clamp(data.heldSlot, 0, 8));
+    }
+
+    private void applyHealth(Player player, double stored) {
+        if (stored <= 0) return;
+        double first = Math.min(stored, maxHealth(player));
+        player.setHealth(first);
+        if (first >= stored) return;
+        // 장비/강화의 최대 체력 보정이 늦게 적용되는 경우 한 번 더
+        PlatformScheduler.runEntityLater(plugin, player, () -> {
+            if (player.isOnline() && !player.isDead() && player.getHealth() == first) {
+                player.setHealth(Math.min(stored, maxHealth(player)));
+            }
+        }, 20L);
+    }
+
+    // ------------------------------------------------------------ 감시 (생성/복구/위치 저장)
+    private void watch() {
+        for (AvatarData data : new ArrayList<>(records.values())) {
+            World world = Bukkit.getWorld(data.world);
+            if (world == null) continue;
+            Location location = new Location(world, data.x, data.y, data.z);
+            Live entry = live.get(data.owner());
+            Runnable update = () -> {
+                try {
+                    update(data);
+                } catch (Exception e) {
+                    if (spawnWarned.add(data.owner())) {
+                        plugin.getLogger().log(java.util.logging.Level.WARNING,
+                                "아바타 처리 실패: " + data.name, e);
+                    }
+                }
+            };
+            if (entry != null && entry.body != null) {
+                PlatformScheduler.runEntity(entry.body, update, () -> PlatformScheduler.runRegion(plugin, location, update));
+            } else PlatformScheduler.runRegion(plugin, location, update);
+        }
+    }
+
+    private void update(AvatarData data) {
+        UUID owner = data.owner();
+        boolean show = settings.enabled() && !data.dead && !pendingKill.contains(owner)
+                && Bukkit.getPlayer(owner) == null
+                && (!settings.registeredOnly() || !settings.despawnUnregistered()
+                || auth.store().byUuid(owner) != null);
+        if (!show) {
+            closeMenu(owner);
+            despawn(owner);
+            return;
+        }
+        World world = Bukkit.getWorld(data.world);
+        if (world == null) return;
+        Live entry = live.get(owner);
+
+        if (entry != null && entry.body != null && entry.body.isValid()) {
+            double x = data.x, y = data.y, z = data.z, health = data.health;
+            readEntity(data);
+            boolean moved = Math.abs(x - data.x) + Math.abs(y - data.y) + Math.abs(z - data.z) > 0.3;
+            if (moved || health != data.health) store.save(data);
+            if (moved) updateTicket(entry, entry.body.getLocation());
+            updateHitboxes(data, entry);
+            closeFarViewers(entry);
+            return;
+        }
+
+        // 생성됐던 엔티티가 사라진 경우 정리. 아직 청크를 기다리는 중이면 티켓을 유지
+        if (entry != null && entry.body != null) {
+            closeMenu(owner);
+            despawn(owner);
+            entry = null;
+        }
+        if (entry == null) entry = new Live();
+        Location loc = new Location(world, data.x, data.y, data.z, data.yaw, 0);
+        int cx = loc.getBlockX() >> 4, cz = loc.getBlockZ() >> 4;
+        live.put(owner, entry);
+        if (settings.keepChunkLoaded()) updateTicket(entry, loc);
+        // 청크와 엔티티가 모두 준비된 뒤에 생성
+        if (!world.isChunkLoaded(cx, cz) || !world.getChunkAt(cx, cz).isEntitiesLoaded()) return;
+
+        ArmorStand body = world.spawn(loc, ArmorStand.class, stand -> configure(stand, data));
+        if (!body.isValid()) {
+            if (spawnWarned.add(owner)) {
+                plugin.getLogger().warning("아바타 생성이 막혔습니다 (보호 플러그인 확인): " + data.name);
+            }
+            return;
+        }
+        spawnWarned.remove(owner);
+        entry.body = body;
+        spawnHitboxes(data, entry);
+    }
+
+    private void configure(ArmorStand body, AvatarData data) {
+        mark(body, data.owner());
+        body.setArms(true);
+        body.setBasePlate(false);
+        PlatformText.customName(body, Component.text(data.name));
+        body.setCustomNameVisible(settings.showName());
+        body.setGravity(settings.gravity());
+        body.setRotation(data.yaw, 0);
+        equip(body, data);
+        AttributeInstance max = body.getAttribute(Attribute.MAX_HEALTH);
+        if (max != null && settings.syncHealth()) max.setBaseValue(Math.max(1, data.maxHealth));
+        double limit = maxHealth(body);
+        body.setHealth(settings.syncHealth() && data.health > 0 ? Math.min(data.health, limit) : limit);
+    }
+
+    private void equip(ArmorStand body, AvatarData data) {
+        if (!settings.syncEquipment()) return;
+        EntityEquipment e = body.getEquipment();
+        ItemStack helmet = data.item(AvatarData.HELMET);
+        e.setHelmet(PlatformItems.isEmpty(helmet) ? playerHead(data.owner()) : helmet);
+        e.setChestplate(data.item(AvatarData.CHEST));
+        e.setLeggings(data.item(AvatarData.LEGS));
+        e.setBoots(data.item(AvatarData.BOOTS));
+        e.setItemInMainHand(data.item(Math.clamp(data.heldSlot, 0, 8)));
+        e.setItemInOffHand(data.item(AvatarData.OFFHAND));
+    }
+
+    private static ItemStack playerHead(UUID owner) {
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta meta) {
+            meta.setOwningPlayer(Bukkit.getOfflinePlayer(owner));
+            head.setItemMeta(meta);
+        }
+        return head;
+    }
+
+    /** 살아 있는 엔티티의 위치/체력을 데이터에 반영 */
+    private void readEntity(AvatarData data) {
+        Live entry = live.get(data.owner());
+        if (data.dead || entry == null || entry.body == null || !entry.body.isValid()) return;
+        Location loc = entry.body.getLocation();
+        data.world = loc.getWorld().getName();
+        data.x = loc.getX();
+        data.y = loc.getY();
+        data.z = loc.getZ();
+        if (settings.syncHealth() && !entry.body.isDead()) {
+            data.health = Math.min(data.maxHealth, entry.body.getHealth());
+        }
+    }
+
+    private void despawn(UUID owner) {
+        Live entry = live.remove(owner);
+        if (entry == null) return;
+        releaseTicket(entry);
+        entry.hitboxes.forEach(entity -> PlatformScheduler.runEntity(entity, entity::remove));
+        if (entry.body != null) PlatformScheduler.runEntity(entry.body, () -> {
+            if (!entry.body.isDead()) entry.body.remove();
+        });
+    }
+
+    // ------------------------------------------------------------ 청크 티켓
+    private void updateTicket(Live entry, Location loc) {
+        if (!settings.keepChunkLoaded()) return;
+        int cx = loc.getBlockX() >> 4, cz = loc.getBlockZ() >> 4;
+        if (entry.ticketWorld == loc.getWorld() && entry.chunkX == cx && entry.chunkZ == cz) return;
+        releaseTicket(entry);
+        loc.getWorld().addPluginChunkTicket(cx, cz, plugin);
+        entry.ticketWorld = loc.getWorld();
+        entry.chunkX = cx;
+        entry.chunkZ = cz;
+    }
+
+    private void releaseTicket(Live entry) {
+        if (entry.ticketWorld == null) return;
+        World world = entry.ticketWorld;
+        entry.ticketWorld = null;
+        // 티켓은 플러그인당 하나이므로, 같은 청크를 쓰는 아바타가 없을 때만 해제
+        boolean shared = live.values().stream().anyMatch(o -> o != entry && o.ticketWorld == world
+                && o.chunkX == entry.chunkX && o.chunkZ == entry.chunkZ);
+        if (!shared) {
+            Location location = new Location(world, entry.chunkX * 16 + 8, 0, entry.chunkZ * 16 + 8);
+            PlatformScheduler.runRegion(plugin, location,
+                    () -> world.removePluginChunkTicket(entry.chunkX, entry.chunkZ, plugin));
+        }
+    }
+
+    // ------------------------------------------------------------ 히트박스
+    private boolean skipsHitbox() {
+        return !settings.hitbox() || !settings.hitboxPoses().contains(settings.pose());
+    }
+
+    /** SLEEPING 은 발 위치에서 머리 방향(-cos yaw, 0, sin yaw)으로 눕습니다. */
+    private List<Location> hitboxLocations(AvatarData data) {
+        List<Location> result = new ArrayList<>();
+        World world = Bukkit.getWorld(data.world);
+        if (settings.pose() != org.bukkit.entity.Pose.SLEEPING) {
+            result.add(new Location(world, data.x, data.y, data.z));
+            return result;
+        }
+        double rad = Math.toRadians(data.yaw);
+        for (int i = 0; i < settings.segments(); i++) {
+            double d = settings.length() * (i + 0.5) / settings.segments();
+            result.add(new Location(world, data.x - Math.cos(rad) * d, data.y, data.z + Math.sin(rad) * d));
+        }
+        return result;
+    }
+
+    private void spawnHitboxes(AvatarData data, Live entry) {
+        if (skipsHitbox()) return;
+        for (Location loc : hitboxLocations(data)) {
+            World world = loc.getWorld();
+            PlatformScheduler.runRegion(plugin, loc, () -> {
+                if (!world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
+                Entity box;
+                if (settings.slimeHitbox() && world.getDifficulty() != Difficulty.PEACEFUL) {
+                    box = world.spawn(loc, Slime.class, s -> {
+                        mark(s, data.owner());
+                        s.setSize(Math.max(1, (int) Math.round(settings.width() / 0.52)));
+                        s.setAI(false);
+                        s.setInvisible(true);
+                        s.setSilent(true);
+                        s.setCollidable(false);
+                        s.setGravity(false);
+                    });
+                } else {
+                    box = world.spawn(loc, Interaction.class, i -> {
+                        mark(i, data.owner());
+                        i.setInteractionWidth((float) settings.width());
+                        i.setInteractionHeight((float) settings.height());
+                        i.setResponsive(true);
+                    });
+                }
+                if (box.isValid()) entry.hitboxes.add(box);
+            });
+        }
+    }
+
+    private void updateHitboxes(AvatarData data, Live entry) {
+        if (skipsHitbox()) return;
+        List<Location> targets = hitboxLocations(data);
+        if (entry.hitboxes.size() != targets.size() || entry.hitboxes.stream().anyMatch(e -> !e.isValid())) {
+            entry.hitboxes.forEach(entity -> PlatformScheduler.runEntity(entity, entity::remove));
+            entry.hitboxes.clear();
+            spawnHitboxes(data, entry);
+            return;
+        }
+        for (int i = 0; i < targets.size(); i++) {
+            Entity hitbox = entry.hitboxes.get(i);
+            Location target = targets.get(i);
+            PlatformScheduler.runEntity(hitbox, () -> {
+                if (hitbox.isValid() && hitbox.getLocation().distanceSquared(target) > 0.01) {
+                    PlatformText.teleport(hitbox, target);
+                }
+            });
+        }
+    }
+
+    private void mark(Entity entity, UUID owner) {
+        entity.setPersistent(false);
+        entity.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, owner.toString());
+    }
+
+    /** 우리가 관리 중인 아바타/히트박스면 주인 UUID, 아니면 null */
+    UUID ownerOf(Entity entity) {
+        String value = entity.getPersistentDataContainer().get(ownerKey, PersistentDataType.STRING);
+        if (value == null) return null;
+        UUID owner = UUID.fromString(value);
+        Live entry = live.get(owner);
+        if (entry == null) return null;
+        return entity.equals(entry.body) || entry.hitboxes.contains(entity) ? owner : null;
+    }
+
+    ArmorStand body(UUID owner) {
+        Live entry = live.get(owner);
+        return entry == null || entry.body == null || !entry.body.isValid() ? null : entry.body;
+    }
+
+    // ------------------------------------------------------------ 사망 / 토템
+    void onBodyDeath(UUID owner, Location loc) {
+        AvatarData data = records.get(owner);
+        if (data == null || data.dead) return;
+        closeMenu(owner);
+        data.dead = true;
+        data.health = 0;
+        data.world = loc.getWorld().getName();
+        data.x = loc.getX();
+        data.y = loc.getY();
+        data.z = loc.getZ();
+
+        List<ItemStack> drops = new ArrayList<>();
+        if (settings.dropOnAvatarDeath() && !data.displayOnly && dropsInventory(loc.getWorld())) {
+            for (int i = 0; i < AvatarData.SIZE; i++) {
+                ItemStack item = data.item(i);
+                if (item != null && !item.containsEnchantment(Enchantment.VANISHING_CURSE)) drops.add(item);
+            }
+            ItemStack[] backup = data.stacks;
+            data.stacks = new ItemStack[AvatarData.SIZE];
+            // 먼저 저장하고 떨어뜨림 (아이템 복사 방지). 저장 실패 시 접속할 때까지 보관
+            if (!store.save(data)) {
+                data.stacks = backup;
+                drops.clear();
+            }
+        } else {
+            store.save(data);
+        }
+        drops.forEach(item -> loc.getWorld().dropItemNaturally(loc, item));
+
+        if (settings.deathBroadcast() != null && !settings.deathBroadcast().isEmpty()) {
+            PlatformText.broadcast(MiniMessage.miniMessage().deserialize(
+                    settings.deathBroadcast().replace("{name}", data.name)));
+        }
+        Live entry = live.remove(owner);
+        if (entry != null) {
+            releaseTicket(entry);
+            entry.hitboxes.forEach(entity -> PlatformScheduler.runEntity(entity, entity::remove));
+        }
+    }
+
+    /** 아바타가 불사의 토템을 사용하면 저장 데이터에서도 1개 차감 */
+    void consumeTotem(UUID owner, boolean offhand) {
+        AvatarData data = records.get(owner);
+        if (data == null) return;
+        closeMenu(owner);
+        int index = offhand ? AvatarData.OFFHAND : Math.clamp(data.heldSlot, 0, 8);
+        ItemStack item = data.item(index);
+        if (item == null) return;
+        item.setAmount(item.getAmount() - 1);
+        data.stacks[index] = PlatformItems.isEmpty(item) ? null : item;
+        store.save(data);
+        // 토템 처리가 끝난 다음 틱에 장비를 다시 맞춤
+        ArmorStand body = body(owner);
+        if (body == null) return;
+        PlatformScheduler.runEntity(body, () -> {
+            if (body.isValid()) equip(body, data);
+        });
+    }
+
+    // ------------------------------------------------------------ GUI
+    void open(Player viewer, UUID owner) {
+        AvatarData data = records.get(owner);
+        Live entry = live.get(owner);
+        if (!settings.gui() || data == null || entry == null || data.dead || data.displayOnly
+                || viewer.getUniqueId().equals(owner)) return;
+        if (viewer.getOpenInventory().getTopInventory().getHolder() instanceof AvatarMenu) return;
+        synchronized (entry) {
+            if (entry.menu != null && !entry.menu.viewer.equals(viewer.getUniqueId())) {
+                PlatformText.actionBar(viewer, Component.text("다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
+                return;
+            }
+            if (entry.menu == null) entry.menu = new AvatarMenu(data, settings, viewer.getUniqueId());
+            viewer.openInventory(entry.menu.inventory);
+        }
+    }
+
+    /** GUI 변경을 다음 틱에 저장하고 아바타 장비에 반영 */
+    void scheduleSync(UUID owner, Player viewer) {
+        if (!pendingSync.add(owner)) return;
+        PlatformScheduler.runEntityLater(plugin, viewer, () -> {
+            pendingSync.remove(owner);
+            sync(owner, viewer);
+        }, 1L);
+    }
+
+    void sync(UUID owner, Player viewer) {
+        AvatarData data = records.get(owner);
+        Live entry = live.get(owner);
+        if (data == null || entry == null || entry.menu == null || entry.menu.closed
+                || !entry.menu.viewer.equals(viewer.getUniqueId())) return;
+        entry.menu.copyTo(data);
+        store.save(data);
+        ArmorStand body = entry.body;
+        if (body != null) PlatformScheduler.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
+    }
+
+    void closeViewer(UUID owner, AvatarMenu menu, Player viewer) {
+        AvatarData data = records.get(owner);
+        Live entry = live.get(owner);
+        if (data != null && entry != null && entry.menu == menu && menu.viewer.equals(viewer.getUniqueId())) {
+            pendingSync.remove(owner);
+            menu.copyTo(data);
+            store.save(data);
+            menu.closed = true;
+            entry.menu = null;
+            ArmorStand body = entry.body;
+            if (body != null) PlatformScheduler.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
+        }
+        viewer.saveData();
+    }
+
+    private void closeMenu(UUID owner) {
+        Live entry = live.get(owner);
+        if (entry == null || entry.menu == null) return;
+        AvatarMenu menu = entry.menu;
+        menu.closed = true;
+        entry.menu = null;
+        Player player = Bukkit.getPlayer(menu.viewer);
+        if (player != null) PlatformScheduler.runEntity(player, () -> {
+            AvatarData data = records.get(owner);
+            if (data != null && player.getOpenInventory().getTopInventory().getHolder() == menu) {
+                menu.copyTo(data);
+                store.save(data);
+                player.closeInventory();
+                player.saveData();
+            }
+        });
+    }
+
+    void saveViewer(Player viewer) {
+        if (!plugin.isEnabled()) return;
+        PlatformScheduler.runEntity(viewer, () -> { if (viewer.isOnline()) viewer.saveData(); });
+    }
+
+    private void closeFarViewers(Live entry) {
+        if (entry.menu == null || settings.maxDistance() <= 0) return;
+        Location at = entry.body.getLocation().clone();
+        double limit = settings.maxDistance() * settings.maxDistance();
+        AvatarMenu menu = entry.menu;
+        Player viewer = Bukkit.getPlayer(menu.viewer);
+        if (viewer != null) PlatformScheduler.runEntity(viewer, () -> {
+            if (viewer.getOpenInventory().getTopInventory().getHolder() == menu
+                    && (!Objects.equals(viewer.getWorld(), at.getWorld())
+                    || viewer.getLocation().distanceSquared(at) > limit)) viewer.closeInventory();
+        });
+    }
+
+    private static ItemStack copy(ItemStack item) {
+        return PlatformItems.isEmpty(item) ? null : item.clone();
+    }
+
+    private static double maxHealth(org.bukkit.entity.LivingEntity entity) {
+        AttributeInstance max = entity.getAttribute(Attribute.MAX_HEALTH);
+        return max == null ? 20 : max.getValue();
+    }
+}

@@ -1,0 +1,1 @@
+Plugin resources, including `plugin.yml`, are kept in the `resources` directory.
