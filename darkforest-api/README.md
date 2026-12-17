@@ -1,24 +1,21 @@
 # darkforest-api
 
-This module provides one compile-time entry point for add-ons. It owns the public `ForceApi` and `EnchantApi` facades, the stable `DarkforestApi` contract, and re-exports the existing core extension types, events, and cost contracts for compatibility.
+This module provides one compile-time entry point for add-ons. It owns the public `ForceApi` and `EnchantApi` facades, the stable `DarkforestApi` contract, and the extension types, events, and cost contracts used by add-ons.
 
-The facades delegate to internal engines in `darkforest-core`; their existing package names and public method signatures are preserved. `darkforest-api` exposes core as an API dependency because those legacy signatures refer to core-owned extension types. The Paper API is still a separate compile-only dependency for add-ons because Bukkit/Paper types appear in public method signatures. At runtime, install the Darkforest plugin JAR; do not package the API or core classes inside the add-on JAR.
+The facades delegate to internal engines in `darkforest-core`; their existing package names and public method signatures are preserved. The published API has no `darkforest-core` or `darkforest-common` dependency. The Paper API remains a separate compile-only server dependency because Bukkit/Paper types appear in public method signatures. At runtime, install the Darkforest plugin JAR; do not package the API or core classes inside the add-on JAR.
 
-## GitHub Packages
+## Maven Central
 
-The GitHub Release workflow publishes `darkforest-api`, `darkforest-core`, and `darkforest-common` at the same release version. Use the API artifact as a compile-only dependency; its POM brings in the required Darkforest compile-time artifacts transitively.
+The release workflow publishes the standalone API as `io.github.lumpq:darkforest-api`:
 
 ```kotlin
 repositories {
-    maven {
-        url = uri("https://maven.pkg.github.com/snow1026/Darkforest")
-    }
+    mavenCentral()
 }
 
 dependencies {
     compileOnly("io.github.lumpq:darkforest-api:<version>")
-    compileOnly("io.papermc.paper:paper-api:<server-api-version>")
 }
 ```
 
-GitHub Packages credentials may be required to resolve the package; see the root [README](../README.md) for credential and add-on setup instructions. Declare `depend: [Darkforest]` in the add-on's `plugin.yml` so the runtime API is available before the add-on enables.
+If the add-on build does not already provide the target Bukkit/Paper API on its compile classpath, add the Paper repository and a matching `paper-api` `compileOnly` dependency. Maven Central credentials are not needed to consume the published API. To publish a release, configure the Central Portal namespace and GPG/Central Portal secrets documented in the root [README](../README.md). Declare `depend: [Darkforest]` in the add-on's `plugin.yml` so the runtime API is available before the add-on enables.

@@ -10,12 +10,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 
-import java.util.regex.Pattern;
-
 /** 미등록 플레이어 차단, 등록자의 게임 내 이름 변경 */
 public final class AuthListener implements Listener {
-    /** 마인크래프트의 실제 프로필 이름으로 쓸 수 있는 형태 */
-    private static final Pattern PROFILE_NAME = Pattern.compile("^[A-Za-z0-9_]{1,16}$");
 
     private final AuthService auth;
 
@@ -41,7 +37,7 @@ public final class AuthListener implements Listener {
         AuthSettings s = auth.settings();
         if (!s.enabled()) return;
 
-        if (!auth.isDenied(event.getUniqueId())) {
+        if (auth.isDenied(event.getUniqueId())) {
             PlatformText.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_BANNED, auth.kickMessage(event.getName()));
             return;
         }

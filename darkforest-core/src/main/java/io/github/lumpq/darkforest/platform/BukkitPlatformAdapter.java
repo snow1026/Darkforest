@@ -69,7 +69,7 @@ public final class BukkitPlatformAdapter implements PlatformAdapter {
         GameRule<?> rule = registeredGameRule(key);
         if (rule == null) rule = gameRuleField("org.bukkit.GameRules", modernField);
         if (rule == null) rule = gameRuleField(GameRule.class.getName(), legacyField);
-        if (rule == null || !valueType.equals(rule.getType())) return null;
+        if (rule == null || !valueType.equals(gameRuleType(rule))) return null;
         @SuppressWarnings("unchecked")
         GameRule<T> typedRule = (GameRule<T>) rule;
         return typedRule;
@@ -88,12 +88,17 @@ public final class BukkitPlatformAdapter implements PlatformAdapter {
 
     private static NamespacedKey key(Registry<?> registry, Object value) {
         try {
-            Method getKey = Registry.class.getMethod("getKey", Object.class);
+            Method getKey = resolveMethod(Registry.class, "getKey", Object.class);
             Object key = getKey.invoke(registry, value);
             if (key instanceof NamespacedKey namespacedKey) return namespacedKey;
         } catch (ReflectiveOperationException | LinkageError ignored) {
         }
         return key(value);
+    }
+
+    private static Method resolveMethod(Class<?> type, String name, Class<?>... parameterTypes)
+            throws NoSuchMethodException {
+        return type.getMethod(name, parameterTypes);
     }
 
     private static NamespacedKey key(Object value) {
@@ -116,6 +121,14 @@ public final class BukkitPlatformAdapter implements PlatformAdapter {
         try {
             Object rule = Class.forName(className).getField(fieldName).get(null);
             return rule instanceof GameRule<?> gameRule ? gameRule : null;
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static Class<?> gameRuleType(GameRule<?> rule) {
+        try {
+            return (Class<?>) GameRule.class.getMethod("getType").invoke(rule);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return null;
         }

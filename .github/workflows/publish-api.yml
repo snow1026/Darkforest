@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish:
@@ -32,8 +31,11 @@ jobs:
 
       - name: Publish standalone API
         env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
           RELEASE_VERSION: ${{ github.event.release.tag_name || inputs.version }}
         run: |
           version="${RELEASE_VERSION#v}"
@@ -41,5 +43,9 @@ jobs:
             echo "A non-SNAPSHOT release version is required." >&2
             exit 1
           fi
+          if [[ -z "$ORG_GRADLE_PROJECT_mavenCentralUsername" || -z "$ORG_GRADLE_PROJECT_mavenCentralPassword" || -z "$ORG_GRADLE_PROJECT_signingInMemoryKey" || -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then
+            echo "Maven Central credentials and GPG signing secrets must be configured." >&2
+            exit 1
+          fi
           ./gradlew --no-daemon "-PreleaseVersion=$version" \
-            :darkforest-api:publishAllPublicationsToGitHubPackagesRepository
+            :darkforest-api:publishAndReleaseToMavenCentral

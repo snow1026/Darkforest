@@ -25,6 +25,7 @@ public final class AvatarData {
     boolean leftHanded;
     boolean[] skinParts;
     String textureValue, textureSignature;
+    String skinUrl, skinModel, capeUrl;
     /** 디스크 저장용 (Base64) */
     String[] items;
 

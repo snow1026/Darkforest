@@ -1,10 +1,12 @@
 package io.github.lumpq.darkforest.avatar;
 
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -27,8 +29,7 @@ public final class AvatarListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         if (avatars.isBroken(event.getUniqueId())) {
-            PlatformText.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                    Component.text("아바타 데이터가 손상되었습니다. 관리자에게 문의하세요."));
+            PlatformText.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("아바타 데이터가 손상되었습니다. 관리자에게 문의하세요."));
         }
     }
 
@@ -64,6 +65,7 @@ public final class AvatarListener implements Listener {
         if (owner == null) return;
         event.setCancelled(true);
         if (event.getHand() != EquipmentSlot.HAND || event.getPlayer().getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
+        playHurt(owner, event.getPlayer().getLocation());
         avatars.open(event.getPlayer(), owner);
     }
 
@@ -83,10 +85,15 @@ public final class AvatarListener implements Listener {
 
         if (body == null || !body.equals(event.getEntity())) {
             event.setCancelled(true);
-            // 투사체가 히트박스(슬라임)에 맞은 경우 본체로 전달
-            if (body != null && event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile projectile) {
+            if (body != null) {
+                Location source = event.getEntity().getLocation();
+                if (event instanceof EntityDamageByEntityEvent by) source = by.getDamager().getLocation();
+                playHurt(owner, source);
+            }
+            // 엔티티가 히트박스를 공격한 경우 본체로 피해를 전달
+            if (body != null && event instanceof EntityDamageByEntityEvent by) {
                 body.damage(event.getDamage(), by.getDamager());
-                projectile.remove();
+                if (by.getDamager() instanceof Projectile projectile) projectile.remove();
             }
             return;
         }
@@ -97,11 +104,25 @@ public final class AvatarListener implements Listener {
         }
     }
 
+    private void playHurt(UUID owner, Location source) {
+        Mannequin body = avatars.body(owner);
+        if (body == null) return;
+        Location damageSource = source.clone();
+        PlatformScheduler.runEntity(body, () -> {
+            if (body.isValid()) {
+                Location bodyLocation = body.getLocation();
+                body.playHurtAnimation(AvatarHurtAnimation.yaw(
+                        bodyLocation.getX(), bodyLocation.getZ(), bodyLocation.getYaw(),
+                        damageSource.getX(), damageSource.getZ()));
+            }
+        });
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDeath(EntityDeathEvent event) {
         UUID owner = avatars.ownerOf(event.getEntity());
         // 히트박스(슬라임)가 아닌 본체만
-        if (owner == null || !(event.getEntity() instanceof org.bukkit.entity.ArmorStand)) return;
+        if (owner == null || !(event.getEntity() instanceof Mannequin)) return;
         event.getDrops().clear();   // 장비가 중복으로 떨어지지 않도록
         event.setDroppedExp(0);
         avatars.onBodyDeath(owner, event.getEntity().getLocation());

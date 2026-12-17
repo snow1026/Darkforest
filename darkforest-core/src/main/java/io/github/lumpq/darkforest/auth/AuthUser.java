@@ -13,6 +13,11 @@ public record AuthUser(
         String registeredAt,
         String registeredBy
 ) {
+    public AuthUser {
+        discordId = discordId == null ? "" : discordId;
+        discordName = discordName == null ? "" : discordName;
+    }
+
     public UUID uniqueId() {
         return UUID.fromString(uuid);
     }

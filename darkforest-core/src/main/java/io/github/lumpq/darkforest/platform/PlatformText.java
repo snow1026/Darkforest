@@ -141,11 +141,17 @@ public final class PlatformText {
 
     public static Inventory createInventory(InventoryHolder holder, int size, Component title) {
         try {
-            Method method = Bukkit.class.getMethod("createInventory", InventoryHolder.class, int.class, Component.class);
+            Method method = resolveMethod(Bukkit.class, "createInventory", InventoryHolder.class, int.class,
+                    Component.class);
             return (Inventory) method.invoke(null, holder, size, title);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return Bukkit.createInventory(holder, size, legacy(title));
         }
+    }
+
+    private static Method resolveMethod(Class<?> type, String name, Class<?>... parameterTypes)
+            throws NoSuchMethodException {
+        return type.getMethod(name, parameterTypes);
     }
 
     public static void disallow(AsyncPlayerPreLoginEvent event, AsyncPlayerPreLoginEvent.Result result,

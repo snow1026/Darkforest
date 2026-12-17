@@ -285,7 +285,7 @@ avatar:
   enabled: true                  # false 면 새로 만들지 않음 (남은 데이터는 접속할 때 복구)
   registered-only: true          # 디스코드에 등록한 사람만
   skip-gamemodes: [SPECTATOR]    # 이 게임모드로 나가면 아바타 없음
-  pose: SLEEPING                 # STANDING, SNEAKING, SWIMMING, FALL_FLYING, SLEEPING
+  pose: SLEEPING                 # 네이티브 마네킹 자세: STANDING, SNEAKING, SWIMMING, FALL_FLYING, SLEEPING
   immovable: true                # 밀리지 않음
   gravity: true                  # 마네킹에 중력 적용 (false 면 떠 있는 자세 유지)
   show-name: true                # 마네킹 위에 주인의 이름 표시

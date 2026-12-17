@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -61,6 +62,11 @@ public final class AuthService {
         settings = AuthSettings.load(plugin.getConfig());
         store.load();
         if (!settings.enabled()) return;
+
+        List<AuthUser> users = store.all();
+        if (!users.isEmpty()) {
+            PlatformScheduler.runGlobal(plugin, () -> users.forEach(this::addToWhitelistNow));
+        }
 
         if (settings.token().isEmpty() || settings.guildId().isEmpty()) {
             plugin.getLogger().warning("auth.discord.token / guild-id 가 비어 있어 디스코드 봇을 켜지 않습니다. " + "미등록 플레이어는 접속할 수 없습니다. (콘솔: /auth register <마크닉네임> <userName>)");
@@ -151,8 +157,7 @@ public final class AuthService {
                     || (!name.equalsIgnoreCase(realName) && store.minecraftNameTaken(name))) {
                 return Result.fail(s.message("username-taken"));
             }
-            if (!requester.admin() && s.maxPerDiscord() > 0
-                    && store.countByDiscord(requester.discordId()) >= s.maxPerDiscord()) {
+            if (s.discordRegistrationLimitReached(store.countByDiscord(requester.discordId()), requester.admin())) {
                 return Result.fail(s.message("discord-limit"));
             }
             // 게임에서 대신 등록한 경우에는 디스코드 정보가 없음
@@ -167,6 +172,8 @@ public final class AuthService {
                 return Result.fail(s.message("error"));
             }
         }
+
+        addToWhitelist(user);
 
         String message = fill(s.message("registered"), user);
         DiscordBot current = bot;
@@ -246,6 +253,18 @@ public final class AuthService {
                 PlatformScheduler.runEntity(player, () -> PlatformText.kick(player, kickMessage(user.minecraftName())));
             }
         });
+    }
+
+    private void addToWhitelist(AuthUser user) {
+        PlatformScheduler.runGlobal(plugin, () -> addToWhitelistNow(user));
+    }
+
+    private void addToWhitelistNow(AuthUser user) {
+        try {
+            Bukkit.getOfflinePlayer(user.uniqueId()).setWhitelisted(true);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("화이트리스트 등록 실패 (" + user.minecraftName() + "): " + e.getMessage());
+        }
     }
 
     private Result error(Exception e) {

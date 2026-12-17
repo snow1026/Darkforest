@@ -5,6 +5,7 @@ import io.github.lumpq.darkforest.auth.AuthService;
 import io.github.lumpq.darkforest.auth.AuthUser;
 import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.platform.PlatformMannequins;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
@@ -16,8 +17,12 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.profile.PlayerProfile;
+import org.bukkit.profile.PlayerTextures;
 
+import java.net.URI;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * 아바타의 생성·복구·저장을 담당합니다. 모든 메서드는 메인 스레드에서 호출합니다(isBroken 제외).
@@ -29,7 +34,7 @@ import java.util.*;
  */
 public final class AvatarManager {
     private static final class Live {
-        ArmorStand body;
+        Mannequin body;
         final List<Entity> hitboxes = new java.util.concurrent.CopyOnWriteArrayList<>();
         AvatarMenu menu;
         World ticketWorld;
@@ -42,6 +47,7 @@ public final class AvatarManager {
     private final NamespacedKey ownerKey;
     private final Map<UUID, AvatarData> records = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Live> live = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, CompletableFuture<PlayerProfile>> skinProfiles = new java.util.concurrent.ConcurrentHashMap<>();
     private final Set<UUID> pendingKill = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Set<UUID> pendingSync = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Set<UUID> spawnWarned = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -132,7 +138,7 @@ public final class AvatarManager {
         data.name = user != null ? user.userName() : player.getName();
         data.profileName = user != null ? user.minecraftName() : player.getName();
         Location loc = player.getLocation();
-        data.world = loc.getWorld().getName();
+        data.world = Objects.requireNonNull(loc.getWorld()).getName();
         data.x = loc.getX();
         data.y = loc.getY();
         data.z = loc.getZ();
@@ -141,6 +147,7 @@ public final class AvatarManager {
         data.maxHealth = health != null ? health[1] : maxHealth(player);
         data.health = dead ? data.maxHealth : health != null ? health[0] : player.getHealth();
         data.leftHanded = player.getMainHand() == MainHand.LEFT;
+        captureSkin(player, data);
         PlayerInventory inv = player.getInventory();
         data.heldSlot = inv.getHeldItemSlot();
         if (!dead) {
@@ -245,6 +252,7 @@ public final class AvatarManager {
 
     private void forget(UUID owner) {
         records.remove(owner);
+        skinProfiles.remove(owner);
         store.delete(owner);
     }
 
@@ -336,7 +344,25 @@ public final class AvatarManager {
         // 청크와 엔티티가 모두 준비된 뒤에 생성
         if (!world.isChunkLoaded(cx, cz) || !world.getChunkAt(cx, cz).isEntitiesLoaded()) return;
 
-        ArmorStand body = world.spawn(loc, ArmorStand.class, stand -> configure(stand, data));
+        CompletableFuture<PlayerProfile> profileFuture = skinProfile(data);
+        if (!profileFuture.isDone()) return;
+        PlayerProfile profile;
+        try {
+            profile = profileFuture.join();
+        } catch (RuntimeException e) {
+            if (spawnWarned.add(owner)) {
+                plugin.getLogger().warning("아바타 스킨 프로필을 가져오지 못했습니다 (" + data.name + "): " + e.getMessage());
+            }
+            return;
+        }
+        if (!hasSkin(profile)) {
+            if (spawnWarned.add(owner)) {
+                plugin.getLogger().warning("아바타 스킨을 확인할 수 없어 마네킹을 생성하지 못했습니다: " + data.name);
+            }
+            return;
+        }
+
+        Mannequin body = world.spawn(loc, Mannequin.class, mannequin -> configure(mannequin, data, profile));
         if (!body.isValid()) {
             if (spawnWarned.add(owner)) {
                 plugin.getLogger().warning("아바타 생성이 막혔습니다 (보호 플러그인 확인): " + data.name);
@@ -348,10 +374,62 @@ public final class AvatarManager {
         spawnHitboxes(data, entry);
     }
 
-    private void configure(ArmorStand body, AvatarData data) {
+    private void captureSkin(Player player, AvatarData data) {
+        PlayerTextures textures = player.getPlayerProfile().getTextures();
+        if (textures.getSkin() == null) return;
+        data.skinUrl = textures.getSkin().toExternalForm();
+        data.skinModel = textures.getSkinModel().name();
+        data.capeUrl = textures.getCape() == null ? null : textures.getCape().toExternalForm();
+    }
+
+    private CompletableFuture<PlayerProfile> skinProfile(AvatarData data) {
+        return skinProfiles.computeIfAbsent(data.owner(), _ -> {
+            PlayerProfile stored = savedSkinProfile(data);
+            if (stored != null) return CompletableFuture.completedFuture(stored);
+
+            PlayerProfile profile = Bukkit.getOfflinePlayer(data.owner()).getPlayerProfile();
+            if (hasSkin(profile)) return CompletableFuture.completedFuture(profile);
+            return profile.update().thenCompose(updated -> {
+                if (hasSkin(updated)) return CompletableFuture.completedFuture(updated);
+                String name = data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName;
+                return Bukkit.createPlayerProfile(name).update();
+            }).thenApply(updated -> hasSkin(updated) ? updated : null);
+        });
+    }
+
+    private static PlayerProfile savedSkinProfile(AvatarData data) {
+        if (data.skinUrl == null || data.skinUrl.isBlank()) return null;
+        try {
+            PlayerProfile profile = Bukkit.createPlayerProfile(data.owner(),
+                    data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName);
+            PlayerTextures textures = profile.getTextures();
+            PlayerTextures.SkinModel model;
+            try {
+                model = PlayerTextures.SkinModel.valueOf(data.skinModel);
+            } catch (IllegalArgumentException | NullPointerException ignored) {
+                model = PlayerTextures.SkinModel.CLASSIC;
+            }
+            textures.setSkin(URI.create(data.skinUrl).toURL(), model);
+            if (data.capeUrl != null && !data.capeUrl.isBlank()) {
+                textures.setCape(URI.create(data.capeUrl).toURL());
+            }
+            profile.setTextures(textures);
+            return profile;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static boolean hasSkin(PlayerProfile profile) {
+        return profile != null && profile.getTextures().getSkin() != null;
+    }
+
+    private void configure(Mannequin body, AvatarData data, PlayerProfile profile) {
         mark(body, data.owner());
-        body.setArms(true);
-        body.setBasePlate(false);
+        PlatformMannequins.setProfile(body, profile);
+        body.setPose(settings.pose());
+        body.setImmovable(settings.immovable());
+        body.setMainHand(data.leftHanded ? MainHand.LEFT : MainHand.RIGHT);
         PlatformText.customName(body, Component.text(data.name));
         body.setCustomNameVisible(settings.showName());
         body.setGravity(settings.gravity());
@@ -363,11 +441,10 @@ public final class AvatarManager {
         body.setHealth(settings.syncHealth() && data.health > 0 ? Math.min(data.health, limit) : limit);
     }
 
-    private void equip(ArmorStand body, AvatarData data) {
+    private void equip(Mannequin body, AvatarData data) {
         if (!settings.syncEquipment()) return;
         EntityEquipment e = body.getEquipment();
-        ItemStack helmet = data.item(AvatarData.HELMET);
-        e.setHelmet(PlatformItems.isEmpty(helmet) ? playerHead(data.owner()) : helmet);
+        Objects.requireNonNull(e).setHelmet(data.item(AvatarData.HELMET));
         e.setChestplate(data.item(AvatarData.CHEST));
         e.setLeggings(data.item(AvatarData.LEGS));
         e.setBoots(data.item(AvatarData.BOOTS));
@@ -375,21 +452,13 @@ public final class AvatarManager {
         e.setItemInOffHand(data.item(AvatarData.OFFHAND));
     }
 
-    private static ItemStack playerHead(UUID owner) {
-        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta meta) {
-            meta.setOwningPlayer(Bukkit.getOfflinePlayer(owner));
-            head.setItemMeta(meta);
-        }
-        return head;
-    }
 
     /** 살아 있는 엔티티의 위치/체력을 데이터에 반영 */
     private void readEntity(AvatarData data) {
         Live entry = live.get(data.owner());
         if (data.dead || entry == null || entry.body == null || !entry.body.isValid()) return;
         Location loc = entry.body.getLocation();
-        data.world = loc.getWorld().getName();
+        data.world = Objects.requireNonNull(loc.getWorld()).getName();
         data.x = loc.getX();
         data.y = loc.getY();
         data.z = loc.getZ();
@@ -414,7 +483,7 @@ public final class AvatarManager {
         int cx = loc.getBlockX() >> 4, cz = loc.getBlockZ() >> 4;
         if (entry.ticketWorld == loc.getWorld() && entry.chunkX == cx && entry.chunkZ == cz) return;
         releaseTicket(entry);
-        loc.getWorld().addPluginChunkTicket(cx, cz, plugin);
+        Objects.requireNonNull(loc.getWorld()).addPluginChunkTicket(cx, cz, plugin);
         entry.ticketWorld = loc.getWorld();
         entry.chunkX = cx;
         entry.chunkZ = cz;
@@ -460,7 +529,7 @@ public final class AvatarManager {
         for (Location loc : hitboxLocations(data)) {
             World world = loc.getWorld();
             PlatformScheduler.runRegion(plugin, loc, () -> {
-                if (!world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
+                if (!Objects.requireNonNull(world).isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
                 Entity box;
                 if (settings.slimeHitbox() && world.getDifficulty() != Difficulty.PEACEFUL) {
                     box = world.spawn(loc, Slime.class, s -> {
@@ -520,7 +589,7 @@ public final class AvatarManager {
         return entity.equals(entry.body) || entry.hitboxes.contains(entity) ? owner : null;
     }
 
-    ArmorStand body(UUID owner) {
+    Mannequin body(UUID owner) {
         Live entry = live.get(owner);
         return entry == null || entry.body == null || !entry.body.isValid() ? null : entry.body;
     }
@@ -532,7 +601,7 @@ public final class AvatarManager {
         closeMenu(owner);
         data.dead = true;
         data.health = 0;
-        data.world = loc.getWorld().getName();
+        data.world = Objects.requireNonNull(loc.getWorld()).getName();
         data.x = loc.getX();
         data.y = loc.getY();
         data.z = loc.getZ();
@@ -553,7 +622,7 @@ public final class AvatarManager {
         } else {
             store.save(data);
         }
-        drops.forEach(item -> loc.getWorld().dropItemNaturally(loc, item));
+        drops.forEach(item -> Objects.requireNonNull(loc.getWorld()).dropItemNaturally(loc, item));
 
         if (settings.deathBroadcast() != null && !settings.deathBroadcast().isEmpty()) {
             PlatformText.broadcast(MiniMessage.miniMessage().deserialize(
@@ -578,7 +647,7 @@ public final class AvatarManager {
         data.stacks[index] = PlatformItems.isEmpty(item) ? null : item;
         store.save(data);
         // 토템 처리가 끝난 다음 틱에 장비를 다시 맞춤
-        ArmorStand body = body(owner);
+        Mannequin body = body(owner);
         if (body == null) return;
         PlatformScheduler.runEntity(body, () -> {
             if (body.isValid()) equip(body, data);
@@ -618,7 +687,7 @@ public final class AvatarManager {
                 || !entry.menu.viewer.equals(viewer.getUniqueId())) return;
         entry.menu.copyTo(data);
         store.save(data);
-        ArmorStand body = entry.body;
+        Mannequin body = entry.body;
         if (body != null) PlatformScheduler.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
     }
 
@@ -631,7 +700,7 @@ public final class AvatarManager {
             store.save(data);
             menu.closed = true;
             entry.menu = null;
-            ArmorStand body = entry.body;
+            Mannequin body = entry.body;
             if (body != null) PlatformScheduler.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
         }
         viewer.saveData();

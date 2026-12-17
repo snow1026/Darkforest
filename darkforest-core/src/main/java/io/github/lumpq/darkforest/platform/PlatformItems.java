@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Consumer;
 
 public final class PlatformItems {
@@ -73,10 +74,14 @@ public final class PlatformItems {
             Class<?> type = getter.getReturnType();
             java.util.List<?> storedFloats = (java.util.List<?>) type.getMethod("getFloats").invoke(component);
             java.util.List<?> storedStrings = (java.util.List<?>) type.getMethod("getStrings").invoke(component);
+            Set<String> storedStringSet = new HashSet<>();
+            for (Object storedString : storedStrings) {
+                if (storedString instanceof String string) storedStringSet.add(string);
+            }
             return floats.stream().allMatch(value -> storedFloats.stream()
                             .filter(Number.class::isInstance).map(Number.class::cast)
                             .anyMatch(stored -> Math.abs(stored.floatValue() - value) < 1e-4f))
-                    && new HashSet<>(storedStrings).containsAll(strings);
+                    && storedStringSet.containsAll(strings);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             Object hasData = invokeMeta(meta, "hasCustomModelData");
             Object data = invokeMeta(meta, "getCustomModelData");
@@ -99,7 +104,7 @@ public final class PlatformItems {
             ItemMeta.class.getMethod("setCustomModelDataComponent", type).invoke(meta, component);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             if (floats.size() == 1 && strings.isEmpty()) {
-                invokeMeta(meta, "setCustomModelData", new Class<?>[]{Integer.class}, floats.getFirst().intValue());
+                setLegacyCustomModelData(meta, floats.getFirst().intValue());
             }
         }
     }
@@ -171,12 +176,10 @@ public final class PlatformItems {
         }
     }
 
-    private static boolean invokeMeta(ItemMeta meta, String name, Class<?>[] parameterTypes, Object... arguments) {
+    private static void setLegacyCustomModelData(ItemMeta meta, int value) {
         try {
-            ItemMeta.class.getMethod(name, parameterTypes).invoke(meta, arguments);
-            return true;
+            ItemMeta.class.getMethod("setCustomModelData", Integer.class).invoke(meta, value);
         } catch (ReflectiveOperationException | LinkageError ignored) {
-            return false;
         }
     }
 }

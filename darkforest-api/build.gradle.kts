@@ -1,6 +1,6 @@
 plugins {
     id("java-library")
-    id("maven-publish")
+    id("com.vanniktech.maven.publish") version "0.37.0"
 }
 
 dependencies {
@@ -18,38 +18,30 @@ java {
     withSourcesJar()
 }
 
-
-publishing {
-    publications {
-        create<MavenPublication>("mavenJava") {
-            from(components["java"])
-            artifactId = "darkforest-api"
-            pom {
-                name.set("Darkforest API")
-                description.set("Public API for Darkforest Minecraft server add-ons")
-                url.set("https://github.com/snow1026/Darkforest")
-                licenses {
-                    license {
-                        name.set("Apache License, Version 2.0")
-                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
-                    }
-                }
-                scm {
-                    connection.set("scm:git:https://github.com/snow1026/Darkforest.git")
-                    developerConnection.set("scm:git:ssh://git@github.com/snow1026/Darkforest.git")
-                    url.set("https://github.com/snow1026/Darkforest")
-                }
+mavenPublishing {
+    publishToMavenCentral(automaticRelease = true)
+    signAllPublications()
+    coordinates(project.group.toString(), "darkforest-api", project.version.toString())
+    pom {
+        name = "Darkforest API"
+        description = "Public API for Darkforest Minecraft server add-ons"
+        url = "https://github.com/snow1026/Darkforest"
+        licenses {
+            license {
+                name = "Apache License, Version 2.0"
+                url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
             }
         }
-    }
-    repositories {
-        maven {
-            name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/snow1026/Darkforest")
-            credentials {
-                username = providers.gradleProperty("gpr.user").orElse(providers.environmentVariable("GITHUB_ACTOR")).orNull ?: ""
-                password = providers.gradleProperty("gpr.key").orElse(providers.environmentVariable("GITHUB_TOKEN")).orNull ?: ""
+        developers {
+            developer {
+                id = "lumpq"
+                name = "lumpq"
             }
+        }
+        scm {
+            connection = "scm:git:https://github.com/snow1026/Darkforest.git"
+            developerConnection = "scm:git:ssh://git@github.com/snow1026/Darkforest.git"
+            url = "https://github.com/snow1026/Darkforest"
         }
     }
 }

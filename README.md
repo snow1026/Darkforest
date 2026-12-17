@@ -78,7 +78,7 @@ Spigot·Paper·Folia 서버용 장비 강화·랜덤 인챈트·엔드/네더 �
 
 ## 접속 종료 아바타
 
-등록된 플레이어가 나가면 인벤토리와 체력을 저장하고 같은 스킨의 바닐라 Mannequin을 남깁니다. Libs Disguises는 필요하지 않습니다. 이 기능은 `config.yml`의 `avatar`에서 조정하며, Discord 인증을 사용하지 않는 서버는 `registered-only: false`로 설정할 수 있습니다.
+등록된 플레이어가 나가면 인벤토리와 체력, 스킨 프로필을 저장하고 같은 스킨의 네이티브 Mannequin 엔티티를 남깁니다. Libs Disguises는 필요하지 않습니다. `config.yml`의 `avatar.pose`로 `SLEEPING` 등 마네킹 자세를 설정할 수 있으며, Discord 인증을 사용하지 않는 서버는 `registered-only: false`로 설정할 수 있습니다.
 
 - 주인이 다시 접속하면 아바타가 제거되고 저장된 상태가 복구됩니다. 서버 재시작 후에도 저장 데이터로 아바타를 복구합니다.
 - 아바타는 공격받아 죽을 수 있으며, `death.kill-on-join`이 켜져 있으면 주인은 다음 접속 때 사망 처리됩니다. 드롭 위치와 `keepInventory` 게임 규칙 적용 여부도 `death`에서 설정합니다.
@@ -283,30 +283,23 @@ Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`, `/game`, `/gm`은
 
 > `ForceStat`·`ForceSkill` 기반의 이전 core 확장 예제와 core 전용 이벤트/비용 타입은 standalone `darkforest-api` 계약에 포함되지 않습니다. 현재 공개·안정 API는 아래 `DarkforestApi` 계약이며, 이전 문서의 상세 확장 예제는 마이그레이션 참고용입니다.
 
-### GitHub Packages에서 API 사용하기
+### Maven Central에서 API 사용하기
 
-GitHub Release를 `v1.0.0`처럼 발행하면 GitHub Actions가 독립 `darkforest-api` artifact를 `1.0.0` 버전으로 GitHub Packages에 발행합니다. 최초 Release가 생성되기 전에는 해당 버전을 내려받을 수 없습니다. 외부 애드온 빌드에는 API를 `compileOnly`로만 추가하고, 서버에는 통합 Darkforest 플러그인 JAR을 별도로 설치해야 합니다.
-
-GitHub Packages 접근용 토큰을 쓰는 경우 GitHub 계정명과 `read:packages` 권한이 있는 Personal Access Token (classic)을 빌드 환경의 Gradle 속성 `gpr.user`, `gpr.key` 또는 환경 변수 `GITHUB_ACTOR`, `GITHUB_TOKEN`으로 전달하세요. 비밀 토큰을 저장소의 `build.gradle.kts`나 커밋되는 `gradle.properties`에 직접 넣지 마세요. GitHub Actions의 발행은 workflow 권한 `packages: write`가 있는 `GITHUB_TOKEN`을 사용합니다.
+`darkforest-api`는 Maven Central에 `io.github.lumpq:darkforest-api` 좌표로 발행됩니다. 따라서 Darkforest API 자체를 받기 위한 별도 저장소나 core/common/mappings 의존성은 필요하지 않습니다. 외부 애드온 빌드에서는 다음처럼 Central과 API 하나를 지정하고, 서버에는 통합 Darkforest 플러그인 JAR을 별도로 설치하세요.
 
 ```kotlin
 repositories {
-    maven {
-        name = "GitHubPackages"
-        url = uri("https://maven.pkg.github.com/snow1026/Darkforest")
-        credentials {
-            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR") ?: ""
-            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN") ?: ""
-        }
-    }
+    mavenCentral()
 }
 
 dependencies {
     compileOnly("io.github.lumpq:darkforest-api:1.0.0")
-    // 애드온을 대상으로 하는 서버 버전에 맞춰 지정합니다.
-    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
 }
 ```
+
+API의 공개 시그니처는 Bukkit/Paper 타입을 사용합니다. 애드온 프로젝트에 대상 서버 API가 아직 compile classpath로 제공되지 않는 경우에는 Paper 저장소와 대상 서버 버전에 맞는 `paper-api` `compileOnly` 의존성을 추가해야 합니다. 이는 Darkforest 모듈 의존성이 아니라 플러그인이 컴파일할 서버 API입니다. API 및 core 클래스를 애드온 JAR에 포함하지 마세요.
+
+GitHub Release를 `v1.0.0`처럼 발행하면 GitHub Actions가 `v` 접두사를 제거한 버전으로 API만 Maven Central에 게시합니다. Central Portal namespace `io.github.lumpq`를 등록하고 저장소 secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_IN_MEMORY_KEY`, `SIGNING_IN_MEMORY_KEY_ID`, `SIGNING_IN_MEMORY_KEY_PASSWORD`를 설정해야 합니다. 사용자명/비밀번호는 Central Portal에서 발급한 user token이며, 비밀 값은 저장소 파일에 넣지 마세요.
 
 `plugin.yml`에 Darkforest를 런타임 의존성으로 선언하면 API 클래스 로딩 순서가 보장됩니다.
 
@@ -494,7 +487,7 @@ public final class ExampleSkill extends ForceSkill implements Listener {
 
 이름표 사용자명 치환은 `darkforest-api`의 공통 SPI, 플랫폼/버전 provider, registry 및 리플렉션 bridge를 사용합니다. 실서버 smoke workflow는 Paper 26.4, Spigot 1.21.11, Folia 1.21.11에서 서버 시작, 플러그인 enable, API service 등록 및 정확한 provider 선택을 확인합니다. 실제 플레이어 접속 후 패킷 변경 결과는 별도 클라이언트 통합 테스트 범위입니다.
 
-모든 서버 플랫폼은 같은 통합 JAR을 사용합니다. Spigot에서는 ArmorStand 기반 아바타와 Bukkit 표시명 fallback을 사용하므로 Paper Mannequin의 실제 플레이어 스킨·자세와 완전히 동일하지 않습니다. Folia 스케줄링은 전역·지역·엔티티·비동기 scheduler 어댑터를 사용하며 공유 아바타 GUI는 동시 편집을 방지하기 위해 한 명만 열 수 있습니다.
+모든 서버 플랫폼은 같은 통합 JAR을 사용하며 아바타는 네이티브 Mannequin 엔티티를 사용합니다. 스킨 프로필 setter는 Spigot과 Paper API 차이를 런타임에서 처리하고, `avatar.pose` 값이 마네킹 자세에 적용됩니다. Folia 스케줄링은 전역·지역·엔티티·비동기 scheduler 어댑터를 사용하며 공유 아바타 GUI는 동시 편집을 방지하기 위해 한 명만 열 수 있습니다.
 
 Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며, 로그인·전투·GUI 및 실제 패킷 렌더링은 검증하지 않습니다. 운영 배포 전에는 대상 서버에서 애드온 및 Adventure 런타임 동작을 추가 확인하세요.
 
@@ -527,5 +520,5 @@ Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며,
 - Java toolchain은 API/core/plugin에서 25로 지정됩니다. 서버 API와 Netty는 compile-only로 사용하며 서버가 런타임에 제공합니다.
 - 테스트는 JUnit 5이며 `.\gradlew.bat test`로 실행합니다. 패키징은 `.\gradlew.bat build`이며, 서버 실행은 `.\gradlew.bat :darkforest-plugin:runServer`입니다.
 - `.github/workflows/server-smoke.yml`은 Paper·Spigot·Folia 실제 서버를 matrix로 기동해 통합 JAR을 검증합니다.
-- `.github/workflows/publish-api.yml`은 독립 `darkforest-api` artifact만 GitHub Packages에 공개합니다. Release 태그의 `v` 접두사는 제거되어 Maven 버전이 되며, 수동 실행은 `version` 입력을 받습니다.
+- `.github/workflows/publish-api.yml`은 독립 `darkforest-api` artifact만 GPG 서명해 Maven Central에 공개합니다. Release 태그의 `v` 접두사는 제거되어 Maven 버전이 되며, 수동 실행은 `version` 입력을 받습니다.
 - 변경 후 YAML 들여쓰기와 재료/그룹 ID를 확인하고 서버 로그에서 설정 파싱 경고를 살펴보세요. 운영 서버 설정을 바꾸기 전에 백업하고, 게임 내 `/darkforest force info`, `/darkforest end status`, `/darkforest pack info`로 반영 여부를 확인하세요.

@@ -61,6 +61,10 @@ public record AuthSettings(
         return messages.getOrDefault(key, key);
     }
 
+    boolean discordRegistrationLimitReached(long registeredCount, boolean admin) {
+        return !admin && maxPerDiscord > 0 && registeredCount >= maxPerDiscord;
+    }
+
     /** 디스코드/게임에 보여줄 사용법 */
     public String usage(Action action) {
         CommandFormat f = commands.get(action);
