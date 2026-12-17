@@ -2,20 +2,21 @@ package io.github.lumpq.darkforest.force;
 
 import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.Feedback;
-import io.github.lumpq.darkforest.platform.PlatformText;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
 import io.github.lumpq.darkforest.force.lore.LoreRenderer;
-import net.kyori.adventure.sound.Sound;
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
+import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import net.kyori.adventure.title.Title;
-import org.bukkit.*;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
@@ -379,7 +380,7 @@ public final class Force {
         ForceConfig.ParticleCfg pc = cfg.effects().get(key);
         if (pc == null) return;
         try {
-            Particle particle = Registry.PARTICLE_TYPE.get(NamespacedKey.minecraft(pc.name()));
+            Particle particle = PlatformAdapters.current().particle(NamespacedKey.minecraft(pc.name()));
             if (particle == null) return;
             Location loc = CommonConfig.effectLocation(p, block);
             p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());

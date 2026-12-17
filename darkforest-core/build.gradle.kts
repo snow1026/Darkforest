@@ -3,13 +3,23 @@ plugins {
     id("maven-publish")
 }
 
+repositories {
+    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
+}
+
 dependencies {
     api(project(":darkforest-common"))
     compileOnly("io.papermc.paper:paper-api:26.4.build.+")
+    compileOnly(platform("net.kyori:adventure-bom:5.2.0"))
+    compileOnly("net.kyori:adventure-api")
+    compileOnly("net.kyori:adventure-text-minimessage")
+    compileOnly("net.kyori:adventure-text-serializer-gson")
+    compileOnly("net.kyori:adventure-text-serializer-legacy")
+    compileOnly("net.kyori:adventure-text-serializer-plain")
     compileOnly("net.dv8tion:JDA:6.7.0")
     compileOnly(project(":mappings"))
 
-    testImplementation("io.papermc.paper:paper-api:26.3.build.+")
+    testImplementation("io.papermc.paper:paper-api:26.4.build.+")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

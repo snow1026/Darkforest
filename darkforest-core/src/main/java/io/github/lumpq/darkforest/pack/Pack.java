@@ -1,13 +1,12 @@
 package io.github.lumpq.darkforest.pack;
 
-import io.github.lumpq.darkforest.platform.PlatformText;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-
 import io.github.lumpq.darkforest.pack.GlyphRegistry.Glyph;
 import io.github.lumpq.darkforest.pack.type.GlyphType;
 import io.github.lumpq.darkforest.pack.type.ItemModelType;
 import io.github.lumpq.darkforest.pack.type.RawType;
 import io.github.lumpq.darkforest.pack.type.SoundType;
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -190,8 +189,8 @@ public final class Pack {
     }
 
     /** 이 플레이어가 우리 리소스팩을 적용했는지. 팩 전송(send)을 쓰지 않으면 상태를 알 수 없으므로 true 로 간주 */
-    public static boolean hasPack(Player p) {
-        return !config.send.enabled() || LOADED.contains(p.getUniqueId());
+    public static boolean doesNotHavePack(Player p) {
+        return config.send.enabled() && !LOADED.contains(p.getUniqueId());
     }
 
     static void markLoaded(UUID id, boolean loaded) {

@@ -1,8 +1,9 @@
 package io.github.lumpq.darkforest.game;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -11,7 +12,6 @@ import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.WorldLoadEvent;
 
@@ -25,25 +25,25 @@ public final class GameRuleModule implements Listener {
 
     private final Darkforest plugin;
     private final Map<String, Managed> rules = new LinkedHashMap<>();
-    /** 플러그인이 직접 바꾸는 중에는 config 동기화를 하지 않음 */
-    private boolean applying;
     private PlatformScheduler.TaskHandle pingTask;
 
     public GameRuleModule(Darkforest plugin) {
         this.plugin = plugin;
-        addRule("keep-inventory", "keepInventory", false);
-        addRule("spawn-phantoms", "doInsomnia", false);
-        addRule("show-advancement-messages", "announceAdvancements", false);
-        addRule("show-death-messages", "showDeathMessages", false);
-        addRule("locator-bar", "locatorBar", false);
-        addRule("reduced-debug-info", "reducedDebugInfo", true);
+        addRule("keep-inventory", "keep_inventory", "KEEP_INVENTORY", "KEEP_INVENTORY", false);
+        addRule("spawn-phantoms", "spawn_phantoms", "SPAWN_PHANTOMS", "DO_INSOMNIA", false);
+        addRule("show-advancement-messages", "show_advancement_messages",
+                "SHOW_ADVANCEMENT_MESSAGES", "ANNOUNCE_ADVANCEMENTS", false);
+        addRule("show-death-messages", "show_death_messages", "SHOW_DEATH_MESSAGES", "SHOW_DEATH_MESSAGES", false);
+        addRule("locator-bar", "locator_bar", "LOCATOR_BAR", "LOCATOR_BAR", false);
+        addRule("reduced-debug-info", "reduced_debug_info", "REDUCED_DEBUG_INFO", "REDUCED_DEBUG_INFO", true);
     }
 
-    private void addRule(String configKey, String gameRuleName, boolean defaultValue) {
-        @SuppressWarnings("unchecked")
-        GameRule<Boolean> rule = (GameRule<Boolean>) (GameRule<?>) GameRule.getByName(gameRuleName);
+    private void addRule(String configKey, String registryKey, String modernField, String legacyField,
+                         boolean defaultValue) {
+        GameRule<Boolean> rule = PlatformAdapters.current().gameRule(
+                "minecraft:" + registryKey, modernField, legacyField, Boolean.class);
         if (rule == null) {
-            plugin.getLogger().warning("게임룰을 찾을 수 없습니다: " + gameRuleName);
+            plugin.getLogger().warning("게임룰을 찾을 수 없습니다: " + registryKey);
             return;
         }
         rules.put(configKey, new Managed(rule, defaultValue));
@@ -75,18 +75,13 @@ public final class GameRuleModule implements Listener {
 
     private void apply(World world) {
         if (disabled()) return;
-        applying = true;
-        try {
-            rules.forEach((key, managed) -> {
-                boolean value = plugin.getConfig()
-                        .getBoolean("gamerules.rules." + key, managed.defaultValue());
-                if (!Boolean.valueOf(value).equals(world.getGameRuleValue(managed.rule()))) {
-                    world.setGameRule(managed.rule(), value);
-                }
-            });
-        } finally {
-            applying = false;
-        }
+        rules.forEach((key, managed) -> {
+            boolean value = plugin.getConfig()
+                    .getBoolean("gamerules.rules." + key, managed.defaultValue());
+            if (!Boolean.valueOf(value).equals(world.getGameRuleValue(managed.rule()))) {
+                world.setGameRule(managed.rule(), value);
+            }
+        });
     }
 
     @EventHandler

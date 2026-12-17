@@ -4,9 +4,10 @@ import io.github.lumpq.darkforest.api.DarkforestApi;
 import io.github.lumpq.darkforest.enchant.Enchant;
 import io.github.lumpq.darkforest.enchant.api.EnchantApi;
 import io.github.lumpq.darkforest.force.api.ForceApi;
-import java.util.List;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
 
 /** Bridges the stable API contract to the existing engine implementation. */
 public final class DarkforestApiProvider implements DarkforestApi {

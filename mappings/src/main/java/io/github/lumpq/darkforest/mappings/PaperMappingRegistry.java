@@ -1,10 +1,6 @@
 package io.github.lumpq.darkforest.mappings;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.ServiceLoader;
+import java.util.*;
 
 public final class PaperMappingRegistry {
     private final Map<String, PaperMappingAdapter> adapters;

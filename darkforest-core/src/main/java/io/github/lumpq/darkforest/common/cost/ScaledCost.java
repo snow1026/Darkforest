@@ -22,8 +22,7 @@ import java.util.logging.Logger;
  */
 public final class ScaledCost {
     /** amount / scaling.formula 에서 쓸 수 있는 변수 이름들 */
-    public static final Set<String> VARIABLES = Set.of(
-            "amount", "count", "locks", "rolls", "enchants", "capacity", "max", "level", "cursed");
+    public static final Set<String> VARIABLES = Set.of("amount", "count", "locks", "rolls", "enchants", "capacity", "max", "level", "cursed");
 
     public static final ScaledCost EMPTY = new ScaledCost(List.of(), CostScaling.NONE);
 

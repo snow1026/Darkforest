@@ -32,8 +32,8 @@ import io.github.lumpq.darkforest.game.nether.NetherListener;
 import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.pack.PackCommand;
 import io.github.lumpq.darkforest.pack.PackListener;
-import io.github.lumpq.darkforest.platform.PlatformText;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
@@ -105,11 +105,11 @@ public class Darkforest extends JavaPlugin {
         pm.registerEvents(new DragonListener(this, access), this);
         pm.registerEvents(netherListener, this);
 
-        ForceGui gui = new ForceGui(this);
+        ForceGui gui = new ForceGui();
         pm.registerEvents(gui, this);
         pm.registerEvents(new PackListener(this), this);
 
-        EnchantGui enchantGui = new EnchantGui(this);
+        EnchantGui enchantGui = new EnchantGui();
         pm.registerEvents(enchantGui, this);
         pm.registerEvents(new EnchantGuardListener(), this);
 

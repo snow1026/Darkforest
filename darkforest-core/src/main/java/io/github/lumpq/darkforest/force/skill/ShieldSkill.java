@@ -54,7 +54,7 @@ public final class ShieldSkill extends ForceSkill implements Listener {
         EquipmentSlot hand = victim.getInventory().getItemInMainHand().getType() == Material.SHIELD
                 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
         ItemStack shield = victim.getInventory().getItem(hand);
-        if (shield == null || shield.getType() != Material.SHIELD) return;
+        if (shield.getType() != Material.SHIELD) return;
 
         Settings s = a.settings(Settings.class);
         switch (s.action()) {

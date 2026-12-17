@@ -13,13 +13,11 @@ import org.bukkit.event.inventory.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.EnumSet;
 import java.util.Set;
 
 /** 아바타 인벤토리 GUI 의 클릭 규칙. 허용 목록에 없는 동작은 모두 막습니다(복사 방지). */
-@SuppressWarnings({"UnstableApiUsage"})
 public final class AvatarMenuListener implements Listener {
     private static final Set<InventoryAction> ALLOWED = EnumSet.of(
             InventoryAction.PICKUP_ALL, InventoryAction.PICKUP_HALF, InventoryAction.PICKUP_SOME,

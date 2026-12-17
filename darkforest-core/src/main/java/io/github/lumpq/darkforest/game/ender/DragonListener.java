@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.game.ender;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import io.github.lumpq.darkforest.game.nether.Durations;
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.World;

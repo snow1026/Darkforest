@@ -2,8 +2,8 @@ package io.github.lumpq.darkforest.pack;
 
 import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.pack.GlyphRegistry.Glyph;
-import io.github.lumpq.darkforest.platform.PlatformText;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;

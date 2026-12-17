@@ -2,8 +2,8 @@ package io.github.lumpq.darkforest.game.nether;
 
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.*;
 import org.bukkit.entity.EntityType;

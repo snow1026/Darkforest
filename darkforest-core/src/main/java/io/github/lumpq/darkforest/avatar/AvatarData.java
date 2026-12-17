@@ -1,7 +1,6 @@
 package io.github.lumpq.darkforest.avatar;
 
 import io.github.lumpq.darkforest.platform.PlatformItems;
-
 import org.bukkit.inventory.ItemStack;
 
 import java.util.UUID;

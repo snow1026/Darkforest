@@ -20,8 +20,7 @@ import java.util.Map;
  * <p>
  * 최종값은 round 로 정수화한 뒤 min / max 로 제한합니다. (min, max 가 0 이하이면 제한 없음)
  */
-public record CostScaling(Mode mode, String variable, double step, double factor, double exponent,
-                          List<Double> table, String formula, Round round, double min, double max) {
+public record CostScaling(Mode mode, String variable, double step, double factor, double exponent, List<Double> table, String formula, Round round, double min, double max) {
 
     public enum Mode {
         NONE, ADD, MULTIPLY, POWER, TABLE, FORMULA;

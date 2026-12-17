@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.auth;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformText;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -122,9 +122,15 @@ public final class AuthService {
             default -> Bukkit.getServer().getOnlineMode();
         };
         if (online) {
-            OfflinePlayer profile = Bukkit.getOfflinePlayer(minecraftName);
-            uuid = profile.getUniqueId();
-            if (profile.getName() != null) realName = profile.getName();
+            try {
+                var profile = Bukkit.createPlayerProfile(minecraftName).update().join();
+                uuid = profile.getUniqueId();
+                if (uuid == null) return Result.fail(s.message("invalid-minecraft"));
+                if (profile.getName() != null) realName = profile.getName();
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("마인크래프트 프로필 조회 실패: " + e.getMessage());
+                return Result.fail(s.message("error"));
+            }
         } else {
             uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + minecraftName).getBytes(StandardCharsets.UTF_8));
         }

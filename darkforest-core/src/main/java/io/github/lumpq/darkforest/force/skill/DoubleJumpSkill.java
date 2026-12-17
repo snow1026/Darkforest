@@ -2,11 +2,11 @@ package io.github.lumpq.darkforest.force.skill;
 
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
-import org.bukkit.Bukkit;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import org.bukkit.GameMode;
 import org.bukkit.SoundCategory;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -24,6 +24,7 @@ import java.util.*;
  * 날기(이중 점프): 점프 입력(PlayerInputEvent)으로 공중에서 점프를 다시 누른 것을 감지해 Vector 로 돌진.
  * 한 번 공중에 뜰 때 1회만 사용 가능, 착지하면 초기화. 피해를 입으면 damage-lock-ticks 동안 사용 불가.
  */
+@SuppressWarnings("UnstableApiUsage")
 public final class DoubleJumpSkill extends ForceSkill implements Listener {
     private record Settings(double power, double vertical, int cooldown, int damageLock, String sound, boolean resetFall) {}
 
@@ -49,7 +50,7 @@ public final class DoubleJumpSkill extends ForceSkill implements Listener {
         boolean was = lastJump.getOrDefault(id, false);
         lastJump.put(id, jump);
         if (!jump || was) return;                       // 새로 눌렀을 때만
-        if (p.isOnGround()) {                           // 지상 점프 = 첫 번째 점프
+        if (isOnGround(p)) {                             // 지상 점프 = 첫 번째 점프
             airUsed.remove(id);
             return;
         }
@@ -93,7 +94,11 @@ public final class DoubleJumpSkill extends ForceSkill implements Listener {
     public void onMove(PlayerMoveEvent e) {
         if (airUsed.isEmpty()) return;
         Player p = e.getPlayer();
-        if (p.isOnGround()) airUsed.remove(p.getUniqueId());
+        if (isOnGround(p)) airUsed.remove(p.getUniqueId());
+    }
+
+    private static boolean isOnGround(Entity entity) {
+        return entity.isOnGround();
     }
 
     // 피해를 입으면 일정 시간 사용 불가

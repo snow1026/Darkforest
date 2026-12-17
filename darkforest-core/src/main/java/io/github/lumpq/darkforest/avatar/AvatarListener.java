@@ -1,7 +1,8 @@
 package io.github.lumpq.darkforest.avatar;
 
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -26,8 +27,8 @@ public final class AvatarListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         if (avatars.isBroken(event.getUniqueId())) {
-            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                    "아바타 데이터가 손상되었습니다. 관리자에게 문의하세요.");
+            PlatformText.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
+                    Component.text("아바타 데이터가 손상되었습니다. 관리자에게 문의하세요."));
         }
     }
 
@@ -62,8 +63,7 @@ public final class AvatarListener implements Listener {
         UUID owner = avatars.ownerOf(event.getRightClicked());
         if (owner == null) return;
         event.setCancelled(true);
-        if (event.getHand() != EquipmentSlot.HAND
-                || event.getPlayer().getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
+        if (event.getHand() != EquipmentSlot.HAND || event.getPlayer().getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
         avatars.open(event.getPlayer(), owner);
     }
 
@@ -84,19 +84,15 @@ public final class AvatarListener implements Listener {
         if (body == null || !body.equals(event.getEntity())) {
             event.setCancelled(true);
             // 투사체가 히트박스(슬라임)에 맞은 경우 본체로 전달
-            if (body != null && event instanceof EntityDamageByEntityEvent by
-                    && by.getDamager() instanceof Projectile projectile) {
-                if (event instanceof EntityDamageByEntityEvent source) body.damage(event.getDamage(), source.getDamager());
-                else body.damage(event.getDamage());
+            if (body != null && event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile projectile) {
+                body.damage(event.getDamage(), by.getDamager());
                 projectile.remove();
             }
             return;
         }
         AvatarSettings s = avatars.settings();
-        boolean forced = event.getCause() == EntityDamageEvent.DamageCause.KILL
-                || event.getCause() == EntityDamageEvent.DamageCause.VOID;
-        if (!forced && (!s.killable()
-                || (!s.environmentDamage() && !(event instanceof EntityDamageByEntityEvent)))) {
+        boolean forced = event.getCause() == EntityDamageEvent.DamageCause.KILL || event.getCause() == EntityDamageEvent.DamageCause.VOID;
+        if (!forced && (!s.killable() || (!s.environmentDamage() && !(event instanceof EntityDamageByEntityEvent)))) {
             event.setCancelled(true);
         }
     }

@@ -8,18 +8,18 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-sourceSets.named("main") {
-    java.setSrcDirs(listOf(rootProject.file("darkforest-core/src/main/java")))
-    java.include(
+tasks.named<org.gradle.api.tasks.compile.JavaCompile>("compileJava") {
+    source(rootProject.file("darkforest-core/src/main/java"))
+    include(
         "io/github/lumpq/darkforest/common/math/Expr.java",
         "io/github/lumpq/darkforest/common/cost/CostScaling.java",
         "io/github/lumpq/darkforest/enchant/engine/CountCurve.java"
     )
 }
 
-sourceSets.named("test") {
-    java.setSrcDirs(listOf(rootProject.file("darkforest-core/src/test/java")))
-    java.include(
+tasks.named<org.gradle.api.tasks.compile.JavaCompile>("compileTestJava") {
+    source(rootProject.file("darkforest-core/src/test/java"))
+    include(
         "io/github/lumpq/darkforest/common/math/ExprTest.java",
         "io/github/lumpq/darkforest/common/cost/CostScalingTest.java",
         "io/github/lumpq/darkforest/enchant/engine/CountCurveTest.java"
@@ -29,6 +29,16 @@ sourceSets.named("test") {
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
+}
+
+tasks.named<org.gradle.jvm.tasks.Jar>("sourcesJar") {
+    from(rootProject.file("darkforest-core/src/main/java")) {
+        include(
+            "io/github/lumpq/darkforest/common/math/Expr.java",
+            "io/github/lumpq/darkforest/common/cost/CostScaling.java",
+            "io/github/lumpq/darkforest/enchant/engine/CountCurve.java"
+        )
+    }
 }
 
 publishing {

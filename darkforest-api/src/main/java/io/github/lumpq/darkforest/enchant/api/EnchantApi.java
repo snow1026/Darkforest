@@ -2,11 +2,12 @@ package io.github.lumpq.darkforest.enchant.api;
 
 import io.github.lumpq.darkforest.common.cost.CostType;
 import io.github.lumpq.darkforest.enchant.Enchant;
-import java.util.Collection;
-import java.util.List;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+
+import java.util.Collection;
+import java.util.List;
 
 /** Public add-on API for Darkforest's random enchantment system. */
 public final class EnchantApi {

@@ -42,6 +42,7 @@ public final class ArmorIgnoreSkill extends ForceSkill implements Listener {
     }
 
     private static double reduction(double armor, double toughness, double damage) {
-        return Math.min(20.0, Math.max(armor / 5.0, armor - damage / (2.0 + toughness / 4.0))) / 25.0;
+        double value = Math.max(armor / 5.0, armor - damage / (2.0 + toughness / 4.0));
+        return Math.min(20.0, value) / 25.0;
     }
 }

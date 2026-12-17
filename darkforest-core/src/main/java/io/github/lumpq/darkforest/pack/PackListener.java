@@ -1,6 +1,6 @@
 package io.github.lumpq.darkforest.pack;
 
-import org.bukkit.Bukkit;
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -8,7 +8,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.plugin.Plugin;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
 
 /** 접속 시 리소스팩 전송(send.enabled)과 적용 여부 추적 */
 public final class PackListener implements Listener {

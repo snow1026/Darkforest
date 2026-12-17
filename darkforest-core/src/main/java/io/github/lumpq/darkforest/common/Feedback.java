@@ -1,12 +1,13 @@
 package io.github.lumpq.darkforest.common;
 
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.key.Key;
-import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import net.kyori.adventure.title.Title;
-import io.github.lumpq.darkforest.platform.PlatformText;
-import org.bukkit.*;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
@@ -103,7 +104,7 @@ public final class Feedback {
     public static void effect(Player p, ParticleCfg pc, Location block) {
         if (pc == null || !CommonConfig.effectsEnabled()) return;
         try {
-            Particle particle = Registry.PARTICLE_TYPE.get(NamespacedKey.minecraft(pc.name()));
+            Particle particle = PlatformAdapters.current().particle(NamespacedKey.minecraft(pc.name()));
             if (particle == null) return;
             Location loc = CommonConfig.effectLocation(p, block);
             p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());

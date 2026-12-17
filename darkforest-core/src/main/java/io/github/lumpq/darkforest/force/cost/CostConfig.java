@@ -3,6 +3,7 @@ package io.github.lumpq.darkforest.force.cost;
 import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.cost.*;
 import io.github.lumpq.darkforest.force.ForceConfig;
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 
@@ -137,7 +138,8 @@ public final class CostConfig {
                 int[] r = e.contains("levels") ? CostParser.range(e.getString("levels", "")) : new int[]{1, Integer.MAX_VALUE};
                 if (r == null) throw new IllegalArgumentException("levels 형식이 올바르지 않습니다: " + e.getString("levels"));
                 String name = e.getString("name", def.name() != null ? def.name()
-                        : "<lang:item." + def.material().getKey().toString().replace(':', '.') + ">");
+                        : "<lang:item." + PlatformAdapters.current().materialKey(def.material())
+                        .toString().replace(':', '.') + ">");
                 out.add(new Protection(id, def, Math.max(1, e.getInt("amount", 1)), protects, r[0], r[1],
                         new HashSet<>(e.getStringList("groups")), name));
             } catch (RuntimeException ex) {

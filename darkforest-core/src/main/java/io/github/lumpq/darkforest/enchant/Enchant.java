@@ -4,6 +4,7 @@ import io.github.lumpq.darkforest.common.Common;
 import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.Feedback;
 import io.github.lumpq.darkforest.enchant.cost.EnchantCostConfig;
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import io.github.lumpq.darkforest.platform.PlatformItems;
 import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
@@ -12,7 +13,6 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -76,18 +76,18 @@ public final class Enchant {
     public static Plugin plugin() { return plugin; }
 
     // ------------------------------------------------------------ 인챈트 조회
-    private static Registry<Enchantment> enchantments() {
-        return Registry.ENCHANTMENT;
+    private static Iterable<Enchantment> enchantments() {
+        return PlatformAdapters.current().enchantments();
     }
 
     public static String keyOf(Enchantment e) {
-        NamespacedKey k = e.getKey();
-        return k == null ? "minecraft:unknown" : k.toString();
+        NamespacedKey k = PlatformAdapters.current().enchantmentKey(e);
+        return k.toString();
     }
 
     public static Enchantment enchantmentOf(String key) {
         NamespacedKey k = NamespacedKey.fromString(EnchantConfig.normalizeKey(key));
-        return k == null ? null : enchantments().get(k);
+        return k == null ? null : PlatformAdapters.current().enchantment(k);
     }
 
     public static boolean isCurse(String key) { return cfg.curses().isCurse(key); }

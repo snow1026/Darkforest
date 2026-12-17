@@ -3,9 +3,10 @@ package io.github.lumpq.darkforest.avatar;
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.auth.AuthService;
 import io.github.lumpq.darkforest.auth.AuthUser;
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.*;
@@ -219,8 +220,8 @@ public final class AvatarManager {
     }
 
     private static boolean keepInventoryRule(World world) {
-        @SuppressWarnings("unchecked")
-        GameRule<Boolean> keepInventory = (GameRule<Boolean>) (GameRule<?>) GameRule.getByName("keepInventory");
+        GameRule<Boolean> keepInventory = PlatformAdapters.current().gameRule(
+                "minecraft:keep_inventory", "KEEP_INVENTORY", "KEEP_INVENTORY", Boolean.class);
         return keepInventory != null && Boolean.TRUE.equals(world.getGameRuleValue(keepInventory));
     }
 
@@ -289,8 +290,8 @@ public final class AvatarManager {
                 }
             };
             if (entry != null && entry.body != null) {
-                PlatformScheduler.runEntity(entry.body, update, () -> PlatformScheduler.runRegion(plugin, location, update));
-            } else PlatformScheduler.runRegion(plugin, location, update);
+                PlatformScheduler.runEntity(entry.body, update, () -> PlatformScheduler.runRegion(plugin, update));
+            } else PlatformScheduler.runRegion(plugin, update);
         }
     }
 
@@ -427,7 +428,7 @@ public final class AvatarManager {
                 && o.chunkX == entry.chunkX && o.chunkZ == entry.chunkZ);
         if (!shared) {
             Location location = new Location(world, entry.chunkX * 16 + 8, 0, entry.chunkZ * 16 + 8);
-            PlatformScheduler.runRegion(plugin, location,
+            PlatformScheduler.runRegion(plugin,
                     () -> world.removePluginChunkTicket(entry.chunkX, entry.chunkZ, plugin));
         }
     }
@@ -457,7 +458,7 @@ public final class AvatarManager {
         if (skipsHitbox()) return;
         for (Location loc : hitboxLocations(data)) {
             World world = loc.getWorld();
-            PlatformScheduler.runRegion(plugin, loc, () -> {
+            PlatformScheduler.runRegion(plugin, () -> {
                 if (!world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
                 Entity box;
                 if (settings.slimeHitbox() && world.getDifficulty() != Difficulty.PEACEFUL) {

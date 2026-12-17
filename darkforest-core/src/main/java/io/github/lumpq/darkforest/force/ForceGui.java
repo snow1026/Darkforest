@@ -5,9 +5,6 @@ import io.github.lumpq.darkforest.common.cost.CostContext;
 import io.github.lumpq.darkforest.common.cost.CostService;
 import io.github.lumpq.darkforest.common.cost.CostSpec;
 import io.github.lumpq.darkforest.common.gui.ConfigItem;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhanceEvent;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
@@ -15,6 +12,9 @@ import io.github.lumpq.darkforest.force.cost.CostConfig;
 import io.github.lumpq.darkforest.force.cost.ProtectionService;
 import io.github.lumpq.darkforest.force.lore.PreviewRenderer;
 import io.github.lumpq.darkforest.pack.Pack;
+import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -33,7 +33,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
@@ -43,10 +42,7 @@ public class ForceGui implements Listener {
     /** lore 에서 한 줄 전체가 이 토큰이면 해당 블록으로 확장됨 */
     private static final Set<String> TOKENS = Set.of("chances", "costs", "stats", "skills", "protections");
 
-    private final Plugin plugin;
     private final Map<UUID, Integer> lastClick = new HashMap<>();
-
-    public ForceGui(Plugin plugin) { this.plugin = plugin; }
 
     public static final class Holder implements InventoryHolder {
         private Inventory inv;
@@ -131,7 +127,7 @@ public class ForceGui implements Listener {
         Component text = Force.mm(g.title());
         ForceConfig.Design d = g.design();
         if (!d.enable() || !Pack.enabled()) return text;
-        if (d.onlyWithPack() && !Pack.hasPack(p)) return text;
+        if (d.onlyWithPack() && Pack.doesNotHavePack(p)) return text;
         Component bg = Pack.background("ui", "force/" + d.name(), d.xOffset());
         if (bg == null) return text;
         return Component.empty().append(bg).append(d.showTitle() ? text : Component.empty());

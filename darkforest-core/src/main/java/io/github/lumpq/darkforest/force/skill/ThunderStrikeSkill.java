@@ -4,7 +4,7 @@ import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
 import io.github.lumpq.darkforest.force.api.LaunchInfo;
-import org.bukkit.Bukkit;
+import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -14,7 +14,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.plugin.Plugin;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
 
 /** 번개 일격: 투사체가 적중한 곳에 번개 연출(불/피해 없음) + 적중한 생명체에게 추가 피해 */
 public final class ThunderStrikeSkill extends ForceSkill implements Listener {

@@ -25,8 +25,7 @@ public final class ForceEnhanceEvent extends PlayerEvent implements Cancellable 
     private boolean cancelled;
     private Component cancelMessage;
 
-    public ForceEnhanceEvent(@NotNull Player player, @NotNull ItemStack item, @NotNull ForceConfig.Rule rule,
-                             int level, int target, @NotNull ForceConfig.Chance chance) {
+    public ForceEnhanceEvent(@NotNull Player player, @NotNull ItemStack item, @NotNull ForceConfig.Rule rule, int level, int target, @NotNull ForceConfig.Chance chance) {
         super(player);
         this.item = item.clone();
         this.rule = rule;

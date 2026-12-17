@@ -1,9 +1,9 @@
 package io.github.lumpq.darkforest.common.cost;
 
 import io.github.lumpq.darkforest.common.Common;
+import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.platform.PlatformItems;
 import io.github.lumpq.darkforest.platform.PlatformText;
-import io.github.lumpq.darkforest.pack.Pack;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -21,7 +21,6 @@ import java.util.*;
 import java.util.logging.Logger;
 
 /** costs.yml 의 items: 섹션. 커스텀 아이템 정의, 비용으로 인정할 아이템 판별, 지급/차감/생성 */
-@SuppressWarnings({"UnstableApiUsage"})
 public final class CustomItems {
     public static final CustomItems EMPTY = new CustomItems(Map.of());
 

@@ -1,20 +1,20 @@
 package io.github.lumpq.darkforest.platform;
 
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.SoundCategory;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.SoundCategory;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.Location;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -35,7 +35,7 @@ public final class PlatformText {
         Object value = invokeResult(meta, "displayName");
         if (value instanceof Component component) return component;
         String legacy = meta.getDisplayName();
-        return legacy == null || legacy.isEmpty() ? null : LEGACY.deserialize(legacy);
+        return legacy.isEmpty() ? null : LEGACY.deserialize(legacy);
     }
 
     public static List<Component> lore(ItemMeta meta) {
@@ -55,7 +55,8 @@ public final class PlatformText {
     public static Component effectiveName(ItemStack item) {
         ItemMeta meta = item.getItemMeta();
         Component displayName = meta == null ? null : displayName(meta);
-        return displayName != null ? displayName : Component.translatable("item." + item.getType().getKey().toString().replace(':', '.'));
+        return displayName != null ? displayName : Component.translatable("item."
+                + PlatformAdapters.current().materialKey(item.getType()).toString().replace(':', '.'));
     }
 
     public static void playSound(Player player, Key key, float volume, float pitch) {
@@ -86,7 +87,7 @@ public final class PlatformText {
                         java.time.Duration.ofMillis(stay * 50L),
                         java.time.Duration.ofMillis(fadeOut * 50L)));
         if (invoke(player, "showTitle", new Class<?>[]{net.kyori.adventure.title.Title.class}, adventureTitle)) return;
-        player.sendTitle(legacy(title), legacy(subtitle));
+        invoke(player, "sendTitle", new Class<?>[]{String.class, String.class}, legacy(title), legacy(subtitle));
     }
 
     public static void displayName(ItemMeta meta, Component component) {

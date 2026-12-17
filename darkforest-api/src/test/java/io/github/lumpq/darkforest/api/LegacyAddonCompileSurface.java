@@ -1,7 +1,5 @@
 package io.github.lumpq.darkforest.api;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-
 import io.github.lumpq.darkforest.common.cost.CostType;
 import io.github.lumpq.darkforest.enchant.api.EnchantApi;
 import io.github.lumpq.darkforest.enchant.api.event.EnchantLockedEvent;
@@ -10,13 +8,15 @@ import io.github.lumpq.darkforest.enchant.api.event.EnchantRolledEvent;
 import io.github.lumpq.darkforest.force.api.ForceApi;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
 import io.github.lumpq.darkforest.force.api.ForceStat;
-import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhanceEvent;
+import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
 import io.github.lumpq.darkforest.force.lore.LoreContext;
 import io.github.lumpq.darkforest.force.lore.LoreRenderer;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /** Compile-time smoke check for the legacy add-on surface exposed by this module. */
 final class LegacyAddonCompileSurfaceTest {

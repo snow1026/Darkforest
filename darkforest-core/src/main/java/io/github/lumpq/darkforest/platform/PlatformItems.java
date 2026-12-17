@@ -1,10 +1,10 @@
 package io.github.lumpq.darkforest.platform;
 
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.io.BukkitObjectInputStream;
 import org.bukkit.util.io.BukkitObjectOutputStream;
 
@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.util.HashSet;
 import java.util.function.Consumer;
 
 public final class PlatformItems {
@@ -51,7 +52,8 @@ public final class PlatformItems {
 
     public static boolean hasCustomModelData(ItemMeta meta) {
         Object value = invokeMeta(meta, "hasCustomModelDataComponent");
-        return value instanceof Boolean result ? result : meta.hasCustomModelData();
+        if (value instanceof Boolean result) return result;
+        return Boolean.TRUE.equals(invokeMeta(meta, "hasCustomModelData"));
     }
 
     public static boolean supportsCustomModelDataComponent() {
@@ -74,10 +76,13 @@ public final class PlatformItems {
             return floats.stream().allMatch(value -> storedFloats.stream()
                             .filter(Number.class::isInstance).map(Number.class::cast)
                             .anyMatch(stored -> Math.abs(stored.floatValue() - value) < 1e-4f))
-                    && storedStrings.containsAll(strings);
+                    && new HashSet<>(storedStrings).containsAll(strings);
         } catch (ReflectiveOperationException | LinkageError ignored) {
-            return floats.size() == 1 && strings.isEmpty() && meta.hasCustomModelData()
-                    && Math.abs(meta.getCustomModelData() - floats.getFirst().intValue()) < 1e-4;
+            Object hasData = invokeMeta(meta, "hasCustomModelData");
+            Object data = invokeMeta(meta, "getCustomModelData");
+            return floats.size() == 1 && strings.isEmpty() && Boolean.TRUE.equals(hasData)
+                    && data instanceof Number number
+                    && Math.abs(number.doubleValue() - floats.getFirst().intValue()) < 1e-4;
         }
     }
 
@@ -93,7 +98,9 @@ public final class PlatformItems {
             setStrings.invoke(component, strings);
             ItemMeta.class.getMethod("setCustomModelDataComponent", type).invoke(meta, component);
         } catch (ReflectiveOperationException | LinkageError ignored) {
-            if (floats.size() == 1 && strings.isEmpty()) meta.setCustomModelData(floats.getFirst().intValue());
+            if (floats.size() == 1 && strings.isEmpty()) {
+                invokeMeta(meta, "setCustomModelData", new Class<?>[]{Integer.class}, floats.getFirst().intValue());
+            }
         }
     }
 
@@ -138,7 +145,7 @@ public final class PlatformItems {
     }
 
     public static ItemStack tridentItem(org.bukkit.entity.Trident trident) {
-        Object value = invoke(trident, "getItemStack");
+        Object value = invoke(trident);
         return value instanceof ItemStack item ? item : new ItemStack(Material.TRIDENT);
     }
 
@@ -148,9 +155,9 @@ public final class PlatformItems {
         } catch (ReflectiveOperationException | LinkageError ignored) { }
     }
 
-    private static Object invoke(Object target, String name) {
+    private static Object invoke(Object target) {
         try {
-            return target.getClass().getMethod(name).invoke(target);
+            return target.getClass().getMethod("getItemStack").invoke(target);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return null;
         }
@@ -161,6 +168,15 @@ public final class PlatformItems {
             return ItemMeta.class.getMethod(name).invoke(meta);
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return null;
+        }
+    }
+
+    private static boolean invokeMeta(ItemMeta meta, String name, Class<?>[] parameterTypes, Object... arguments) {
+        try {
+            ItemMeta.class.getMethod(name, parameterTypes).invoke(meta, arguments);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
         }
     }
 }

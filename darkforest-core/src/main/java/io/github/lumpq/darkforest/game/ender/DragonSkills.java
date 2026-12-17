@@ -37,7 +37,7 @@ public final class DragonSkills {
         }
         for (World w : Bukkit.getWorlds()) {
             if (w.getEnvironment() != World.Environment.THE_END) continue;
-            PlatformScheduler.runRegion(plugin, w.getSpawnLocation(), () -> tickWorld(w, onlinePlayers, ready));
+            PlatformScheduler.runRegion(plugin, () -> tickWorld(w, onlinePlayers, ready));
         }
     }
 
@@ -108,7 +108,7 @@ public final class DragonSkills {
             type = EntityType.ENDERMITE;
         }
         final EntityType spawnType = type;
-        int count = Math.min(s.getInt("count", 3), Math.max(0, s.getInt("max-alive", 12)));
+        int count = Math.clamp(s.getInt("max-alive", 12), 0, s.getInt("count", 3));
         java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger(1);
         for (Player target : players) PlatformScheduler.runEntity(target, () -> {
             if (target.getWorld() != w || target.isDead()
@@ -128,7 +128,7 @@ public final class DragonSkills {
         double kb = s.getDouble("knockback", 1.5);
         int blind = s.getInt("blindness-seconds", 3);
         World world = dragonLocation.getWorld();
-        if (world != null) PlatformScheduler.runRegion(plugin, dragonLocation,
+        if (world != null) PlatformScheduler.runRegion(plugin,
                 () -> world.playSound(dragonLocation, Sound.ENTITY_ENDER_DRAGON_GROWL, 4f, 0.8f));
         for (Player p : players) {
             PlatformScheduler.runEntity(p, () -> {

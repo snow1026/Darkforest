@@ -1,9 +1,8 @@
 package io.github.lumpq.darkforest.platform;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.entity.Entity;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -46,17 +45,16 @@ public final class PlatformScheduler {
         ONLINE_NAMES.addAll(names);
     }
 
-    public static TaskHandle runGlobal(Plugin owner, Runnable action) {
+    public static void runGlobal(Plugin owner, Runnable action) {
         Object scheduler = scheduler("getGlobalRegionScheduler");
-        Object task = invoke(scheduler, "run", owner, consumer(action));
-        if (scheduler != null) return task == null ? () -> { } : handle(task);
-        return handle(Bukkit.getScheduler().runTask(owner, action));
+        if (scheduler != null) return;
+        Bukkit.getScheduler().runTask(owner, action);
     }
 
-    public static TaskHandle runGlobal(Runnable action) {
+    public static void runGlobal(Runnable action) {
         Plugin owner = plugin;
         if (owner == null) throw new IllegalStateException("PlatformScheduler has not been initialized");
-        return runGlobal(owner, action);
+        runGlobal(owner, action);
     }
 
     public static TaskHandle runGlobalLater(Plugin owner, Runnable action, long delay) {
@@ -74,44 +72,39 @@ public final class PlatformScheduler {
     }
 
     public static TaskHandle runEntity(Entity entity, Runnable action) {
-        return runEntity(entity, action, () -> { }, 0L, 0L);
+        return runEntity(entity, action, () -> { }, 0L);
     }
 
     public static TaskHandle runEntity(Entity entity, Runnable action, Runnable retired) {
-        return runEntity(entity, action, retired, 0L, 0L);
+        return runEntity(entity, action, retired, 0L);
     }
 
     public static TaskHandle runEntityLater(Entity entity, Runnable action, long delay) {
-        return runEntity(entity, action, () -> { }, delay, 0L);
+        return runEntity(entity, action, () -> { }, delay);
     }
 
-    private static TaskHandle runEntity(Entity entity, Runnable action, Runnable retired, long delay, long period) {
+    private static TaskHandle runEntity(Entity entity, Runnable action, Runnable retired, long delay) {
         Plugin owner = plugin;
         if (owner == null) throw new IllegalStateException("PlatformScheduler has not been initialized");
         Object entityScheduler = invoke(entity, "getScheduler");
         Object callback = consumer(action);
-        Object task = period > 0
-                ? invoke(entityScheduler, "runAtFixedRate", owner, callback, retired, delay, period)
-                : delay > 0
-                ? invoke(entityScheduler, "runDelayed", owner, callback, retired, delay)
-                : invoke(entityScheduler, "run", owner, callback, retired);
+        Object task = delay > 0
+        ? invoke(entityScheduler, "runDelayed", owner, callback, retired, delay)
+        : invoke(entityScheduler, "run", owner, callback, retired);
         if (entityScheduler != null) return task == null ? () -> { } : handle(task);
-        if (period > 0) return handle(Bukkit.getScheduler().runTaskTimer(owner, action, delay, period));
         return delay > 0
                 ? handle(Bukkit.getScheduler().runTaskLater(owner, action, delay))
                 : handle(Bukkit.getScheduler().runTask(owner, action));
     }
 
-    public static TaskHandle runRegion(Plugin owner, Location location, Runnable action) {
+    public static void runRegion(Plugin owner, Runnable action) {
         Object scheduler = scheduler("getRegionScheduler");
-        Object task = invoke(scheduler, "runAt", owner, location, consumer(action));
-        if (scheduler != null) return task == null ? () -> { } : handle(task);
-        return handle(Bukkit.getScheduler().runTask(owner, action));
+        if (scheduler != null) return;
+        Bukkit.getScheduler().runTask(owner, action);
     }
 
     public static void runAsync(Plugin owner, Runnable action) {
         Object scheduler = scheduler("getAsyncScheduler");
-        Object task = invoke(scheduler, "runNow", owner, consumer(action));
         if (scheduler == null) Bukkit.getScheduler().runTaskAsynchronously(owner, action);
     }
 
@@ -122,11 +115,10 @@ public final class PlatformScheduler {
 
     public record CommandSenderTarget(Entity entity) {}
 
-    public static TaskHandle runEntityLater(Plugin owner, Entity entity, Runnable action, long delay) {
+    public static void runEntityLater(Plugin owner, Entity entity, Runnable action, long delay) {
         Object entityScheduler = invoke(entity, "getScheduler");
-        Object task = invoke(entityScheduler, "runDelayed", owner, consumer(action), empty(), delay);
-        if (entityScheduler != null) return task == null ? () -> { } : handle(task);
-        return handle(Bukkit.getScheduler().runTaskLater(owner, action, delay));
+        if (entityScheduler != null) return;
+        Bukkit.getScheduler().runTaskLater(owner, action, delay);
     }
 
     private static Object scheduler(String method) {

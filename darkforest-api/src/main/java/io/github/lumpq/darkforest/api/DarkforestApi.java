@@ -1,10 +1,11 @@
 package io.github.lumpq.darkforest.api;
 
-import java.util.List;
-import java.util.Optional;
 import org.bukkit.Bukkit;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
+import java.util.Optional;
 
 /** Stable, engine-independent access to Darkforest features. */
 public interface DarkforestApi {

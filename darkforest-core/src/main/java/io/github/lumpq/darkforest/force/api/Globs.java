@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.force.api;
 
+import io.github.lumpq.darkforest.common.Patterns;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -20,7 +22,6 @@ public final class Globs {
 
     public static boolean matches(List<Pattern> patterns, String name) {
         String n = name.toUpperCase(Locale.ROOT);
-        for (Pattern p : patterns) if (p.matcher(n).matches()) return true;
-        return false;
+        return Patterns.any(patterns, n);
     }
 }

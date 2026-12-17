@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.common;
 
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /** common.yml: 강화와 랜덤 인챈트가 함께 쓰는 설정 */
+@SuppressWarnings("PatternValidation")
 public final class CommonConfig {
     private static final String FILE = "common.yml";
 
@@ -51,7 +53,8 @@ public final class CommonConfig {
     public static Component itemName(ItemStack item) {
         Component name = PlatformText.effectiveName(item);
         return itemHover && !item.getType().isAir()
-                ? name.hoverEvent(HoverEvent.showItem(Key.key(item.getType().getKey().toString()), item.getAmount()))
+                ? name.hoverEvent(HoverEvent.showItem(
+                        Key.key(PlatformAdapters.current().materialKey(item.getType()).toString()), item.getAmount()))
                 : name;
     }
 

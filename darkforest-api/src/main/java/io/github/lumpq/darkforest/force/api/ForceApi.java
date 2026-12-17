@@ -4,9 +4,6 @@ import io.github.lumpq.darkforest.common.cost.CostType;
 import io.github.lumpq.darkforest.force.ForceConfig;
 import io.github.lumpq.darkforest.force.lore.LoreContext;
 import io.github.lumpq.darkforest.force.lore.LoreRenderer;
-import java.util.Collection;
-import java.util.List;
-import java.util.function.Function;
 import org.bukkit.Material;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.LivingEntity;
@@ -14,6 +11,10 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Function;
 
 /** Public add-on API for Darkforest's enhancement system. */
 public final class ForceApi {

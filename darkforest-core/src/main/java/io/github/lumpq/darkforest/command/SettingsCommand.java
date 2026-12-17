@@ -7,6 +7,7 @@ import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.game.nether.Schedule;
 import io.github.lumpq.darkforest.pack.Pack;
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import io.github.lumpq.darkforest.platform.PlatformText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -643,10 +644,10 @@ public final class SettingsCommand {
     }
 
     private static List<String> sounds() {
-        Registry<Sound> registry = Registry.SOUNDS;
+        var adapter = PlatformAdapters.current();
         List<String> out = new ArrayList<>();
-        for (Sound sound : registry) {
-            var key = sound.getKey();
+        for (Sound sound : adapter.sounds()) {
+            var key = adapter.soundKey(sound);
             if (key != null) out.add(key.getKey());
         }
         out.sort(null);
@@ -655,9 +656,10 @@ public final class SettingsCommand {
 
     private static List<String> particles() {
         // 블록/색상 같은 추가 데이터가 필요한 파티클은 현재 코드로 재생할 수 없어 제외
+        var adapter = PlatformAdapters.current();
         List<String> out = new ArrayList<>();
-        for (Particle p : Registry.PARTICLE_TYPE) {
-            var key = p.getKey();
+        for (Particle p : adapter.particles()) {
+            var key = adapter.particleKey(p);
             if (key != null && p.getDataType() == Void.class) out.add(key.getKey());
         }
         out.sort(null);

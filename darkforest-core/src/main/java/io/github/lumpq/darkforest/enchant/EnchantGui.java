@@ -34,7 +34,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
-import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
@@ -44,10 +43,7 @@ public class EnchantGui implements Listener {
     private static final Set<String> MAIN_TOKENS = Set.of("enchants", "costs");
     private static final Set<String> BOOK_TOKENS = Set.of("costs");
 
-    private final Plugin plugin;
     private final Map<UUID, Integer> lastClick = new HashMap<>();
-
-    public EnchantGui(Plugin plugin) { this.plugin = plugin; }
 
     /** 플레이어 인벤토리에서 선택한 원본 아이템 */
     static final class Sel {
@@ -136,7 +132,7 @@ public class EnchantGui implements Listener {
     private Component title(Player p, String title, EnchantConfig.Design d) {
         Component text = Common.mm(title);
         if (!d.enable() || !Pack.enabled()) return text;
-        if (d.onlyWithPack() && !Pack.hasPack(p)) return text;
+        if (d.onlyWithPack() && Pack.doesNotHavePack(p)) return text;
         Component bg = Pack.background("ui", "enchant/" + d.name(), d.xOffset());
         if (bg == null) return text;
         return Component.empty().append(bg).append(d.showTitle() ? text : Component.empty());

@@ -36,17 +36,13 @@ java {
 val mappingsBuildDirectory = project(":mappings").layout.buildDirectory
 val commonBuildDirectory = project(":darkforest-common").layout.buildDirectory
 val apiBuildDirectory = project(":darkforest-api").layout.buildDirectory
-val defaultCoreBuildDirectory = project(":darkforest-core:paper:mc26_4").layout.buildDirectory
+val coreBuildDirectory = project(":darkforest-core").layout.buildDirectory
 val processedPluginResources = layout.buildDirectory.dir("resources/main")
-val spigotCoreClasses = project(":darkforest-core:spigot").layout.buildDirectory.dir("classes/java/main")
-val foliaCoreClasses = project(":darkforest-core:folia").layout.buildDirectory.dir("classes/java/main")
 fun Jar.includePortablePlugin(
-    coreClasses: Provider<org.gradle.api.file.Directory>,
-    coreTask: String,
     libraries: org.gradle.api.artifacts.Configuration
 ) {
-    dependsOn("classes", coreTask, ":darkforest-api:classes", ":darkforest-common:classes")
-    from(coreClasses)
+    dependsOn("classes", ":darkforest-core:classes", ":darkforest-api:classes", ":darkforest-common:classes")
+    from(coreBuildDirectory.dir("classes/java/main"))
     from(layout.buildDirectory.dir("classes/java/main"))
     from(apiBuildDirectory.dir("classes/java/main"))
     from(commonBuildDirectory.dir("classes/java/main"))
@@ -61,24 +57,24 @@ fun Jar.includePortablePlugin(
 tasks.register<Jar>("spigotJar") {
     archiveBaseName.set("Darkforest")
     archiveClassifier.set("spigot-1.21.11")
-    includePortablePlugin(spigotCoreClasses, ":darkforest-core:spigot:classes", portableLibraries)
+    includePortablePlugin(portableLibraries)
 }
 
 tasks.register<Jar>("foliaJar") {
     archiveBaseName.set("Darkforest")
     archiveClassifier.set("folia-1.21.11")
-    includePortablePlugin(foliaCoreClasses, ":darkforest-core:folia:classes", foliaLibraries)
+    includePortablePlugin(foliaLibraries)
 }
 
 tasks.jar {
     archiveBaseName.set("Darkforest")
     dependsOn("classes")
-    dependsOn(":darkforest-core:paper:mc26_4:classes")
+    dependsOn(":darkforest-core:classes")
     dependsOn(":darkforest-api:classes")
     dependsOn(":darkforest-common:classes")
     dependsOn(":mappings:classes")
     dependsOn(":mappings:paper:mc26_4:classes")
-    from(defaultCoreBuildDirectory.dir("classes/java/main"))
+    from(coreBuildDirectory.dir("classes/java/main"))
     from(layout.buildDirectory.dir("classes/java/main"))
     from(apiBuildDirectory.dir("classes/java/main"))
     from(commonBuildDirectory.dir("classes/java/main"))
@@ -97,26 +93,25 @@ tasks.processResources {
 }
 
 val supportedPaperVersions = listOf(
-    Triple("1.21.11", "mc1_21_11", "mc1_21_11"),
-    Triple("26.1.1", "mc26_1_1", "mc26_1_1"),
-    Triple("26.1.2", "mc26_1", "mc26_1"),
-    Triple("26.2", "mc26_2", "mc26_2"),
-    Triple("26.3", "mc26_3", "mc26_3"),
-    Triple("26.4", "mc26_4", "mc26_4")
+    "1.21.11" to "mc1_21_11",
+    "26.1.1" to "mc26_1_1",
+    "26.1.2" to "mc26_1",
+    "26.2" to "mc26_2",
+    "26.3" to "mc26_3",
+    "26.4" to "mc26_4"
 )
-val versionedPluginJars = supportedPaperVersions.map { (minecraftVersion, moduleName, coreModuleName) ->
+val versionedPluginJars = supportedPaperVersions.map { (minecraftVersion, moduleName) ->
     val adapterClasses = layout.projectDirectory.dir("../mappings/paper/$moduleName/build/classes/java/main")
     val adapterResources = layout.projectDirectory.dir("../mappings/paper/$moduleName/build/resources/main")
-    val coreClasses = layout.projectDirectory.dir("../darkforest-core/paper/$coreModuleName/build/classes/java/main")
     val taskName = "paper${minecraftVersion.filter(Char::isLetterOrDigit)}Jar"
     tasks.register<Jar>(taskName) {
         description = ""
         archiveBaseName.set("Darkforest")
         archiveClassifier.set("paper-$minecraftVersion")
         dependsOn("classes")
-        dependsOn(":darkforest-core:paper:$coreModuleName:classes", ":mappings:classes",
+        dependsOn(":darkforest-core:classes", ":mappings:classes",
                 ":mappings:paper:$moduleName:classes", ":darkforest-api:classes", ":darkforest-common:classes")
-        from(coreClasses)
+        from(coreBuildDirectory.dir("classes/java/main"))
         from(layout.buildDirectory.dir("classes/java/main"))
         from(apiBuildDirectory.dir("classes/java/main"))
         from(commonBuildDirectory.dir("classes/java/main"))
@@ -135,6 +130,6 @@ tasks.named("assemble") {
 }
 
 tasks.runServer {
-    minecraftVersion("26.3")
+    minecraftVersion("26.4")
     jvmArgs("-Xms2G", "-Xmx2G")
 }
