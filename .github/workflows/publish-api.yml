@@ -30,7 +30,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Publish API and compile-time dependencies
+      - name: Publish standalone API
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,6 +42,4 @@ jobs:
             exit 1
           fi
           ./gradlew --no-daemon "-PreleaseVersion=$version" \
-            :darkforest-common:publishAllPublicationsToGitHubPackagesRepository \
-            :darkforest-core:publishAllPublicationsToGitHubPackagesRepository \
             :darkforest-api:publishAllPublicationsToGitHubPackagesRepository

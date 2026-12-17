@@ -1,19 +1,14 @@
-import org.gradle.jvm.tasks.Jar
-
 plugins {
     java
     id("xyz.jpenilla.run-paper") version "3.1.0"
 }
 
 val portableLibraries by configurations.creating
-val foliaLibraries by configurations.creating {
-    exclude(group = "net.kyori", module = "adventure-api")
-}
 
 dependencies {
+    compileOnly(project(":darkforest-core"))
     implementation(project(":darkforest-common"))
     implementation(project(":darkforest-api"))
-    implementation(project(":mappings"))
     compileOnly("io.papermc.paper:paper-api:26.4.build.+")
     portableLibraries("net.dv8tion:JDA:6.7.0")
     portableLibraries(platform("net.kyori:adventure-bom:5.2.0"))
@@ -21,112 +16,36 @@ dependencies {
     portableLibraries("net.kyori:adventure-text-serializer-gson")
     portableLibraries("net.kyori:adventure-text-serializer-legacy")
     portableLibraries("net.kyori:adventure-text-serializer-plain")
-    foliaLibraries("net.dv8tion:JDA:6.7.0")
-    foliaLibraries(platform("net.kyori:adventure-bom:5.2.0"))
-    foliaLibraries("net.kyori:adventure-text-minimessage")
-    foliaLibraries("net.kyori:adventure-text-serializer-gson")
-    foliaLibraries("net.kyori:adventure-text-serializer-legacy")
-    foliaLibraries("net.kyori:adventure-text-serializer-plain")
 }
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
-val mappingsBuildDirectory = project(":mappings").layout.buildDirectory
 val commonBuildDirectory = project(":darkforest-common").layout.buildDirectory
 val apiBuildDirectory = project(":darkforest-api").layout.buildDirectory
 val coreBuildDirectory = project(":darkforest-core").layout.buildDirectory
 val processedPluginResources = layout.buildDirectory.dir("resources/main")
-fun Jar.includePortablePlugin(
-    libraries: org.gradle.api.artifacts.Configuration
-) {
+
+tasks.jar {
+    archiveBaseName.set("Darkforest")
     dependsOn("classes", ":darkforest-core:classes", ":darkforest-api:classes", ":darkforest-common:classes")
     from(coreBuildDirectory.dir("classes/java/main"))
     from(layout.buildDirectory.dir("classes/java/main"))
     from(apiBuildDirectory.dir("classes/java/main"))
     from(commonBuildDirectory.dir("classes/java/main"))
     from(apiBuildDirectory.dir("resources/main"))
-    from({ libraries.files.map { if (it.isDirectory) it else zipTree(it) } })
-    dependsOn("processResources")
-    from(processedPluginResources)
+    from({ portableLibraries.files.map { if (it.isDirectory) it else zipTree(it) } })
     exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "module-info.class")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-tasks.register<Jar>("spigotJar") {
-    archiveBaseName.set("Darkforest")
-    archiveClassifier.set("spigot-1.21.11")
-    includePortablePlugin(portableLibraries)
-}
-
-tasks.register<Jar>("foliaJar") {
-    archiveBaseName.set("Darkforest")
-    archiveClassifier.set("folia-1.21.11")
-    includePortablePlugin(foliaLibraries)
-}
-
-tasks.jar {
-    archiveBaseName.set("Darkforest")
-    dependsOn("classes")
-    dependsOn(":darkforest-core:classes")
-    dependsOn(":darkforest-api:classes")
-    dependsOn(":darkforest-common:classes")
-    dependsOn(":mappings:classes")
-    dependsOn(":mappings:paper:mc26_4:classes")
-    from(coreBuildDirectory.dir("classes/java/main"))
-    from(layout.buildDirectory.dir("classes/java/main"))
-    from(apiBuildDirectory.dir("classes/java/main"))
-    from(commonBuildDirectory.dir("classes/java/main"))
-    from(apiBuildDirectory.dir("resources/main"))
-    from(mappingsBuildDirectory.dir("classes/java/main"))
-    from(mappingsBuildDirectory.dir("resources/main"))
-    from(project(":mappings:paper:mc26_4").layout.buildDirectory.dir("classes/java/main"))
-    from(project(":mappings:paper:mc26_4").layout.buildDirectory.dir("resources/main"))
-}
-
 tasks.processResources {
+    exclude("META-INF/services/io.github.lumpq.darkforest.mappings.PlatformMappingAdapter")
     val props = mapOf("version" to project.version)
     filesMatching("plugin.yml") {
         expand(props)
     }
-}
-
-val supportedPaperVersions = listOf(
-    "1.21.11" to "mc1_21_11",
-    "26.1.1" to "mc26_1_1",
-    "26.1.2" to "mc26_1",
-    "26.2" to "mc26_2",
-    "26.3" to "mc26_3",
-    "26.4" to "mc26_4"
-)
-val versionedPluginJars = supportedPaperVersions.map { (minecraftVersion, moduleName) ->
-    val adapterClasses = layout.projectDirectory.dir("../mappings/paper/$moduleName/build/classes/java/main")
-    val adapterResources = layout.projectDirectory.dir("../mappings/paper/$moduleName/build/resources/main")
-    val taskName = "paper${minecraftVersion.filter(Char::isLetterOrDigit)}Jar"
-    tasks.register<Jar>(taskName) {
-        description = ""
-        archiveBaseName.set("Darkforest")
-        archiveClassifier.set("paper-$minecraftVersion")
-        dependsOn("classes")
-        dependsOn(":darkforest-core:classes", ":mappings:classes",
-                ":mappings:paper:$moduleName:classes", ":darkforest-api:classes", ":darkforest-common:classes")
-        from(coreBuildDirectory.dir("classes/java/main"))
-        from(layout.buildDirectory.dir("classes/java/main"))
-        from(apiBuildDirectory.dir("classes/java/main"))
-        from(commonBuildDirectory.dir("classes/java/main"))
-        from(apiBuildDirectory.dir("resources/main"))
-        from(mappingsBuildDirectory.dir("classes/java/main"))
-        from(mappingsBuildDirectory.dir("resources/main"))
-        from(adapterClasses)
-        from(adapterResources)
-        dependsOn("processResources")
-        from(processedPluginResources)
-    }
-}
-
-tasks.named("assemble") {
-    dependsOn(versionedPluginJars, "spigotJar", "foliaJar")
 }
 
 tasks.runServer {

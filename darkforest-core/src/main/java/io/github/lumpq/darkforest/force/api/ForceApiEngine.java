@@ -63,6 +63,18 @@ public final class ForceApiEngine {
 
     public static void init(Plugin p) {
         plugin = p;
+        ForceRuntime.install(new ForceRuntime() {
+            @Override public boolean isActive() { return ForceApiEngine.isActive(); }
+            @Override public ForceRule ruleOf(ItemStack item) { return toApiRule(Force.ruleOf(item)); }
+            @Override public int level(ItemStack item) { return Force.getLevel(item); }
+            @Override public ForceRule ruleByName(String group) { return toApiRule(Force.config().ruleByName(group)); }
+            @Override public int maxLevel() { return Force.config().maxLevel(); }
+            @Override public LaunchInfo launchInfo(Projectile projectile) { return ForceApiEngine.launchInfo(projectile); }
+            @Override public EquipmentSlot naturalSlot(Material material) { return ForceApiEngine.naturalSlot(material); }
+            @Override public List<net.kyori.adventure.text.Component> defaultLoreLines(ForceEffect effect, LoreContext context) {
+                return LoreRenderer.defaultLines(effect, context);
+            }
+        });
         K_GROUP = new NamespacedKey(p, "launch_group");
         K_LEVEL = new NamespacedKey(p, "launch_level");
         K_SKILLS = new NamespacedKey(p, "launch_skills");
@@ -175,7 +187,8 @@ public final class ForceApiEngine {
     }
 
     /** force.yml 의 lore.layout 에 이름을 적어 배치할 수 있는 lore 섹션을 등록 */
-    public static void registerLoreSection(Plugin owner, String name, LoreRenderer.Section section) {
+    public static void registerLoreSection(Plugin owner, String name,
+            io.github.lumpq.darkforest.force.api.lore.LoreRenderer.Section section) {
         LoreRenderer.registerSection(owner, name, section);
     }
 
@@ -296,7 +309,7 @@ public final class ForceApiEngine {
 
         List<String> active = new ArrayList<>();
         for (ForceSkill s : SKILLS.values()) {
-            if (s.active(rule, level) != null) active.add(s.id());
+            if (s.active(toApiRule(rule), level) != null) active.add(s.id());
         }
         PersistentDataContainer pdc = arrow.getPersistentDataContainer();
         pdc.set(K_GROUP, PersistentDataType.STRING, rule.name());
@@ -326,5 +339,11 @@ public final class ForceApiEngine {
         Byte extra = pdc.get(K_EXTRA, PersistentDataType.BYTE);
         Set<String> skills = sk.isEmpty() ? Set.of() : new HashSet<>(Arrays.asList(sk.split(",")));
         return new LaunchInfo(group, level == null ? 0 : level, skills, extra != null && extra == 1);
+    }
+
+    public static ForceRule toApiRule(ForceConfig.Rule rule) {
+        return rule == null ? null : new ForceRule(rule.name(),
+                rule.patterns().stream().map(java.util.regex.Pattern::pattern).toList(),
+                rule.excludes().stream().map(java.util.regex.Pattern::pattern).toList(), rule.maxLevel());
     }
 }

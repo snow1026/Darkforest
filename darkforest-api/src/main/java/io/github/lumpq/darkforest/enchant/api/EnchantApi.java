@@ -1,41 +1,37 @@
 package io.github.lumpq.darkforest.enchant.api;
 
-import io.github.lumpq.darkforest.common.cost.CostType;
-import io.github.lumpq.darkforest.enchant.Enchant;
+import io.github.lumpq.darkforest.api.DarkforestApi;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
 
-import java.util.Collection;
 import java.util.List;
 
-/** Public add-on API for Darkforest's random enchantment system. */
+/** Convenience facade over the stable, engine-independent enchantment API. */
 public final class EnchantApi {
     private EnchantApi() {}
 
-    public static void init(Plugin plugin) { EnchantApiEngine.init(plugin); }
-    public static boolean isActive() { return EnchantApiEngine.isActive(); }
-    public static void refreshActive() { EnchantApiEngine.refreshActive(); }
-    public static boolean isEnchantable(ItemStack item) { return EnchantApiEngine.isEnchantable(item); }
-    public static int capacity(ItemStack item) { return EnchantApiEngine.capacity(item); }
-    public static int maxCapacity() { return EnchantApiEngine.maxCapacity(); }
-    public static void setCapacity(ItemStack item, int capacity) { EnchantApiEngine.setCapacity(item, capacity); }
-    public static int rolls(ItemStack item) { return EnchantApiEngine.rolls(item); }
-    public static double growthChance(ItemStack item) { return EnchantApiEngine.growthChance(item); }
-    public static List<Enchant.Lock> locks(ItemStack item) { return EnchantApiEngine.locks(item); }
+    public static boolean isActive() { return api().enchant().isActive(); }
+    public static boolean isEnchantable(ItemStack item) { return api().enchant().isEnchantable(item); }
+    public static int capacity(ItemStack item) { return api().enchant().capacity(item); }
+    public static int maxCapacity() { return api().enchant().maxCapacity(); }
+    public static void setCapacity(ItemStack item, int capacity) { api().enchant().setCapacity(item, capacity); }
+    public static int rolls(ItemStack item) { return api().enchant().rolls(item); }
+    public static double growthChance(ItemStack item) { return api().enchant().growthChance(item); }
+    public static List<DarkforestApi.LockedEnchantment> locks(ItemStack item) { return api().enchant().locks(item); }
     public static boolean isLocked(ItemStack item, Enchantment enchantment) {
-        return EnchantApiEngine.isLocked(item, enchantment);
+        return api().enchant().isLocked(item, enchantment);
     }
-    public static Enchant.RollResult roll(ItemStack item) { return EnchantApiEngine.roll(item); }
+    public static DarkforestApi.RollResult roll(ItemStack item) { return api().enchant().roll(item); }
     public static boolean lock(ItemStack item, Enchantment enchantment, boolean permanent) {
-        return EnchantApiEngine.lock(item, enchantment, permanent);
+        return api().enchant().lock(item, enchantment, permanent);
     }
     public static boolean unlock(ItemStack item, Enchantment enchantment) {
-        return EnchantApiEngine.unlock(item, enchantment);
+        return api().enchant().unlock(item, enchantment);
     }
-    public static void clear(ItemStack item) { EnchantApiEngine.clear(item); }
-    public static void refreshLore(ItemStack item) { EnchantApiEngine.refreshLore(item); }
-    public static void registerCostType(CostType type) { EnchantApiEngine.registerCostType(type); }
-    public static void unregisterCostType(String id) { EnchantApiEngine.unregisterCostType(id); }
-    public static Collection<CostType> costTypes() { return EnchantApiEngine.costTypes(); }
+    public static void clear(ItemStack item) { api().enchant().clear(item); }
+    public static void refreshLore(ItemStack item) { api().enchant().refreshLore(item); }
+
+    private static DarkforestApi api() {
+        return DarkforestApi.find().orElseThrow(() -> new IllegalStateException("Darkforest API is not registered"));
+    }
 }

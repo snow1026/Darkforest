@@ -290,8 +290,9 @@ public final class AvatarManager {
                 }
             };
             if (entry != null && entry.body != null) {
-                PlatformScheduler.runEntity(entry.body, update, () -> PlatformScheduler.runRegion(plugin, update));
-            } else PlatformScheduler.runRegion(plugin, update);
+                PlatformScheduler.runEntity(entry.body, update,
+                        () -> PlatformScheduler.runRegion(plugin, location, update));
+            } else PlatformScheduler.runRegion(plugin, location, update);
         }
     }
 
@@ -428,7 +429,7 @@ public final class AvatarManager {
                 && o.chunkX == entry.chunkX && o.chunkZ == entry.chunkZ);
         if (!shared) {
             Location location = new Location(world, entry.chunkX * 16 + 8, 0, entry.chunkZ * 16 + 8);
-            PlatformScheduler.runRegion(plugin,
+            PlatformScheduler.runRegion(plugin, location,
                     () -> world.removePluginChunkTicket(entry.chunkX, entry.chunkZ, plugin));
         }
     }
@@ -458,7 +459,7 @@ public final class AvatarManager {
         if (skipsHitbox()) return;
         for (Location loc : hitboxLocations(data)) {
             World world = loc.getWorld();
-            PlatformScheduler.runRegion(plugin, () -> {
+            PlatformScheduler.runRegion(plugin, loc, () -> {
                 if (!world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
                 Entity box;
                 if (settings.slimeHitbox() && world.getDifficulty() != Difficulty.PEACEFUL) {

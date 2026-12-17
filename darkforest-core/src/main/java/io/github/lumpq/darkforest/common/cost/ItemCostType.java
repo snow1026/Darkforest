@@ -18,8 +18,8 @@ public record ItemCostType(Plugin owner) implements CostType {
     }
 
     @Override
-    public CostEntry parse(ConfigurationSection e, CustomItems items) {
-        CustomItems.Def def;
+    public CostEntry parse(ConfigurationSection e, CostItems items) {
+        CostItems.Def def;
         if (e.contains("item")) {
             String id = e.getString("item", "");
             def = items.get(id);
@@ -30,7 +30,7 @@ public record ItemCostType(Plugin owner) implements CostType {
         return new Entry(def, Math.max(1, e.getInt("amount", 1)));
     }
 
-    private record Entry(CustomItems.Def def, int amount) implements CostEntry {
+    private record Entry(CostItems.Def def, int amount) implements CostEntry {
         @Override
         public String type() {
             return "item";

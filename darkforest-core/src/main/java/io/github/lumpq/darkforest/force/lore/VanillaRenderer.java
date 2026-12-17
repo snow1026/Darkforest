@@ -117,11 +117,12 @@ public final class VanillaRenderer {
 
     /** 강화 능력치 중 attribute 로 표현되는 것들 */
     private static void addStats(ForceConfig.Rule rule, int level, ItemStack item, Map<String, List<Mod>> out) {
+        ForceRule apiRule = ForceApiEngine.toApiRule(rule);
         for (ForceStat stat : ForceApiEngine.stats()) {
             if (!stat.enabled()) continue;
             Binding b = stat.bindingFor(rule.name());
             if (b == null || !b.enabled() || !b.lore().shown()) continue;
-            Active a = stat.active(rule, level);
+            Active a = stat.active(apiRule, level);
             if (a == null) continue;
             List<AttributeMod> mods = stat.vanillaMods(a);
             if (mods.isEmpty() || isBonusDamage(rule, stat)) continue;   // 추가 피해는 속성 합계에 넣지 않음

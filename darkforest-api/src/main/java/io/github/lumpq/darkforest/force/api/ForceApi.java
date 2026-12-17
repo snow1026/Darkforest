@@ -1,9 +1,9 @@
 package io.github.lumpq.darkforest.force.api;
 
+import io.github.lumpq.darkforest.api.DarkforestApi;
 import io.github.lumpq.darkforest.common.cost.CostType;
-import io.github.lumpq.darkforest.force.ForceConfig;
+import io.github.lumpq.darkforest.force.api.lore.LoreRenderer;
 import io.github.lumpq.darkforest.force.lore.LoreContext;
-import io.github.lumpq.darkforest.force.lore.LoreRenderer;
 import org.bukkit.Material;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.LivingEntity;
@@ -16,63 +16,49 @@ import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 
-/** Public add-on API for Darkforest's enhancement system. */
+/** Convenience facade over the stable, engine-independent force API. */
 public final class ForceApi {
-    /** 장착 중인 강화 장비 한 칸 */
-    public record Equipped(EquipmentSlot slot, ItemStack item, ForceConfig.Rule rule, int level) {}
-
+    /** An equipped enhancement item and its public rule summary. */
+    public record Equipped(EquipmentSlot slot, ItemStack item, ForceRule rule, int level) {}
     private ForceApi() {}
 
-    public static void init(Plugin plugin) { ForceApiEngine.init(plugin); }
-    public static boolean isActive() { return ForceApiEngine.isActive(); }
-    public static void refreshActive() { ForceApiEngine.refreshActive(); }
-    public static void shutdown() { ForceApiEngine.shutdown(); }
-
-    public static boolean isEnhanceable(ItemStack item) { return ForceApiEngine.isEnhanceable(item); }
-    public static int getLevel(ItemStack item) { return ForceApiEngine.getLevel(item); }
-    public static void setLevel(ItemStack item, int level) { ForceApiEngine.setLevel(item, level); }
-    public static int maxLevel(ItemStack item) { return ForceApiEngine.maxLevel(item); }
-
-    public static void registerStat(ForceStat stat) { ForceApiEngine.registerStat(stat); }
-    public static void registerSkill(ForceSkill skill) { ForceApiEngine.registerSkill(skill); }
-    public static void unregister(ForceEffect effect) { ForceApiEngine.unregister(effect); }
-    public static void unregisterAll(Plugin owner) { ForceApiEngine.unregisterAll(owner); }
-    public static Collection<ForceStat> stats() { return ForceApiEngine.stats(); }
-    public static Collection<ForceSkill> skills() { return ForceApiEngine.skills(); }
-    public static ForceStat stat(String id) { return ForceApiEngine.stat(id); }
-    public static ForceSkill skill(String id) { return ForceApiEngine.skill(id); }
-
-    public static void registerCostType(CostType type) { ForceApiEngine.registerCostType(type); }
-    public static void unregisterCostType(String id) { ForceApiEngine.unregisterCostType(id); }
-    public static CostType costType(String id) { return ForceApiEngine.costType(id); }
-    public static Collection<CostType> costTypes() { return ForceApiEngine.costTypes(); }
-    public static boolean costEnabled(CostType type) { return ForceApiEngine.costEnabled(type); }
-
+    public static boolean isActive() { return api().force().isActive(); }
+    public static boolean isEnhanceable(ItemStack item) { return api().force().isEnhanceable(item); }
+    public static int getLevel(ItemStack item) { return api().force().level(item); }
+    public static int maxLevel(ItemStack item) { return api().force().maxLevel(item); }
+    public static void setLevel(ItemStack item, int level) { api().force().setLevel(item, level); }
+    public static boolean refreshLore(ItemStack item) { return api().force().refreshLore(item); }
+    public static void registerStat(ForceStat stat) { api().force().registerStat(stat); }
+    public static void registerSkill(ForceSkill skill) { api().force().registerSkill(skill); }
+    public static void unregister(ForceEffect effect) { api().force().unregister(effect); }
+    public static void unregisterAll(Plugin owner) { api().force().unregisterAll(owner); }
+    public static Collection<ForceStat> stats() { return api().force().stats(); }
+    public static Collection<ForceSkill> skills() { return api().force().skills(); }
+    public static ForceStat stat(String id) { return api().force().stat(id); }
+    public static ForceSkill skill(String id) { return api().force().skill(id); }
+    public static void registerCostType(CostType type) { api().force().registerCostType(type); }
+    public static void unregisterCostType(String id) { api().force().unregisterCostType(id); }
+    public static CostType costType(String id) { return api().force().costType(id); }
+    public static Collection<CostType> costTypes() { return api().force().costTypes(); }
+    public static boolean costEnabled(CostType type) { return api().force().costEnabled(type); }
     public static void registerLorePlaceholder(Plugin owner, String name, Function<LoreContext, String> function) {
-        ForceApiEngine.registerLorePlaceholder(owner, name, function);
+        api().force().registerLorePlaceholder(owner, name, function);
     }
-
     public static void registerLoreSection(Plugin owner, String name, LoreRenderer.Section section) {
-        ForceApiEngine.registerLoreSection(owner, name, section);
+        api().force().registerLoreSection(owner, name, section);
     }
-
-    public static boolean refreshLore(ItemStack item) { return ForceApiEngine.refreshLore(item); }
-    public static void reloadAll() { ForceApiEngine.reloadAll(); }
-    public static EquipmentSlot naturalSlot(Material material) { return ForceApiEngine.naturalSlot(material); }
-
-    public static List<Equipped> equipped(LivingEntity entity) {
-        return ForceApiEngine.equipped(entity).stream()
-                .map(item -> new Equipped(item.slot(), item.item(), item.rule(), item.level()))
-                .toList();
-    }
-
+    public static void reloadAll() { api().force().reloadAll(); }
+    public static EquipmentSlot naturalSlot(Material material) { return api().force().naturalSlot(material); }
+    public static List<Equipped> equipped(LivingEntity entity) { return api().force().equipped(entity); }
     public static void tagLaunch(AbstractArrow arrow, ItemStack weapon, boolean extra) {
-        ForceApiEngine.tagLaunch(arrow, weapon, extra);
+        api().force().tagLaunch(arrow, weapon, extra);
     }
-
     public static void handleLaunch(AbstractArrow arrow, LivingEntity shooter, ItemStack weapon) {
-        ForceApiEngine.handleLaunch(arrow, shooter, weapon);
+        api().force().handleLaunch(arrow, shooter, weapon);
     }
+    public static LaunchInfo launchInfo(Projectile projectile) { return api().force().launchInfo(projectile); }
 
-    public static LaunchInfo launchInfo(Projectile projectile) { return ForceApiEngine.launchInfo(projectile); }
+    private static DarkforestApi api() {
+        return DarkforestApi.find().orElseThrow(() -> new IllegalStateException("Darkforest API is not registered"));
+    }
 }

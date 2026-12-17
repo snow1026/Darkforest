@@ -1,10 +1,10 @@
 package io.github.lumpq.darkforest.auth;
 
+import io.github.lumpq.darkforest.mappings.NameTagMapping;
+import io.github.lumpq.darkforest.mappings.NameTagMappingBootstrap;
+import io.github.lumpq.darkforest.mappings.NameTagMappingResolver;
 import org.bukkit.plugin.Plugin;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.UUID;
 
 /** Rewrites outgoing profile and scoreboard packets when a version mapping adapter is present. */
@@ -15,34 +15,23 @@ public final class NameTagPackets {
 
     public static synchronized void register(Plugin plugin, AuthService auth) throws Exception {
         if (registration != null) return;
-        ClassLoader loader = plugin.getClass().getClassLoader();
-        Class<?> resolverType = Class.forName("io.github.lumpq.darkforest.mappings.NameTagMappingResolver", true, loader);
-        Object resolver = Proxy.newProxyInstance(loader, new Class<?>[]{resolverType}, (proxy, method, args) -> {
-            if (method.getDeclaringClass() == Object.class) {
-                return switch (method.getName()) {
-                    case "toString" -> "DarkforestNameTagResolver";
-                    case "hashCode" -> System.identityHashCode(proxy);
-                    case "equals" -> proxy == args[0];
-                    default -> null;
-                };
+        NameTagMappingResolver resolver = new NameTagMappingResolver() {
+            @Override
+            public NameTagMapping byUuid(UUID uuid) {
+                return mapping(auth.store().byUuid(uuid), auth.settings());
             }
-            AuthUser user = switch (method.getName()) {
-                case "byUuid" -> auth.store().byUuid((UUID) args[0]);
-                case "byMinecraftName" -> auth.store().byMinecraftName((String) args[0]);
-                default -> null;
-            };
-            return mapping(loader, user, auth.settings());
-        });
-        Class<?> bootstrapType = Class.forName("io.github.lumpq.darkforest.mappings.NameTagMappingBootstrap", true, loader);
-        Method install = bootstrapType.getMethod("install", Plugin.class, resolverType);
-        registration = (AutoCloseable) install.invoke(null, plugin, resolver);
+
+            @Override
+            public NameTagMapping byMinecraftName(String minecraftName) {
+                return mapping(auth.store().byMinecraftName(minecraftName), auth.settings());
+            }
+        };
+        registration = NameTagMappingBootstrap.install(plugin, resolver);
     }
 
-    private static Object mapping(ClassLoader loader, AuthUser user, AuthSettings settings) throws Exception {
+    private static NameTagMapping mapping(AuthUser user, AuthSettings settings) {
         if (user == null || settings == null || !settings.enabled() || !settings.renameMinecraft()) return null;
-        Class<?> mappingType = Class.forName("io.github.lumpq.darkforest.mappings.NameTagMapping", true, loader);
-        Constructor<?> constructor = mappingType.getConstructor(String.class, String.class);
-        return constructor.newInstance(user.minecraftName(), user.userName());
+        return new NameTagMapping(user.minecraftName(), user.userName());
     }
 
     public static synchronized void unregister(Plugin plugin) {

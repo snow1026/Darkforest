@@ -24,7 +24,7 @@ public final class CostConfig {
     }
 
     /** 파괴/하락을 막아주는 보호 아이템 */
-    public record Protection(String id, CustomItems.Def item, int amount, Set<String> protects,
+    public record Protection(String id, CostItems.Def item, int amount, Set<String> protects,
                              int min, int max, Set<String> groups, String name) {
         public boolean appliesTo(String group, int target) {
             return target >= min && target <= max && (groups.isEmpty() || groups.contains(group));
@@ -125,7 +125,7 @@ public final class CostConfig {
             ConfigurationSection e = ps.getConfigurationSection(id);
             if (e == null || !e.getBoolean("enabled", true)) continue;
             try {
-                CustomItems.Def def;
+                CostItems.Def def;
                 if (e.contains("item")) {
                     def = items.get(e.getString("item", ""));
                     if (def == null) throw new IllegalArgumentException("정의되지 않은 커스텀 아이템: " + e.getString("item"));

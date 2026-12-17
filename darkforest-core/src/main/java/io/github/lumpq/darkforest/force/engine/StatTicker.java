@@ -43,7 +43,7 @@ public final class StatTicker implements Runnable, Listener {
         for (ForceStat stat : ForceApiEngine.stats()) {
             Map<String, Double> totals = null;
             for (ForceApiEngine.Equipped e : eq) {
-                Active a = stat.active(e.rule(), e.level());
+                Active a = stat.active(ForceApiEngine.toApiRule(e.rule()), e.level());
                 if (a == null || !a.binding().allows(e.slot(), e.item().getType())) continue;
                 String bucket = stat.bucket(a.binding());
                 if (bucket == null) continue;

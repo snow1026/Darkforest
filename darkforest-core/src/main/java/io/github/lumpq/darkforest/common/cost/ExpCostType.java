@@ -20,7 +20,7 @@ public final class ExpCostType implements CostType {
     @Override public Plugin owner() { return owner; }
 
     @Override
-    public CostEntry parse(ConfigurationSection e, CustomItems items) {
+    public CostEntry parse(ConfigurationSection e, CostItems items) {
         return new Entry(unit, Math.max(1, e.getInt("amount", 1)));
     }
 

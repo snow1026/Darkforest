@@ -3,6 +3,7 @@ package io.github.lumpq.darkforest.force.lore;
 import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.ForceConfig;
 import io.github.lumpq.darkforest.force.api.*;
+import io.github.lumpq.darkforest.force.api.lore.LoreRenderer.Section;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.inventory.ItemStack;
@@ -15,11 +16,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LoreRenderer {
 
     /** 외부 플러그인이 만드는 lore 섹션. force.yml 의 lore.layout 에 이름을 적으면 표시됨 */
-    @FunctionalInterface
-    public interface Section {
-        List<Component> render(ForceConfig.Rule rule, int level, ItemStack item);
-    }
-
     private record Reg(Plugin owner, Section section) {}
 
     private static final Map<String, Reg> SECTIONS = new ConcurrentHashMap<>();
@@ -48,7 +44,7 @@ public final class LoreRenderer {
                 case "skills" -> lines = cfg.enabled() ? skillLines(rule, level, item, cfg) : List.of();
                 default -> {
                     Reg reg = SECTIONS.get(n);
-                    lines = reg == null ? List.of() : reg.section().render(rule, level, item);
+                    lines = reg == null ? List.of() : reg.section().render(ForceApiEngine.toApiRule(rule), level, item);
                 }
             }
             if (lines != null && !lines.isEmpty()) sections.add(lines);
@@ -121,7 +117,8 @@ public final class LoreRenderer {
         if (!effect.enabled()) return null;
         Binding b = effect.bindingFor(rule.name());
         if (b == null || !b.enabled()) return null;
-        return new LoreContext(rule, level, rule.maxLevel(), item, effect, b, effect.active(rule, level));
+        ForceRule apiRule = ForceApiEngine.toApiRule(rule);
+        return new LoreContext(apiRule, level, rule.maxLevel(), item, effect, b, effect.active(apiRule, level));
     }
 
     private static List<ForceStat> orderedStats(List<String> order) {

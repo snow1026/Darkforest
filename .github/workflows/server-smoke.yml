@@ -1,0 +1,113 @@
+name: Server smoke tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build unified plugin JAR
+        run: ./gradlew --no-daemon --max-workers=1 :darkforest-plugin:build
+
+      - name: Upload unified plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkforest-plugin
+          path: darkforest-plugin/build/libs/Darkforest-1.0.0-SNAPSHOT.jar
+          if-no-files-found: error
+
+  smoke:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - type: PAPER
+            platform: paper
+            version: '26.4'
+          - type: SPIGOT
+            platform: spigot
+            version: '1.21.11'
+          - type: FOLIA
+            platform: folia
+            version: '1.21.11'
+    steps:
+      - name: Download unified plugin JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: darkforest-plugin
+          path: smoke-input
+
+      - name: Install plugin into the test server
+        run: |
+          mkdir -p smoke-data/plugins
+          cp smoke-input/Darkforest-1.0.0-SNAPSHOT.jar smoke-data/plugins/Darkforest.jar
+
+      - name: Start ${{ matrix.type }} ${{ matrix.version }}
+        env:
+          SERVER_TYPE: ${{ matrix.type }}
+          SERVER_VERSION: ${{ matrix.version }}
+        run: |
+          docker run --detach --name darkforest-smoke \
+            --env TYPE="$SERVER_TYPE" \
+            --env VERSION="$SERVER_VERSION" \
+            --env EULA=TRUE \
+            --env ONLINE_MODE=FALSE \
+            --env JAVA_VERSION=25 \
+            --env MEMORY=3G \
+            --volume "$GITHUB_WORKSPACE/smoke-data/plugins:/data/plugins:ro" \
+            itzg/minecraft-server:latest
+
+      - name: Verify server and plugin startup
+        env:
+          EXPECTED_ADAPTER: ${{ matrix.platform }} ${{ matrix.version }}
+        run: |
+          ready=false
+          for attempt in $(seq 1 60); do
+            logs="$(docker logs darkforest-smoke 2>&1 || true)"
+            if printf '%s' "$logs" | grep -Fq 'Done ('; then
+              ready=true
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' darkforest-smoke 2>/dev/null || true)" != "true" ]; then
+              break
+            fi
+            sleep 10
+          done
+
+          logs="$(docker logs darkforest-smoke 2>&1 || true)"
+          printf '%s\n' "$logs"
+          if [ "$ready" != "true" ]; then
+            echo 'Server did not reach the ready state.' >&2
+            exit 1
+          fi
+          printf '%s' "$logs" | grep -Fq 'Enabling Darkforest v'
+          printf '%s' "$logs" | grep -Fq 'Darkforest API service registered'
+          printf '%s' "$logs" | grep -Fq "Name-tag mapping adapter ready: $EXPECTED_ADAPTER"
+
+      - name: Show logs and clean up
+        if: always()
+        run: |
+          docker logs darkforest-smoke || true
+          docker rm --force darkforest-smoke || true

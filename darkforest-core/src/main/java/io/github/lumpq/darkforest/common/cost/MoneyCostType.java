@@ -21,7 +21,7 @@ public record MoneyCostType(Plugin owner) implements CostType {
     }
 
     @Override
-    public CostEntry parse(ConfigurationSection e, CustomItems items) {
+    public CostEntry parse(ConfigurationSection e, CostItems items) {
         double amount = e.getDouble("amount", 0);
         if (amount <= 0) throw new IllegalArgumentException("amount 는 0보다 커야 합니다.");
         return new Entry(amount);

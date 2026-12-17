@@ -9,5 +9,6 @@ public final class DarkforestBootstrap extends Darkforest {
     public void onEnable() {
         super.onEnable();
         getServer().getServicesManager().register(DarkforestApi.class, new DarkforestApiProvider(), this, ServicePriority.Normal);
+        getLogger().info("Darkforest API service registered");
     }
 }

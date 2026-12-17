@@ -2,6 +2,7 @@ package io.github.lumpq.darkforest.force;
 
 import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.common.cost.CustomItems;
+import io.github.lumpq.darkforest.common.cost.CostItems;
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
@@ -108,12 +109,12 @@ public final class ForceCommand {
 
         List<String> stats = new ArrayList<>();
         for (ForceStat s : ForceApiEngine.stats()) {
-            Active a = s.active(rule, lv);
+            Active a = s.active(ForceApiEngine.toApiRule(rule), lv);
             if (a != null) stats.add(s.id() + " = " + LoreParser.number(a.value(), 2, false, false));
         }
         List<String> skills = new ArrayList<>();
         for (ForceSkill s : ForceApiEngine.skills()) {
-            if (s.active(rule, lv) != null) skills.add(s.id());
+            if (s.active(ForceApiEngine.toApiRule(rule), lv) != null) skills.add(s.id());
         }
         PlatformText.send(p, Component.text("능력치: " + (stats.isEmpty() ? "-" : String.join(", ", stats)), NamedTextColor.GRAY));
         PlatformText.send(p, Component.text("특수 능력: " + (skills.isEmpty() ? "-" : String.join(", ", skills)), NamedTextColor.GRAY));
@@ -137,7 +138,7 @@ public final class ForceCommand {
             PlatformText.send(sender, Component.text("플레이어를 찾을 수 없습니다: " + args[1], NamedTextColor.RED));
             return;
         }
-        CustomItems.Def def = Force.costs().items().get(args[2]);
+        CostItems.Def def = Force.costs().items().get(args[2]);
         if (def == null) {
             PlatformText.send(sender, Component.text("정의되지 않은 커스텀 아이템: " + args[2], NamedTextColor.RED));
             return;

@@ -18,8 +18,8 @@ allprojects {
 tasks.register("test") {
     description = ""
     dependsOn(":darkforest-common:test")
+    dependsOn(":darkforest-api:test")
     dependsOn(":darkforest-core:test")
-    dependsOn(":mappings:test")
 }
 
 tasks.named("build") {

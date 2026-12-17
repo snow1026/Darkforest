@@ -1,6 +1,8 @@
 package io.github.lumpq.darkforest.common.cost;
 
 import io.github.lumpq.darkforest.common.Common;
+import io.github.lumpq.darkforest.common.cost.CostItems.Def;
+import io.github.lumpq.darkforest.common.cost.CostItems.MatchPart;
 import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.platform.PlatformItems;
 import io.github.lumpq.darkforest.platform.PlatformText;
@@ -21,14 +23,8 @@ import java.util.*;
 import java.util.logging.Logger;
 
 /** costs.yml 의 items: 섹션. 커스텀 아이템 정의, 비용으로 인정할 아이템 판별, 지급/차감/생성 */
-public final class CustomItems {
+public final class CustomItems implements CostItems {
     public static final CustomItems EMPTY = new CustomItems(Map.of());
-
-    public enum MatchPart { MATERIAL, CUSTOM_MODEL_DATA, ITEM_MODEL, MARKER, NAME, PDC }
-
-    public record Def(String id, Material material, String name, List<String> lore,
-                      List<Float> modelData, List<String> modelStrings, NamespacedKey itemModel,
-                      boolean glow, EnumSet<MatchPart> match, Map<NamespacedKey, String> pdc) {}
 
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
 
@@ -36,9 +32,9 @@ public final class CustomItems {
 
     private CustomItems(Map<String, Def> defs) { this.defs = defs; }
 
-    public Def get(String id) { return defs.get(id); }
+    @Override public Def get(String id) { return defs.get(id); }
 
-    public Collection<String> ids() { return Collections.unmodifiableSet(defs.keySet()); }
+    @Override public Collection<String> ids() { return Collections.unmodifiableSet(defs.keySet()); }
 
     public static CustomItems load(Logger log, ConfigurationSection s) {
         if (s == null) return EMPTY;

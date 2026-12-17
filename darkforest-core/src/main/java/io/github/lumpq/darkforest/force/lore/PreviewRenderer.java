@@ -44,6 +44,7 @@ public final class PreviewRenderer {
 
     // ------------------------------------------------------------ 능력치 변화 (현재 -> 다음 단계)
     public static List<Component> statLines(ForceConfig.Rule rule, int level, ItemStack item) {
+        ForceRule apiRule = ForceApiEngine.toApiRule(rule);
         ForceConfig.PreviewCfg p = Force.config().preview();
         if (p.statLine().isBlank()) return List.of();
         int next = level + 1;
@@ -53,8 +54,8 @@ public final class PreviewRenderer {
             Binding b = stat.bindingFor(rule.name());
             if (b == null || !b.enabled() || b.lore().shown()) continue;
 
-            Active cur = stat.active(rule, level);
-            Active nxt = stat.active(rule, next);
+            Active cur = stat.active(apiRule, level);
+            Active nxt = stat.active(apiRule, next);
             if (nxt == null) continue;                       // 다음 단계에서도 적용되지 않는 능력치
 
             double scale = b.lore().scaleOrOne();
@@ -63,7 +64,7 @@ public final class PreviewRenderer {
             if (!p.statShowUnchanged() && Math.abs(nv - cv) < 1e-9) continue;
 
             int dec = b.lore().decimalsOrDefault();
-            LoreContext ctx = new LoreContext(rule, level, rule.maxLevel(), item, stat, b, cur);
+            LoreContext ctx = new LoreContext(apiRule, level, rule.maxLevel(), item, stat, b, cur);
             out.add(LoreParser.parse(p.statLine(), ctx,
                     Placeholder.unparsed("cur", LoreParser.number(cv, dec, false, false)),
                     Placeholder.unparsed("next", LoreParser.number(nv, dec, false, false)),
@@ -75,6 +76,7 @@ public final class PreviewRenderer {
 
     // ------------------------------------------------------------ 다음 강화에서 해금되는 특수 능력
     public static List<Component> skillLines(ForceConfig.Rule rule, int level, ItemStack item) {
+        ForceRule apiRule = ForceApiEngine.toApiRule(rule);
         ForceConfig.PreviewCfg p = Force.config().preview();
         if (!p.skillEnabled()) return List.of();
         int next = level + 1;
@@ -85,12 +87,12 @@ public final class PreviewRenderer {
             Binding b = skill.bindingFor(rule.name());
             if (b == null || !b.enabled() || b.lore().shown()) continue;
 
-            Active cur = skill.active(rule, level);
-            Active nxt = skill.active(rule, next);
+            Active cur = skill.active(apiRule, level);
+            Active nxt = skill.active(apiRule, next);
             boolean unlock = cur == null && nxt != null;
             if (!unlock && !(cur != null && p.skillShowActive())) continue;
 
-            LoreContext ctx = new LoreContext(rule, level, rule.maxLevel(), item, skill, b, cur != null ? cur : nxt);
+            LoreContext ctx = new LoreContext(apiRule, level, rule.maxLevel(), item, skill, b, cur != null ? cur : nxt);
             String tpl = unlock ? p.skillLine() : p.skillActiveLine();
             if (!tpl.isBlank()) out.add(LoreParser.parse(tpl, ctx));
             if (p.skillShowDescription()) {

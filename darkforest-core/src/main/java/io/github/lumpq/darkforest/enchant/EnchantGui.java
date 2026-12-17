@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.enchant;
 
+import io.github.lumpq.darkforest.api.DarkforestApi;
 import io.github.lumpq.darkforest.common.Common;
 import io.github.lumpq.darkforest.common.cost.CostContext;
 import io.github.lumpq.darkforest.common.cost.CostService;
@@ -306,8 +307,19 @@ public class EnchantGui implements Listener {
 
         Common.debug(p.getName() + " " + work.getType() + " roll -> " + result.added().size() + " enchants, "
                 + result.curses().size() + " curses, capacity " + result.capacityBefore() + " -> " + result.capacityAfter());
-        Bukkit.getPluginManager().callEvent(new EnchantRolledEvent(p, work, result));
+        Bukkit.getPluginManager().callEvent(new EnchantRolledEvent(p, work, apiResult(result)));
         refreshMain(h, p);
+    }
+
+    private static DarkforestApi.RollResult apiResult(Enchant.RollResult result) {
+        return new DarkforestApi.RollResult(
+                result.added().stream().map(EnchantGui::apiEnchantment).toList(),
+                result.curses().stream().map(EnchantGui::apiEnchantment).toList(),
+                result.grew(), result.capacityBefore(), result.capacityAfter());
+    }
+
+    private static DarkforestApi.AppliedEnchantment apiEnchantment(Enchant.Applied applied) {
+        return new DarkforestApi.AppliedEnchantment(applied.key(), applied.enchantment(), applied.level());
     }
 
     /** 가운데 칸에는 항상 "원본의 복제본 + 안내 lore" 만 표시 (원본에는 아무것도 쓰지 않음) */

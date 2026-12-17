@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.game.ender;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.platform.PlatformAdapters;
 import io.github.lumpq.darkforest.platform.PlatformScheduler;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
@@ -37,7 +38,7 @@ public final class DragonSkills {
         }
         for (World w : Bukkit.getWorlds()) {
             if (w.getEnvironment() != World.Environment.THE_END) continue;
-            PlatformScheduler.runRegion(plugin, () -> tickWorld(w, onlinePlayers, ready));
+            PlatformScheduler.runRegion(plugin, w.getSpawnLocation(), () -> tickWorld(w, onlinePlayers, ready));
         }
     }
 
@@ -128,8 +129,9 @@ public final class DragonSkills {
         double kb = s.getDouble("knockback", 1.5);
         int blind = s.getInt("blindness-seconds", 3);
         World world = dragonLocation.getWorld();
-        if (world != null) PlatformScheduler.runRegion(plugin,
-                () -> world.playSound(dragonLocation, Sound.ENTITY_ENDER_DRAGON_GROWL, 4f, 0.8f));
+        if (world != null) PlatformScheduler.runRegion(plugin, dragonLocation,
+                () -> world.playSound(dragonLocation,
+                        PlatformAdapters.current().soundKey(Sound.ENTITY_ENDER_DRAGON_GROWL).toString(), 4f, 0.8f));
         for (Player p : players) {
             PlatformScheduler.runEntity(p, () -> {
                 if (p.getWorld() != w || p.isDead() || p.getLocation().distanceSquared(dragonLocation) > r * r) return;

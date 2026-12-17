@@ -14,7 +14,7 @@ public record FoodCostType(Plugin owner) implements CostType {
     }
 
     @Override
-    public CostEntry parse(ConfigurationSection e, CustomItems items) {
+    public CostEntry parse(ConfigurationSection e, CostItems items) {
         return new Entry(Math.max(1, e.getInt("amount", 1)));
     }
 

@@ -1,6 +1,6 @@
 # Paper/Spigot/Folia 공통 플러그인 메타데이터입니다. 서버 플러그인 폴더의 설정 파일이 아닙니다.
 # 명령어/권한을 수정했다면 JAR를 다시 빌드하고 서버를 재시작해야 합니다.
-# Paper는 libraries 설정으로 JDA를 내려받고, Spigot/Folia JAR에는 필요한 라이브러리를 포함합니다.
+# Paper, Spigot, Folia 공용 통합 JAR이며 필요한 라이브러리를 JAR에 포함합니다.
 name: Darkforest
 version: '${version}'
 
@@ -11,9 +11,6 @@ load: POSTWORLD
 
 authors: [ Lumpq ]
 softdepend: [ Vault ]
-
-libraries:
-  - net.dv8tion:JDA:6.7.0
 
 commands:
   darkforest:

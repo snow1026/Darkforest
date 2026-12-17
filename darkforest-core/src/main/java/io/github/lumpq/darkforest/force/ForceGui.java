@@ -6,6 +6,9 @@ import io.github.lumpq.darkforest.common.cost.CostService;
 import io.github.lumpq.darkforest.common.cost.CostSpec;
 import io.github.lumpq.darkforest.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
+import io.github.lumpq.darkforest.force.api.ForceChance;
+import io.github.lumpq.darkforest.force.api.ForceResult;
+import io.github.lumpq.darkforest.force.api.ForceRule;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhanceEvent;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
@@ -204,13 +207,13 @@ public class ForceGui implements Listener {
         ForceConfig.Chance chance = Force.chance(rule, target);
 
         // 다른 플러그인이 강화를 막거나 확률을 바꿀 수 있음
-        ForceEnhanceEvent pre = new ForceEnhanceEvent(p, real, rule, level, target, chance);
+        ForceEnhanceEvent pre = new ForceEnhanceEvent(p, real, ForceApiEngine.toApiRule(rule), level, target, apiChance(chance));
         Bukkit.getPluginManager().callEvent(pre);
         if (pre.isCancelled()) {
             if (pre.getCancelMessage() != null) PlatformText.send(p, pre.getCancelMessage());
             return;
         }
-        chance = pre.getChance();
+        chance = forceChance(pre.getChance());
 
         // 강화 비용 확인 / 차감 (시도 시 먼저 차감하고, 결과에 따라 환급)
         List<CostSpec> costs = Force.costs().costsFor(rule, target);
@@ -292,8 +295,20 @@ public class ForceGui implements Listener {
         Force.debug(p.getName() + " " + snapshot.getType() + " " + level + " -> " + resultLevel + " " + result
                 + (protection != null ? " (protected by " + protection.id() + ")" : ""));
         Bukkit.getPluginManager().callEvent(
-                new ForceEnhancedEvent(p, snapshot, rule, level, resultLevel, result, protection != null));
+                new ForceEnhancedEvent(p, snapshot, ForceApiEngine.toApiRule(rule), level, resultLevel,
+                        ForceResult.valueOf(result.name()), protection != null));
         refresh(h, p);
+    }
+
+
+    private static ForceChance apiChance(ForceConfig.Chance chance) {
+        return new ForceChance(chance.success(), chance.down(), chance.destroy(),
+                chance.downOnFail(), chance.destroyOnFail());
+    }
+
+    private static ForceConfig.Chance forceChance(ForceChance chance) {
+        return new ForceConfig.Chance(chance.success(), chance.down(), chance.destroy(),
+                chance.downOnFail(), chance.destroyOnFail());
     }
 
     /** 선택한 원본이 아직 같은 아이템인지 (재질, 그룹, 내용) */
