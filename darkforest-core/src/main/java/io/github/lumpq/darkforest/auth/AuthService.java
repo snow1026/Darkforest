@@ -1,6 +1,8 @@
 package io.github.lumpq.darkforest.auth;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.family.FamilyData;
+import io.github.lumpq.darkforest.family.FamilyService;
 import io.github.lumpq.darkforest.scheduler.Schedular;
 import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
@@ -12,6 +14,7 @@ import org.bukkit.entity.Player;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -55,6 +58,36 @@ public final class AuthService {
 
     public AuthStore store() {
         return store;
+    }
+
+    public CompletableFuture<String> startEvaluation() {
+        AuthSettings currentSettings = settings;
+        if (currentSettings == null || !currentSettings.enabled()) {
+            return CompletableFuture.completedFuture("인증 시스템이 비활성화되어 있습니다.");
+        }
+        if (!currentSettings.evaluation().enabled()) {
+            return CompletableFuture.completedFuture("유저 평가 기능이 비활성화되어 있습니다.");
+        }
+        DiscordBot currentBot = bot;
+        if (currentBot == null) {
+            return CompletableFuture.completedFuture("Discord 봇이 준비되지 않았습니다. 토큰과 서버 ID를 확인하세요.");
+        }
+        return currentBot.startEvaluation();
+    }
+
+    public void syncFamilyDiscord(FamilyData family, String joinedUserName) {
+        DiscordBot currentBot = bot;
+        if (currentBot != null) currentBot.syncFamily(family, joinedUserName);
+    }
+
+    public void removeFamilyDiscord(String familyName) {
+        DiscordBot currentBot = bot;
+        if (currentBot != null) currentBot.removeFamily(familyName);
+    }
+
+    public Component displayName(AuthUser user) {
+        FamilyService families = plugin.families;
+        return families == null ? Component.text(user.userName()) : families.displayName(user);
     }
 
     // ------------------------------------------------------------ 시작 / 리로드 / 종료
@@ -242,6 +275,8 @@ public final class AuthService {
     }
 
     private void afterDelete(AuthUser user) {
+        FamilyService families = plugin.families;
+        if (families != null) families.removeIdentity(user.userName());
         DiscordBot current = bot;
         if (current != null) current.restoreMember(user);
         if (!plugin.isEnabled()) return;

@@ -165,7 +165,7 @@ public final class EnhanceApiEngine {
     // ------------------------------------------------------------ 강화 비용 종류
     /**
      * costs.yml 의 type 으로 쓸 수 있는 비용 종류를 등록 (예: 다른 플러그인의 포인트, 재화 등).
-     * 같은 등록소를 랜덤 인챈트(enchant/enchant.yml)도 사용하므로 두 시스템에서 모두 쓸 수 있습니다.
+     * 같은 등록소를 랜덤 인챈트(costs.yml)도 사용하므로 두 시스템에서 모두 쓸 수 있습니다.
      */
     public static void registerCostType(CostType type) {
         CostRegistry.register(type);
@@ -179,7 +179,7 @@ public final class EnhanceApiEngine {
     public static CostType costType(String id) { return CostRegistry.get(id); }
     public static Collection<CostType> costTypes() { return CostRegistry.all(); }
 
-    /** config.yml registry.costs 에서 켜져 있는지 */
+    /** registry.yml registry.costs 에서 켜져 있는지 */
     public static boolean costEnabled(CostType type) { return CostRegistry.enabled(type); }
 
     // ------------------------------------------------------------ lore 확장
@@ -197,7 +197,7 @@ public final class EnhanceApiEngine {
     public static boolean refreshLore(ItemStack item) { return Enhance.refresh(item); }
 
     // ------------------------------------------------------------ 설정
-    /** config.yml registry + enhance/attributes, enhance/skills + costs.yml 다시 읽기 */
+    /** registry.yml + enhance/attributes, enhance/skills + costs.yml 다시 읽기 */
     public static void reloadAll() {
         refreshActive();
         for (EnhanceEffect e : all()) configure(e);

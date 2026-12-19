@@ -1,0 +1,33 @@
+# 능력치, 특수 능력, 비용 타입 등록 여부
+registry:
+  auto-enable-external: true
+  stats:
+    attack-speed: true
+    damage-boost: true
+    mining-efficiency: true
+    projectile-count: true
+    max-health: true
+    armor: true
+    move-speed: true
+  skills:
+    invulnerability-ignore: true
+    shield-delete: true
+    shield-break: true
+    armor-ignore: true
+    stun: true
+    double-drop: true
+    auto-pickup: true
+    thunder-strike: true
+    damage-immunity: true
+    damage-reduction: true
+    thorns: true
+    double-jump: true
+    unbreakable: true
+    life-steal: true
+  costs:
+    item: true
+    exp-level: true
+    exp-points: true
+    food: true
+    health: true
+    money: false

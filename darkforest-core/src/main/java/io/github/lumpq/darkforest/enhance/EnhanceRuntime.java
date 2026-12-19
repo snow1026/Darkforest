@@ -2,6 +2,8 @@ package io.github.lumpq.darkforest.enhance;
 
 import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.Feedback;
+import io.github.lumpq.darkforest.config.ConfigFiles;
+import io.github.lumpq.darkforest.config.CostFiles;
 import io.github.lumpq.darkforest.enhance.cost.CostConfig;
 import io.github.lumpq.darkforest.enhance.lore.LoreRenderer;
 import io.github.lumpq.darkforest.adapter.PaperAdapters;
@@ -24,6 +26,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,8 +48,6 @@ public class EnhanceRuntime {
     }
 
     private static final String ENHANCE_FILE = "enhance/enhance.yml";
-    private static final String ENHANCE_ITEMS_FILE = "enhance/items.yml";
-    private static final String COSTS_FILE = "costs.yml";
     private static final String LOG_FILE = "enhance/enhance-log.txt";
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
@@ -72,10 +73,19 @@ public class EnhanceRuntime {
         reload();
     }
 
-    /** enhance/enhance.yml, enhance/items.yml 다시 읽기. 실패하면 예외가 나고 기존 설정이 유지됨 */
+    /** 강화 설정과 공용 비용/아이템 파일을 다시 읽습니다. */
     public static void reload() {
-        YamlConfiguration enhance = loadYaml(ENHANCE_FILE);
-        YamlConfiguration items = loadYaml(ENHANCE_ITEMS_FILE);
+        YamlConfiguration enhance;
+        try {
+            enhance = ConfigFiles.loadFeature((JavaPlugin) plugin, ENHANCE_FILE, Map.of(
+                    "enhance/presentation.yml", List.of("display", "lore", "preview"),
+                    "enhance/gui.yml", List.of("gui"),
+                    "enhance/feedback.yml", List.of("effects", "sounds", "messages")
+            ));
+        } catch (Exception e) {
+            throw new IllegalStateException("강화 설정 파일을 읽지 못했습니다.", e);
+        }
+        YamlConfiguration items = CostFiles.loadItems((JavaPlugin) plugin);
         cfg = EnhanceConfig.load(plugin.getLogger(), enhance, items);
         CommonConfig.reload();
     }
@@ -86,8 +96,9 @@ public class EnhanceRuntime {
      */
     public static void reloadCosts(boolean warn) {
         try {
-            YamlConfiguration yaml = loadYaml(COSTS_FILE);
-            costs = CostConfig.load(plugin.getLogger(), yaml, warn);
+            YamlConfiguration yaml = CostFiles.loadCosts((JavaPlugin) plugin);
+            YamlConfiguration items = CostFiles.loadItems((JavaPlugin) plugin);
+            costs = CostConfig.load(plugin.getLogger(), yaml, items, warn);
             if (warn && cfg != null) {
                 for (String g : costs.groupNames()) {
                     if (cfg.ruleByName(g) == null) {
@@ -376,7 +387,7 @@ public class EnhanceRuntime {
     }
 
     public static void play(Player p, String key) {
-        if (!cfg.sounds().containsKey(key)) {   // enhance.yml 에 없는 키는 common.yml 값
+        if (!cfg.sounds().containsKey(key)) {   // enhance.yml 에 없는 키는 공용 feedback.yml 값
             Feedback.play(p, CommonConfig.sound(key));
             return;
         }
@@ -385,7 +396,7 @@ public class EnhanceRuntime {
         TextUtil.playSound(p, s.key(), s.volume(), s.pitch());
     }
 
-    /** enhance.yml effects 의 파티클을 표시 (위치는 common.yml effects.origin, 잘못된 이름이면 무시) */
+    /** enhance.yml effects 의 파티클을 표시 (위치는 feedback.yml effects.origin, 잘못된 이름이면 무시) */
     public static void playEffect(Player p, String key, Location block) {
         if (!CommonConfig.effectsEnabled()) return;
         EnhanceConfig.ParticleCfg pc = cfg.effects().get(key);

@@ -2,6 +2,8 @@ package io.github.lumpq.darkforest.enchant;
 
 import io.github.lumpq.darkforest.common.Common;
 import io.github.lumpq.darkforest.common.CommonConfig;
+import io.github.lumpq.darkforest.config.ConfigFiles;
+import io.github.lumpq.darkforest.config.CostFiles;
 import io.github.lumpq.darkforest.common.Feedback;
 import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import io.github.lumpq.darkforest.enchant.cost.EnchantCostConfig;
@@ -19,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -63,10 +66,20 @@ public final class Enchant {
 
     /** enchant/enchant.yml 다시 읽기. 실패하면 예외가 나고 기존 설정이 유지됨 */
     public static void reload() {
-        YamlConfiguration yaml = Common.loadYaml(FILE);
+        YamlConfiguration yaml;
+        try {
+            yaml = ConfigFiles.loadFeature((JavaPlugin) plugin, FILE, Map.of(
+                    "enchant/gui.yml", List.of("gui", "lock-gui"),
+                    "enchant/feedback.yml", List.of("sounds", "effects", "messages"),
+                    "enchant/display.yml", List.of("display", "item-lore")
+            ));
+        } catch (Exception e) {
+            throw new IllegalStateException("인챈트 설정 파일을 읽지 못했습니다.", e);
+        }
         EnchantConfig loaded = EnchantConfig.load(plugin.getLogger(), yaml);
         CommonConfig.reload();
-        EnchantCostConfig c = EnchantCostConfig.load(plugin.getLogger(), yaml);
+        YamlConfiguration sharedCosts = CostFiles.loadCosts((JavaPlugin) plugin);
+        EnchantCostConfig c = EnchantCostConfig.load(plugin.getLogger(), sharedCosts.getConfigurationSection("enchant"));
         cfg = loaded;
         costs = c;
     }

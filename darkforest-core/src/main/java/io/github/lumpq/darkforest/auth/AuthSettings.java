@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * config.yml 의 auth 구역을 읽어둔 스냅샷.
+ * auth.yml 의 auth 구역을 읽어둔 스냅샷.
  * 디스코드/비동기 스레드에서도 안전하게 읽을 수 있도록 리로드 때마다 새로 만듭니다.
  */
 public record AuthSettings(
@@ -31,7 +31,8 @@ public record AuthSettings(
         String faceUrl,
         String prefix,
         Map<Action, CommandFormat> commands,
-        Map<String, String> messages
+        Map<String, String> messages,
+        EvaluationSettings evaluation
 ) {
     public enum Action {
         REGISTER("register", "등록 {minecraft} {username}"),
@@ -124,7 +125,8 @@ public record AuthSettings(
                 c.getString("auth.discord.face-url", "https://mc-heads.net/avatar/{uuid}/128"),
                 prefix,
                 Map.copyOf(commands),
-                Map.copyOf(messages));
+                Map.copyOf(messages),
+                EvaluationSettings.load(c));
     }
 
     private static CommandFormat parse(Action action, String raw, boolean useUserName) {

@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.logging.Logger;
 
 /**
- * enchant/enchant.yml 의 비용 설정(roll / lock / unlock / lines).
+ * costs.yml 의 enchant 구역(roll / lock / unlock / lines).
  * 비용 항목·수식·증가 규칙은 enhance 와 같은 io.github.lumpq.darkforest.common.cost 를 사용합니다.
  */
 public final class EnchantCostConfig {
@@ -35,28 +35,28 @@ public final class EnchantCostConfig {
 
     public static EnchantCostConfig load(Logger log, ConfigurationSection yaml) {
         return new EnchantCostConfig(
-                ScaledCost.parse(yaml.getConfigurationSection("roll"), log, "enchant.yml roll"),
-                ScaledCost.parse(yaml.getConfigurationSection("lock"), log, "enchant.yml lock"),
-                ScaledCost.parse(yaml.getConfigurationSection("unlock"), log, "enchant.yml unlock"),
+                ScaledCost.parse(yaml.getConfigurationSection("roll"), log, "costs.yml enchant.roll"),
+                ScaledCost.parse(yaml.getConfigurationSection("lock"), log, "costs.yml enchant.lock"),
+                ScaledCost.parse(yaml.getConfigurationSection("unlock"), log, "costs.yml enchant.unlock"),
                 CostLines.parse(CommonConfig.costLines(yaml.getConfigurationSection("lines"))), log);
     }
 
     public CostLines lines() { return lines; }
 
-    /** costs.yml 의 커스텀 아이템 정의를 공유 */
+    /** 공용 items.yml 의 커스텀 아이템 정의를 공유 */
     private CustomItems items() {
         return Enhance.costs() != null ? Enhance.costs().items() : CustomItems.EMPTY;
     }
 
     public List<CostSpec> rollCosts(Map<String, Double> vars) {
-        return log == null ? List.of() : roll.resolve(vars, items(), log, "enchant.yml roll");
+        return log == null ? List.of() : roll.resolve(vars, items(), log, "costs.yml enchant.roll");
     }
 
     public List<CostSpec> lockCosts(Map<String, Double> vars) {
-        return log == null ? List.of() : lock.resolve(vars, items(), log, "enchant.yml lock");
+        return log == null ? List.of() : lock.resolve(vars, items(), log, "costs.yml enchant.lock");
     }
 
     public List<CostSpec> unlockCosts(Map<String, Double> vars) {
-        return log == null ? List.of() : unlock.resolve(vars, items(), log, "enchant.yml unlock");
+        return log == null ? List.of() : unlock.resolve(vars, items(), log, "costs.yml enchant.unlock");
     }
 }

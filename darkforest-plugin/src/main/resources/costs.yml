@@ -1,110 +1,62 @@
-# ============================================================
-# 강화 비용 / 보호 아이템 설정 (costs.yml)
-# 비용 종류(type): item | exp-level | exp-points | food | health | money(Vault)
-#                  + 외부 플러그인이 등록한 종류. 사용 여부는 config.yml 의 registry.costs 에서 설정
-# 비용은 강화 시도 시 먼저 차감되고, 아래 refund 비율만큼 결과에 따라 돌려받을 수 있습니다.
-# ============================================================
-enabled: true
+# 공용 비용 구조: 강화와 랜덤 인챈트의 비용 규칙을 한 파일에서 관리합니다.
+# 비용 종류: item | exp-level | exp-points | food | health | money(Vault) | 외부 등록 타입
+# 커스텀 아이템 정의는 items.yml 의 custom: 아래에서 공유합니다.
 
-# 결과별 환급 비율(%): 아이템/경험치/돈 비용에 적용됩니다. (보호 아이템이 사용된 경우는 fail 로 계산)
-refund:
-  success: 0
-  fail: 0
-  down: 0
-  destroy: 0
+display:
+  header: "<gray>필요 비용:"
+  format: "<gray>- <name> <white><amount><unit> <status>"
+  free: ""
+  status-ok: "<green>✔"
+  status-no: "<red>✘"
 
-# 강화 창 lore 의 <costs> / <protections> 자리에 들어가는 줄 형식
-#  header / format / status-ok / status-no 는 common.yml 의 cost-lines 를 사용합니다. 여기에 같은 키를 적으면 덮어씁니다.
-#  protection 치환자: <name> <amount> <have> <protects>
-lines:
-  free: ""                      # 비용이 없을 때 표시할 줄 (빈 값 = 표시 안 함)
-  protection: "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"
-  protect-names:                # 보호 대상 이름 (destroy / down)
-    destroy: "파괴"
-    down: "하락"
+enhance:
+  enabled: true
+  refund:
+    success: 0
+    fail: 0
+    down: 0
+    destroy: 0
+  lines:
+    free: ""
+    protection: "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"
+    protect-names:
+      destroy: "파괴"
+      down: "하락"
+  protections:
+    destroy-guard:
+      enabled: false
+      item: protect-stone
+      amount: 1
+      protects: [destroy, down]
+      levels: "6-10"
+      groups: []
+  costs:
+    default:
+      "1-10": { type: item, item: enhance-stone, amount: 1 }
+    groups: {}
 
-# 커스텀 아이템 정의: 비용/보호 아이템으로 쓰고, /darkforest enhance give <플레이어> <id> [수량] 으로 지급할 수 있음
-#  material           : 필수
-#  name / lore        : MiniMessage
-#  custom-model-data  : 숫자 또는 숫자 목록 (1.21.4+ 의 float 목록)
-#  custom-model-data-strings : 문자열 목록
-#  item-model         : "네임스페이스:이름"
-#  glow               : true/false
-#  pdc                : { "네임스페이스:키": "값" }  (문자열 PDC 값, 다른 플러그인 아이템과 연동할 때)
-#  match              : 비용으로 인정할 때 검사할 항목. 기본 [material, custom-model-data, item-model]
-#                       선택: material | custom-model-data | item-model | marker(우리가 붙이는 식별자) | name | pdc
-# [변경 비권장] 이미 지급한 아이템이 있다면 id, custom-model-data, item-model, match 는 바꾸지 마세요.
-items:
-  enchant-dust:
-    material: GLOWSTONE_DUST
-    name: "<yellow>마법가루"
-    lore:
-      - "<gray>장비에 인챈트를 할 때 사용합니다."
-    custom-model-data: 1001
-    glow: true
-    match: [material, custom-model-data]
-    pack: { type: item, path: enchant/enchant_dust }
-  enhance-stone:
-    material: PRISMARINE_SHARD
-    name: "<aqua>강화석"
-    lore:
-      - "<gray>장비를 강화할 때 사용합니다."
-    custom-model-data: 1001
-    glow: true
-    match: [material, custom-model-data]
-    # 리소스팩 모델 (pack/item/enhance/enhance_stone.png 또는 .json 3D 모델)
-    pack: { type: item, path: enhance/enhance_stone }    # 켜면 item-model 이 자동 지정됩니다
-  protect-stone:
-    material: AMETHYST_SHARD
-    name: "<light_purple>보호석"
-    lore:
-      - "<gray>강화 실패로 인한 파괴/하락을 한 번 막아줍니다."
-    custom-model-data: 1002
-    glow: true
-    match: [material, custom-model-data]
-  # high-stone:
-  #   material: AMETHYST_SHARD
-  #   name: "<light_purple>고급 강화석"
-  #   item-model: "darkforest:high_stone"
-  #   match: [marker]
-
-# 보호 아이템 (기본: 꺼짐. 쓰려면 enabled: true): 파괴(destroy) / 하락(down) 결과가 나왔을 때 보유 중이면 자동으로 소모되어 결과를 "실패(단계 유지)"로 바꿉니다.
-# 성공하거나 일반 실패일 때는 소모되지 않습니다.
-#  item     : items: 에 정의한 id (또는 material 등을 직접 적을 수 있음)
-#  amount   : 한 번에 소모할 개수
-#  protects : [destroy, down]
-#  levels   : 적용되는 "목표 강화 단계" ("6-10", "10" 등. 생략하면 전체)
-#  groups   : 적용 그룹 (비우면 전체)
-#  name     : 표시 이름 (생략하면 아이템 이름)
-#  enabled  : false 면 사용 안 함
-protections:
-  destroy-guard:
-    enabled: false
-    item: protect-stone
-    amount: 1
-    protects: [destroy, down]
-    levels: "6-10"
-    groups: []
-
-# 단계별 비용. 키는 "목표 강화 단계"입니다. ("7" = 6강 -> 7강 시도, "1-5" 범위 가능)
-#  - 항목이 없는 단계는 비용 없음. 빈 목록 [] 은 명시적으로 무료.
-#  - groups 의 키는 items.yml 그룹 이름(쉼표로 여러 개 가능). 해당 단계에 정의가 있으면 default 대신 사용
-#  - 각 항목: type, amount, (item 은 item: <id> 또는 material/custom-model-data 를 직접 적음)
-#             name: 표시 이름 덮어쓰기, unit: 단위 덮어쓰기
-costs:
-  default:
-    "1-10": { type: item, item: enhance-stone, amount: 1 }          # 지금은 전부 무료 (아래 예시를 참고해 바꾸세요)
-    # "1-5":
-    #   - { type: item, item: enhance-stone, amount: 1 }
-    # "6-9":
-    #   - { type: item, item: enhance-stone, amount: 3 }
-    #   - { type: exp-level, amount: 5 }
-    # "10":
-    #   - { type: item, item: enhance-stone, amount: 5 }
-    #   - { type: exp-level, amount: 10 }
-    #   - { type: money, amount: 10000, name: "<gold>골드" }
-  groups:
-    # "sword,axe":
-    #   "10":
-    #     - { type: item, material: NETHER_STAR, amount: 1, name: "<yellow>네더의 별" }
-    #     - { type: health, amount: 4, name: "<red>체력" }
+enchant:
+  roll:
+    costs:
+      - { type: item, item: enchant-dust, amount: 1 }
+    scaling:
+      mode: add
+      variable: locks
+      step: 1
+  lock:
+    costs:
+      - { type: item, item: enchant_dust, amount: 1 }
+    scaling:
+      mode: multiply
+      variable: locks
+      factor: 2
+      round: ceil
+      min: 0
+      max: 0
+  unlock:
+    costs:
+      - { type: exp-level, amount: 10 }
+    scaling:
+      mode: none
+  lines:
+    free: "<gray>필요 비용: <green>무료"

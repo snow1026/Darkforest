@@ -1,5 +1,5 @@
 # 모든 텍스트는 MiniMessage 형식입니다. 설정 변경 후 /darkforest reload enhance 로 적용합니다.
-# 강화 가능 아이템은 enhance/items.yml, 비용 및 커스텀 아이템은 costs.yml 에서 설정합니다.
+# 강화 가능 아이템과 커스텀 아이템은 items.yml, 비용은 costs.yml 에서 설정합니다.
 max-level: 10
 chance-mode: on-fail
 chances:

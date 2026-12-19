@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.logging.Logger;
 
 /**
- * costs.yml 을 읽은 결과: 단계별 비용, 환급 비율, 커스텀 아이템, 보호 아이템.
+ * costs.yml 의 강화 구역과 공용 items.yml 을 읽은 결과.
  * 비용 항목/표/파서/커스텀 아이템은 enchant 와 함께 쓰는 io.github.lumpq.darkforest.common.cost 패키지에 있습니다.
  */
 public final class CostConfig {
@@ -53,7 +53,7 @@ public final class CostConfig {
     public boolean enabled() { return enabled; }
     public Lines lines() { return lines; }
 
-    /** costs.yml 의 items: 섹션. enchant/enchant.yml 의 비용에서도 같은 id 를 쓸 수 있습니다. */
+    /** items.yml 의 custom: 섹션. 인챈트 비용에서도 같은 id 를 쓸 수 있습니다. */
     public CustomItems items() { return items; }
 
     /** costs.yml 에서 참조하는 그룹 이름들 (설정 검증용) */
@@ -84,15 +84,16 @@ public final class CostConfig {
     }
 
     // ------------------------------------------------------------ load
-    public static CostConfig load(Logger log, ConfigurationSection yaml, boolean warn) {
-        boolean enabled = yaml.getBoolean("enabled", true);
-        CustomItems items = CustomItems.load(log, yaml.getConfigurationSection("items"));
+    public static CostConfig load(Logger log, ConfigurationSection yaml, ConfigurationSection itemYaml, boolean warn) {
+        ConfigurationSection enhance = sec(yaml, "enhance");
+        boolean enabled = enhance.getBoolean("enabled", true);
+        CustomItems items = CustomItems.load(log, itemYaml.getConfigurationSection("custom"));
 
         Map<String, Double> refund = new HashMap<>();
-        ConfigurationSection rs = sec(yaml, "refund");
+        ConfigurationSection rs = sec(enhance, "refund");
         for (String k : List.of("success", "fail", "down", "destroy")) refund.put(k, rs.getDouble(k, 0));
 
-        ConfigurationSection ls = sec(yaml, "lines");
+        ConfigurationSection ls = sec(enhance, "lines");
         Map<String, String> names = new HashMap<>(Map.of("destroy", "파괴", "down", "하락"));
         ConfigurationSection pn = ls.getConfigurationSection("protect-names");
         if (pn != null) for (String k : pn.getKeys(false)) names.put(k.toLowerCase(Locale.ROOT), pn.getString(k, k));
@@ -101,17 +102,17 @@ public final class CostConfig {
                 ls.getString("protection", "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"),
                 names);
 
-        ConfigurationSection costs = sec(yaml, "costs");
-        CostTable def = CostParser.table(costs.getConfigurationSection("default"), log, items, warn, "costs.yml default");
+        ConfigurationSection costs = sec(enhance, "costs");
+        CostTable def = CostParser.table(costs.getConfigurationSection("default"), log, items, warn, "costs.yml enhance.default");
         Map<String, CostTable> groups = new HashMap<>();
         ConfigurationSection gs = costs.getConfigurationSection("groups");
         if (gs != null) {
             for (String key : gs.getKeys(false)) {
-                CostTable t = CostParser.table(gs.getConfigurationSection(key), log, items, warn, "costs.yml " + key);
+                CostTable t = CostParser.table(gs.getConfigurationSection(key), log, items, warn, "costs.yml enhance " + key);
                 for (String g : key.split(",")) groups.put(g.trim(), t);
             }
         }
-        return new CostConfig(enabled, def, groups, refund, lines, items, protections(yaml, items, log));
+        return new CostConfig(enabled, def, groups, refund, lines, items, protections(enhance, items, log));
     }
 
     private static List<Protection> protections(ConfigurationSection yaml, CustomItems items, Logger log) {

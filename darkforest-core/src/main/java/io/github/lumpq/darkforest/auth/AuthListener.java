@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.auth;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.family.FamilyService;
 import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
@@ -43,6 +44,13 @@ public final class AuthListener implements Listener {
         }
 
         AuthUser user = auth.store().byUuid(event.getUniqueId());
+        FamilyService families = Darkforest.darkforest.families;
+        if (families != null && families.requiresMembership()
+                && (user == null || families.store().containing(user.userName()) == null)) {
+            TextUtil.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_WHITELIST,
+                    Component.text("가문에 가입된 사용자만 접속할 수 있습니다."));
+            return;
+        }
         if (user == null) return;
 
         // 마인크래프트 닉네임을 바꾼 경우 저장 정보 갱신
@@ -60,15 +68,18 @@ public final class AuthListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onJoin(PlayerJoinEvent event) {
         AuthSettings s = auth.settings();
-        if (!s.enabled() || !s.renameMinecraft()) return;
+        if (!s.enabled()) return;
         Player player = event.getPlayer();
         AuthUser user = auth.store().byUuid(player.getUniqueId());
         if (user == null) return;
 
-        // 한글 등 프로필에 쓸 수 없는 이름: 채팅/탭 목록/접속 메시지에 적용 (이름표 패킷은 매핑 어댑터)
-        Component name = Component.text(user.userName());
-        TextUtil.displayName(player, name);
-        TextUtil.playerListName(player, name);
-        if (event.joinMessage() != null) event.joinMessage(Component.text(user.userName() + " joined the game"));
+        if (s.renameMinecraft()) {
+            // 한글 등 프로필에 쓸 수 없는 이름: 채팅/탭 목록/접속 메시지에 적용 (이름표 패킷은 매핑 어댑터)
+            Component name = auth.displayName(user);
+            TextUtil.displayName(player, name);
+            TextUtil.playerListName(player, name);
+            if (event.joinMessage() != null) event.joinMessage(name.append(Component.text(" joined the game")));
+        }
+        if (Darkforest.darkforest.families != null) Darkforest.darkforest.families.applyLeaderSkin(player, user);
     }
 }

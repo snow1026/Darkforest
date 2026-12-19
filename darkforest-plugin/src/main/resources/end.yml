@@ -1,0 +1,98 @@
+# 시간 값은 "1d2h30m10s" 형식, 숫자만 쓰면 초입니다. 시각과 날짜는 따옴표로 감싸세요.
+# 메시지는 MiniMessage 형식입니다.
+end-access:
+  enabled: true
+  timezone: "Asia/Seoul"
+  kick-players-on-close: true
+  schedules:
+    - type: FIXED
+      enabled: false
+      start: "2026-12-25 20:00:00"
+      end: "2026-12-25 23:00:00"
+    - type: DAILY
+      enabled: true
+      time: "09:00:00"
+      duration: "2h"
+    - type: WEEKLY
+      enabled: false
+      day-of-week: SATURDAY
+      time: "20:00:00"
+      duration: "3h"
+    - type: MONTHLY
+      enabled: false
+      day-of-month: 1
+      time: "20:00:00"
+      duration: "1d"
+
+end-fall:
+  enabled: true
+  height: 200
+  cancel-fall-damage: true
+
+dragon:
+  health: 400.0
+  attack-damage: 15.0
+  respawn:
+    allowed: true
+  breath:
+    count: 5
+    spread-degrees: 12.0
+  skills:
+    lightning:
+      enabled: true
+      interval-seconds: 20
+      targets: 1
+    minions:
+      enabled: true
+      interval-seconds: 30
+      entity: ENDERMITE
+      count: 3
+      max-alive: 12
+    roar:
+      enabled: true
+      interval-seconds: 25
+      radius: 20.0
+      knockback: 1.5
+      blindness-seconds: 3
+    meteor:
+      enabled: true
+      interval-seconds: 35
+      targets: 2
+      fireballs-per-target: 3
+      spawn-height: 20.0
+      power: 1.0
+
+end-close:
+  enabled: true
+  delay: "1m"
+  reopen-on-respawn: true
+
+end-city:
+  allow-access: false
+  main-island-radius: 700
+
+structure-loot:
+  enabled: true
+  enchant-dust:
+    enabled: true
+    chance: 0.20
+    min-amount: 1
+    max-amount: 12
+    max-stacks: 2
+  enhance-stone:
+    enabled: true
+    chance: 0.15
+    min-amount: 1
+    max-amount: 10
+    max-stacks: 2
+
+messages:
+  prefix: "<gray>[<light_purple>엔더</light_purple>]</gray> "
+  end-closed: "<red>지금은 엔드에 들어갈 수 없습니다.</red> <gray>다음 개방: <white><next></white>"
+  end-closed-dragon: "<red>엔더드래곤이 처치되어 엔드가 닫혔습니다.</red>"
+  end-closed-now: "<red>엔드가 닫혔습니다!</red>"
+  kicked-out: "<yellow>엔드가 닫혀 밖으로 이동되었습니다.</yellow>"
+  end-city-denied: "<red>엔드시티는 현재 출입할 수 없습니다.</red>"
+  outer-island-denied: "<red>중앙섬 밖으로는 나갈 수 없습니다.</red>"
+  dragon-respawn-denied: "<red>엔더드래곤은 부활시킬 수 없습니다.</red>"
+  dragon-killed-closing: "<yellow>엔더드래곤이 처치되었습니다! 엔드는 <white><time></white> 후 닫힙니다.</yellow>"

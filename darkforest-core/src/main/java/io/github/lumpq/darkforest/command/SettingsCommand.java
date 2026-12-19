@@ -39,10 +39,20 @@ import java.util.regex.Pattern;
 public final class SettingsCommand {
     private static final String CONFIG = "config.yml";
     private static final String ENHANCE = "enhance/enhance.yml";
+    private static final String ENHANCE_GUI = "enhance/gui.yml";
+    private static final String ENHANCE_PRESENTATION = "enhance/presentation.yml";
+    private static final String ENHANCE_FEEDBACK = "enhance/feedback.yml";
     private static final String COSTS = "costs.yml";
     private static final String ENCHANT = "enchant/enchant.yml";
+    private static final String ENCHANT_GUI = "enchant/gui.yml";
+    private static final String ENCHANT_DISPLAY = "enchant/display.yml";
+    private static final String ENCHANT_FEEDBACK = "enchant/feedback.yml";
     private static final String PACK = "pack.yml";
-    private static final String COMMON = "common.yml";
+    private static final String FEEDBACK = "feedback.yml";
+    private static final String REGISTRY = "registry.yml";
+    private static final String LOGGING = "enhance/logging.yml";
+    private static final String END = "end.yml";
+    private static final String NETHER = "nether.yml";
     private static final int MAX_SUGGESTIONS = 2000;
 
     private enum Kind { BOOL, INT, DOUBLE, CHOICE, TEXT, MATERIAL, SOUND, PARTICLE, ENTITY, DURATION, TIME, DATETIME, ZONE, WORLDS }
@@ -65,22 +75,22 @@ public final class SettingsCommand {
     }
 
     private static void common(List<Setting> l) {
-        add(l, "effects-enabled", COMMON, "effects.enabled", Kind.BOOL);
-        l.add(new Setting("effects-origin", COMMON, "effects.origin", Kind.CHOICE, 0, 0, List.of("player", "block")));
+        add(l, "effects-enabled", FEEDBACK, "effects.enabled", Kind.BOOL);
+        l.add(new Setting("effects-origin", FEEDBACK, "effects.origin", Kind.CHOICE, 0, 0, List.of("player", "block")));
     }
 
     private static void enhance(List<Setting> l) {
         common(l);
         add(l, "enabled", CONFIG, "enhance.enabled", Kind.BOOL);
         add(l, "debug", CONFIG, "debug", Kind.BOOL);
-        same(l, CONFIG, "logging.enhance-results", Kind.BOOL);
+        same(l, LOGGING, "logging.enhance-results", Kind.BOOL);
         for (String id : List.of("attack-speed", "damage-boost", "mining-efficiency", "projectile-count", "max-health", "armor", "move-speed")) {
-            same(l, CONFIG, "registry.stats." + id, Kind.BOOL);
+            same(l, REGISTRY, "registry.stats." + id, Kind.BOOL);
         }
         for (String id : List.of("invulnerability-ignore", "shield-delete", "shield-break", "armor-ignore", "stun",
                 "double-drop", "auto-pickup", "thunder-strike", "damage-immunity", "damage-reduction", "thorns",
                 "double-jump", "unbreakable", "life-steal")) {
-            same(l, CONFIG, "registry.skills." + id, Kind.BOOL);
+            same(l, REGISTRY, "registry.skills." + id, Kind.BOOL);
         }
 
         num(l, ENHANCE, "max-level", Kind.INT, 1, 100);
@@ -100,57 +110,57 @@ public final class SettingsCommand {
         same(l, ENHANCE, "legendary.rename.enabled", Kind.BOOL);
 
         for (String k : List.of("success", "fail", "down", "destroy", "protect", "legendary")) {
-            same(l, ENHANCE, "effects." + k + ".particle", Kind.PARTICLE);
-            num(l, ENHANCE, "effects." + k + ".count", Kind.INT, 1, 1000);
-            num(l, ENHANCE, "effects." + k + ".spread", Kind.DOUBLE, 0, 16);
-            num(l, ENHANCE, "effects." + k + ".speed", Kind.DOUBLE, 0, 10);
+            same(l, ENHANCE_FEEDBACK, "effects." + k + ".particle", Kind.PARTICLE);
+            num(l, ENHANCE_FEEDBACK, "effects." + k + ".count", Kind.INT, 1, 1000);
+            num(l, ENHANCE_FEEDBACK, "effects." + k + ".spread", Kind.DOUBLE, 0, 16);
+            num(l, ENHANCE_FEEDBACK, "effects." + k + ".speed", Kind.DOUBLE, 0, 10);
         }
         for (String k : List.of("select", "invalid", "success", "fail", "down", "destroy", "max", "no-cost", "protect")) {
-            sound(l, "sounds." + k);
+            sound(l, ENHANCE_FEEDBACK, "sounds." + k);
         }
 
-        choice(l, ENHANCE, "display.mode", "star", "number");
-        choice(l, ENHANCE, "display.position", "top", "bottom");
-        same(l, ENHANCE, "display.star.show-empty", Kind.BOOL);
-        same(l, ENHANCE, "lore.enabled", Kind.BOOL);
-        choice(l, ENHANCE, "lore.position", "top", "bottom");
-        same(l, ENHANCE, "lore.refresh-on-gui-open", Kind.BOOL);
-        same(l, ENHANCE, "lore.refresh-on-join", Kind.BOOL);
-        same(l, ENHANCE, "lore.stats.enabled", Kind.BOOL);
-        choice(l, ENHANCE, "lore.stats.mode", "custom", "minecraft");
-        same(l, ENHANCE, "lore.stats.show-locked", Kind.BOOL);
-        same(l, ENHANCE, "lore.skills.enabled", Kind.BOOL);
-        same(l, ENHANCE, "lore.skills.show-locked", Kind.BOOL);
-        same(l, ENHANCE, "lore.skills.show-description", Kind.BOOL);
-        same(l, ENHANCE, "preview.chances.hide-zero", Kind.BOOL);
+        choice(l, ENHANCE_PRESENTATION, "display.mode", "star", "number");
+        choice(l, ENHANCE_PRESENTATION, "display.position", "top", "bottom");
+        same(l, ENHANCE_PRESENTATION, "display.star.show-empty", Kind.BOOL);
+        same(l, ENHANCE_PRESENTATION, "lore.enabled", Kind.BOOL);
+        choice(l, ENHANCE_PRESENTATION, "lore.position", "top", "bottom");
+        same(l, ENHANCE_PRESENTATION, "lore.refresh-on-gui-open", Kind.BOOL);
+        same(l, ENHANCE_PRESENTATION, "lore.refresh-on-join", Kind.BOOL);
+        same(l, ENHANCE_PRESENTATION, "lore.stats.enabled", Kind.BOOL);
+        choice(l, ENHANCE_PRESENTATION, "lore.stats.mode", "custom", "minecraft");
+        same(l, ENHANCE_PRESENTATION, "lore.stats.show-locked", Kind.BOOL);
+        same(l, ENHANCE_PRESENTATION, "lore.skills.enabled", Kind.BOOL);
+        same(l, ENHANCE_PRESENTATION, "lore.skills.show-locked", Kind.BOOL);
+        same(l, ENHANCE_PRESENTATION, "lore.skills.show-description", Kind.BOOL);
+        same(l, ENHANCE_PRESENTATION, "preview.chances.hide-zero", Kind.BOOL);
 
-        same(l, ENHANCE, "gui.open-on-anvil", Kind.BOOL);
-        num(l, ENHANCE, "gui.click-cooldown-ticks", Kind.INT, 0, 200);
-        same(l, ENHANCE, "gui.target-click-enhance", Kind.BOOL);
-        same(l, ENHANCE, "gui.design.enable", Kind.BOOL);
-        same(l, ENHANCE, "gui.filler.enabled", Kind.BOOL);
-        same(l, ENHANCE, "gui.filler.material", Kind.MATERIAL);
-        same(l, ENHANCE, "gui.target-empty.material", Kind.MATERIAL);
+        same(l, ENHANCE_GUI, "gui.open-on-anvil", Kind.BOOL);
+        num(l, ENHANCE_GUI, "gui.click-cooldown-ticks", Kind.INT, 0, 200);
+        same(l, ENHANCE_GUI, "gui.target-click-enhance", Kind.BOOL);
+        same(l, ENHANCE_GUI, "gui.design.enable", Kind.BOOL);
+        same(l, ENHANCE_GUI, "gui.filler.enabled", Kind.BOOL);
+        same(l, ENHANCE_GUI, "gui.filler.material", Kind.MATERIAL);
+        same(l, ENHANCE_GUI, "gui.target-empty.material", Kind.MATERIAL);
         for (String panel : List.of("info", "anvil")) {
-            same(l, ENHANCE, "gui." + panel + ".enabled", Kind.BOOL);
-            same(l, ENHANCE, "gui." + panel + ".click-enhance", Kind.BOOL);
+            same(l, ENHANCE_GUI, "gui." + panel + ".enabled", Kind.BOOL);
+            same(l, ENHANCE_GUI, "gui." + panel + ".click-enhance", Kind.BOOL);
             for (String state : List.of("empty", "ready", "max")) {
-                same(l, ENHANCE, "gui." + panel + "." + state + ".material", Kind.MATERIAL);
+                same(l, ENHANCE_GUI, "gui." + panel + "." + state + ".material", Kind.MATERIAL);
             }
         }
 
         for (String k : List.of("success", "fail", "down", "destroy")) {
-            num(l, COSTS, "refund." + k, Kind.DOUBLE, 0, 100);
+            mappedNum(l, "refund." + k, COSTS, "enhance.refund." + k, Kind.DOUBLE, 0, 100);
         }
     }
 
     private static void enchant(List<Setting> l) {
         common(l);
-        same(l, ENCHANT, "display.show-slot-count", Kind.BOOL);
+        same(l, ENCHANT_DISPLAY, "display.show-slot-count", Kind.BOOL);
         add(l, "enabled", CONFIG, "enchant.enabled", Kind.BOOL);
         add(l, "debug", CONFIG, "debug", Kind.BOOL);
         for (String id : List.of("item", "exp-level", "exp-points", "food", "health", "money")) {
-            add(l, "cost-type." + id, CONFIG, "registry.costs." + id, Kind.BOOL);
+            add(l, "cost-type." + id, REGISTRY, "registry.costs." + id, Kind.BOOL);
         }
 
         // 인챈트 슬롯(개수)
@@ -183,17 +193,17 @@ public final class SettingsCommand {
             num(l, ENCHANT, "curses.list." + shortKey + ".chance", Kind.DOUBLE, 0, 100);
         }
 
-        // 비용 / 비용 증가 규칙
+        // 공용 costs.yml 의 인챈트 비용 증가 규칙
         for (String sec : List.of("roll", "lock", "unlock")) {
-            choice(l, ENCHANT, sec + ".scaling.mode", "none", "add", "multiply", "power", "table", "formula");
-            choice(l, ENCHANT, sec + ".scaling.variable", "locks", "rolls", "enchants", "capacity", "max", "level", "cursed", "count");
-            num(l, ENCHANT, sec + ".scaling.step", Kind.DOUBLE, -1000000, 1000000);
-            num(l, ENCHANT, sec + ".scaling.factor", Kind.DOUBLE, 0, 1000);
-            num(l, ENCHANT, sec + ".scaling.exponent", Kind.DOUBLE, 0, 20);
-            same(l, ENCHANT, sec + ".scaling.formula", Kind.TEXT);
-            choice(l, ENCHANT, sec + ".scaling.round", "ceil", "floor", "round", "none");
-            num(l, ENCHANT, sec + ".scaling.min", Kind.DOUBLE, 0, 1000000000);
-            num(l, ENCHANT, sec + ".scaling.max", Kind.DOUBLE, 0, 1000000000);
+            mappedChoice(l, sec + ".scaling.mode", COSTS, "enchant." + sec + ".scaling.mode", "none", "add", "multiply", "power", "table", "formula");
+            mappedChoice(l, sec + ".scaling.variable", COSTS, "enchant." + sec + ".scaling.variable", "locks", "rolls", "enchants", "capacity", "max", "level", "cursed", "count");
+            mappedNum(l, sec + ".scaling.step", COSTS, "enchant." + sec + ".scaling.step", Kind.DOUBLE, -1000000, 1000000);
+            mappedNum(l, sec + ".scaling.factor", COSTS, "enchant." + sec + ".scaling.factor", Kind.DOUBLE, 0, 1000);
+            mappedNum(l, sec + ".scaling.exponent", COSTS, "enchant." + sec + ".scaling.exponent", Kind.DOUBLE, 0, 20);
+            add(l, sec + ".scaling.formula", COSTS, "enchant." + sec + ".scaling.formula", Kind.TEXT);
+            mappedChoice(l, sec + ".scaling.round", COSTS, "enchant." + sec + ".scaling.round", "ceil", "floor", "round", "none");
+            mappedNum(l, sec + ".scaling.min", COSTS, "enchant." + sec + ".scaling.min", Kind.DOUBLE, 0, 1000000000);
+            mappedNum(l, sec + ".scaling.max", COSTS, "enchant." + sec + ".scaling.max", Kind.DOUBLE, 0, 1000000000);
         }
 
         // 고정
@@ -203,38 +213,38 @@ public final class SettingsCommand {
         same(l, ENCHANT, "unlock.enabled", Kind.BOOL);
 
         // 창 / 표시
-        same(l, ENCHANT, "gui.open-on-table", Kind.BOOL);
-        num(l, ENCHANT, "gui.rows", Kind.INT, 1, 6);
-        num(l, ENCHANT, "gui.click-cooldown-ticks", Kind.INT, 0, 200);
-        same(l, ENCHANT, "gui.target-click-roll", Kind.BOOL);
-        same(l, ENCHANT, "gui.design.enable", Kind.BOOL);
-        same(l, ENCHANT, "gui.filler.enabled", Kind.BOOL);
-        same(l, ENCHANT, "gui.filler.material", Kind.MATERIAL);
-        same(l, ENCHANT, "gui.roll-button.enabled", Kind.BOOL);
-        same(l, ENCHANT, "gui.settings-button.enabled", Kind.BOOL);
-        num(l, ENCHANT, "lock-gui.books-per-row", Kind.INT, 1, 9);
-        same(l, ENCHANT, "lock-gui.back-button.enabled", Kind.BOOL);
-        same(l, ENCHANT, "lock-gui.design.enable", Kind.BOOL);
-        same(l, ENCHANT, "item-lore.enabled", Kind.BOOL);
-        choice(l, ENCHANT, "item-lore.position", "top", "bottom");
+        same(l, ENCHANT_GUI, "gui.open-on-table", Kind.BOOL);
+        num(l, ENCHANT_GUI, "gui.rows", Kind.INT, 1, 6);
+        num(l, ENCHANT_GUI, "gui.click-cooldown-ticks", Kind.INT, 0, 200);
+        same(l, ENCHANT_GUI, "gui.target-click-roll", Kind.BOOL);
+        same(l, ENCHANT_GUI, "gui.design.enable", Kind.BOOL);
+        same(l, ENCHANT_GUI, "gui.filler.enabled", Kind.BOOL);
+        same(l, ENCHANT_GUI, "gui.filler.material", Kind.MATERIAL);
+        same(l, ENCHANT_GUI, "gui.roll-button.enabled", Kind.BOOL);
+        same(l, ENCHANT_GUI, "gui.settings-button.enabled", Kind.BOOL);
+        num(l, ENCHANT_GUI, "lock-gui.books-per-row", Kind.INT, 1, 9);
+        same(l, ENCHANT_GUI, "lock-gui.back-button.enabled", Kind.BOOL);
+        same(l, ENCHANT_GUI, "lock-gui.design.enable", Kind.BOOL);
+        same(l, ENCHANT_DISPLAY, "item-lore.enabled", Kind.BOOL);
+        choice(l, ENCHANT_DISPLAY, "item-lore.position", "top", "bottom");
         choice(l, ENCHANT, "restrictions.worlds.mode", "all", "whitelist", "blacklist");
         same(l, ENCHANT, "restrictions.worlds.list", Kind.WORLDS);
 
         for (String k : List.of("select", "invalid", "roll", "grow", "curse", "lock", "unlock", "no-cost")) {
-            sound(l, ENCHANT, "sounds." + k);
+            sound(l, ENCHANT_FEEDBACK, "sounds." + k);
         }
         for (String k : List.of("roll", "grow", "curse", "lock")) {
-            same(l, ENCHANT, "effects." + k + ".particle", Kind.PARTICLE);
-            num(l, ENCHANT, "effects." + k + ".count", Kind.INT, 1, 1000);
-            num(l, ENCHANT, "effects." + k + ".spread", Kind.DOUBLE, 0, 16);
-            num(l, ENCHANT, "effects." + k + ".speed", Kind.DOUBLE, 0, 10);
+            same(l, ENCHANT_FEEDBACK, "effects." + k + ".particle", Kind.PARTICLE);
+            num(l, ENCHANT_FEEDBACK, "effects." + k + ".count", Kind.INT, 1, 1000);
+            num(l, ENCHANT_FEEDBACK, "effects." + k + ".spread", Kind.DOUBLE, 0, 16);
+            num(l, ENCHANT_FEEDBACK, "effects." + k + ".speed", Kind.DOUBLE, 0, 10);
         }
     }
 
     private static void end(List<Setting> l) {
-        same(l, CONFIG, "end-access.enabled", Kind.BOOL);
-        same(l, CONFIG, "end-access.timezone", Kind.ZONE);
-        same(l, CONFIG, "end-access.kick-players-on-close", Kind.BOOL);
+        same(l, END, "end-access.enabled", Kind.BOOL);
+        same(l, END, "end-access.timezone", Kind.ZONE);
+        same(l, END, "end-access.kick-players-on-close", Kind.BOOL);
 
         // schedules 는 목록이라 "schedule.<종류>.<항목>" 으로 다룹니다.
         for (String type : List.of("fixed", "daily", "weekly", "monthly")) {
@@ -247,52 +257,52 @@ public final class SettingsCommand {
             schedule(l, type, "time", Kind.TIME);
             schedule(l, type, "duration", Kind.DURATION);
         }
-        l.add(new Setting("schedule.weekly.day-of-week", CONFIG, "schedule:weekly:day-of-week", Kind.CHOICE, 0, 0,
+        l.add(new Setting("schedule.weekly.day-of-week", END, "schedule:weekly:day-of-week", Kind.CHOICE, 0, 0,
                 List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")));
-        l.add(new Setting("schedule.monthly.day-of-month", CONFIG, "schedule:monthly:day-of-month", Kind.INT, 1, 31, List.of()));
+        l.add(new Setting("schedule.monthly.day-of-month", END, "schedule:monthly:day-of-month", Kind.INT, 1, 31, List.of()));
 
-        same(l, CONFIG, "end-fall.enabled", Kind.BOOL);
-        num(l, CONFIG, "end-fall.height", Kind.DOUBLE, 0, 2000);
-        same(l, CONFIG, "end-fall.cancel-fall-damage", Kind.BOOL);
+        same(l, END, "end-fall.enabled", Kind.BOOL);
+        num(l, END, "end-fall.height", Kind.DOUBLE, 0, 2000);
+        same(l, END, "end-fall.cancel-fall-damage", Kind.BOOL);
 
-        num(l, CONFIG, "dragon.health", Kind.DOUBLE, 0, 1024);
-        num(l, CONFIG, "dragon.attack-damage", Kind.DOUBLE, -1, 1000);
-        same(l, CONFIG, "dragon.respawn.allowed", Kind.BOOL);
-        num(l, CONFIG, "dragon.breath.count", Kind.INT, 1, 30);
-        num(l, CONFIG, "dragon.breath.spread-degrees", Kind.DOUBLE, 0, 90);
+        num(l, END, "dragon.health", Kind.DOUBLE, 0, 1024);
+        num(l, END, "dragon.attack-damage", Kind.DOUBLE, -1, 1000);
+        same(l, END, "dragon.respawn.allowed", Kind.BOOL);
+        num(l, END, "dragon.breath.count", Kind.INT, 1, 30);
+        num(l, END, "dragon.breath.spread-degrees", Kind.DOUBLE, 0, 90);
 
         for (String s : List.of("lightning", "minions", "roar", "meteor")) {
-            same(l, CONFIG, "dragon.skills." + s + ".enabled", Kind.BOOL);
-            num(l, CONFIG, "dragon.skills." + s + ".interval-seconds", Kind.INT, 1, 3600);
+            same(l, END, "dragon.skills." + s + ".enabled", Kind.BOOL);
+            num(l, END, "dragon.skills." + s + ".interval-seconds", Kind.INT, 1, 3600);
         }
-        num(l, CONFIG, "dragon.skills.lightning.targets", Kind.INT, 1, 50);
-        same(l, CONFIG, "dragon.skills.minions.entity", Kind.ENTITY);
-        num(l, CONFIG, "dragon.skills.minions.count", Kind.INT, 1, 50);
-        num(l, CONFIG, "dragon.skills.minions.max-alive", Kind.INT, 1, 200);
-        num(l, CONFIG, "dragon.skills.roar.radius", Kind.DOUBLE, 0, 200);
-        num(l, CONFIG, "dragon.skills.roar.knockback", Kind.DOUBLE, 0, 10);
-        num(l, CONFIG, "dragon.skills.roar.blindness-seconds", Kind.INT, 0, 60);
-        num(l, CONFIG, "dragon.skills.meteor.targets", Kind.INT, 1, 50);
-        num(l, CONFIG, "dragon.skills.meteor.fireballs-per-target", Kind.INT, 1, 20);
-        num(l, CONFIG, "dragon.skills.meteor.spawn-height", Kind.DOUBLE, 1, 100);
-        num(l, CONFIG, "dragon.skills.meteor.power", Kind.DOUBLE, 0, 10);
+        num(l, END, "dragon.skills.lightning.targets", Kind.INT, 1, 50);
+        same(l, END, "dragon.skills.minions.entity", Kind.ENTITY);
+        num(l, END, "dragon.skills.minions.count", Kind.INT, 1, 50);
+        num(l, END, "dragon.skills.minions.max-alive", Kind.INT, 1, 200);
+        num(l, END, "dragon.skills.roar.radius", Kind.DOUBLE, 0, 200);
+        num(l, END, "dragon.skills.roar.knockback", Kind.DOUBLE, 0, 10);
+        num(l, END, "dragon.skills.roar.blindness-seconds", Kind.INT, 0, 60);
+        num(l, END, "dragon.skills.meteor.targets", Kind.INT, 1, 50);
+        num(l, END, "dragon.skills.meteor.fireballs-per-target", Kind.INT, 1, 20);
+        num(l, END, "dragon.skills.meteor.spawn-height", Kind.DOUBLE, 1, 100);
+        num(l, END, "dragon.skills.meteor.power", Kind.DOUBLE, 0, 10);
 
-        same(l, CONFIG, "end-close.enabled", Kind.BOOL);
-        same(l, CONFIG, "end-close.delay", Kind.DURATION);
-        same(l, CONFIG, "end-close.reopen-on-respawn", Kind.BOOL);
-        same(l, CONFIG, "end-city.allow-access", Kind.BOOL);
-        num(l, CONFIG, "end-city.main-island-radius", Kind.DOUBLE, 100, 100000);
+        same(l, END, "end-close.enabled", Kind.BOOL);
+        same(l, END, "end-close.delay", Kind.DURATION);
+        same(l, END, "end-close.reopen-on-respawn", Kind.BOOL);
+        same(l, END, "end-city.allow-access", Kind.BOOL);
+        num(l, END, "end-city.main-island-radius", Kind.DOUBLE, 100, 100000);
 
-        same(l, CONFIG, "nether-fire.enabled", Kind.BOOL);
-        num(l, CONFIG, "nether-fire.check-interval-ticks", Kind.INT, 1, 1200);
-        num(l, CONFIG, "nether-fire.ignite-ticks", Kind.INT, 1, 1200);
-        same(l, CONFIG, "nether-fire.skip-in-water", Kind.BOOL);
+        same(l, NETHER, "nether-fire.enabled", Kind.BOOL);
+        num(l, NETHER, "nether-fire.check-interval-ticks", Kind.INT, 1, 1200);
+        num(l, NETHER, "nether-fire.ignite-ticks", Kind.INT, 1, 1200);
+        same(l, NETHER, "nether-fire.skip-in-water", Kind.BOOL);
 
-        same(l, CONFIG, "warden-drop.enabled", Kind.BOOL);
-        num(l, CONFIG, "warden-drop.chance", Kind.DOUBLE, 0, 1);
-        num(l, CONFIG, "warden-drop.amount", Kind.INT, 1, 64);
-        choice(l, CONFIG, "warden-drop.potion-type", "POTION", "SPLASH_POTION", "LINGERING_POTION");
-        same(l, CONFIG, "warden-drop.duration", Kind.DURATION);
+        same(l, NETHER, "warden-drop.enabled", Kind.BOOL);
+        num(l, NETHER, "warden-drop.chance", Kind.DOUBLE, 0, 1);
+        num(l, NETHER, "warden-drop.amount", Kind.INT, 1, 64);
+        choice(l, NETHER, "warden-drop.potion-type", "POTION", "SPLASH_POTION", "LINGERING_POTION");
+        same(l, NETHER, "warden-drop.duration", Kind.DURATION);
     }
 
     private static void pack(List<Setting> l) {
@@ -323,8 +333,16 @@ public final class SettingsCommand {
         l.add(new Setting(key, file, key, kind, min, max, List.of()));
     }
 
+    private static void mappedNum(List<Setting> l, String path, String file, String key, Kind kind, double min, double max) {
+        l.add(new Setting(path, file, key, kind, min, max, List.of()));
+    }
+
     private static void choice(List<Setting> l, String file, String key, String... choices) {
         l.add(new Setting(key, file, key, Kind.CHOICE, 0, 0, List.of(choices)));
+    }
+
+    private static void mappedChoice(List<Setting> l, String path, String file, String key, String... choices) {
+        l.add(new Setting(path, file, key, Kind.CHOICE, 0, 0, List.of(choices)));
     }
 
     private static void sound(List<Setting> l, String base) { sound(l, ENHANCE, base); }
@@ -336,7 +354,7 @@ public final class SettingsCommand {
     }
 
     private static void schedule(List<Setting> l, String type, String field, Kind kind) {
-        add(l, "schedule." + type + "." + field, CONFIG, "schedule:" + type + ":" + field, kind);
+        add(l, "schedule." + type + "." + field, END, "schedule:" + type + ":" + field, kind);
     }
 
     // ------------------------------------------------------------ 실행

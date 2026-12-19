@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
-/** enhance/enhance.yml + enhance/items.yml 을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
+/** 분리된 강화 설정과 공용 items.yml 그룹을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
 @SuppressWarnings("PatternValidation")
 public final class EnhanceConfig {
 
@@ -177,7 +177,7 @@ public final class EnhanceConfig {
     }
 
     // ------------------------------------------------------------------ load
-    /** @param cfg enhance/enhance.yml, @param items enhance/items.yml */
+    /** @param cfg enhance/enhance.yml, @param items items.yml */
     public static EnhanceConfig load(Logger log, FileConfiguration cfg, FileConfiguration items) {
         int max = Math.max(1, cfg.getInt("max-level", 10));
         String chanceMode = cfg.getString("chance-mode", "on-fail");
@@ -342,7 +342,7 @@ public final class EnhanceConfig {
         ConfigurationSection ss = sec(cfg, "sounds");
         for (String key : ss.getKeys(false)) {
             SoundCfg s = parseSound(ss.getConfigurationSection(key), log, key);
-            sounds.put(key, s);   // none 도 기록해야 common.yml 값으로 대체되지 않음
+            sounds.put(key, s);   // none 도 기록해야 공용 feedback.yml 값으로 대체되지 않음
         }
 
         // effects (particles)

@@ -43,7 +43,7 @@ public final class Feedback {
         if (ss == null) return out;
         for (String key : ss.getKeys(false)) {
             SoundCfg s = parseSound(ss.getConfigurationSection(key), log, file, key);
-            out.put(key, s);   // none 도 기록 (common.yml 값으로 대체되지 않게)
+            out.put(key, s);   // none 도 기록 (feedback.yml 값으로 대체되지 않게)
         }
         return out;
     }
@@ -100,7 +100,7 @@ public final class Feedback {
         TextUtil.playSound(p, s.key(), s.volume(), s.pitch());
     }
 
-    /** 파티클 표시 (위치는 common.yml effects.origin, 잘못된 이름이면 무시) */
+    /** 파티클 표시 (위치는 feedback.yml effects.origin, 잘못된 이름이면 무시) */
     public static void effect(Player p, ParticleCfg pc, Location block) {
         if (pc == null || !CommonConfig.effectsEnabled()) return;
         try {

@@ -1,0 +1,62 @@
+# 강화 GUI 배치와 버튼
+gui:
+  title: "<dark_gray>장비 강화"
+  rows: 3
+  open-on-anvil: true
+  permission: ""
+  click-cooldown-ticks: 4
+  target-slot: 13
+  target-click-enhance: true
+  design:
+    enable: false
+    name: classic
+    show-title: true
+    x-offset: 0
+    only-with-pack: false
+  filler:
+    enabled: true
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    hide-tooltip: true
+  target-empty:
+    material: LIGHT_GRAY_STAINED_GLASS_PANE
+    name: "<gray>강화할 아이템을 선택하세요"
+    hide-tooltip: false
+  target-info:
+    enabled: true
+    position: bottom
+    separator: " "
+    lines: ["<yellow>강화 <level>강 → <next>강", "<chances>", "<stats>", "<skills>", "<costs>", "<protections>"]
+    max-lines: ["<yellow>최대 강화 상태입니다."]
+  info:
+    enabled: false
+    slot: 4
+    click-enhance: false
+    empty:
+      material: PAPER
+      name: "<white>강화할 아이템을 인벤토리에서 클릭하세요"
+      lore: []
+    ready:
+      material: PAPER
+      name: "<white>+<level> → +<next> 강화"
+      lore: ["<chances>", "<stats>", "<skills>", "<costs>", "<protections>"]
+    max:
+      material: NETHER_STAR
+      name: "<yellow>최대 강화 (+<max>)"
+      lore: []
+  anvil:
+    enabled: false
+    slot: 22
+    click-enhance: true
+    empty:
+      material: ANVIL
+      name: "<gray>강화할 아이템을 선택하세요"
+      lore: []
+    ready:
+      material: ANVIL
+      name: "<yellow>강화하기"
+      lore: ["<gray>+<level> → +<next>", "<dark_gray>클릭하면 강화합니다"]
+    max:
+      material: NETHER_STAR
+      name: "<yellow>최대 강화"
+      lore: []

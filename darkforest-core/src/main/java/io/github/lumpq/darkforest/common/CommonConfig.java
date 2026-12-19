@@ -12,9 +12,9 @@ import org.bukkit.inventory.ItemStack;
 import java.util.List;
 import java.util.Map;
 
-/** common.yml: 강화와 랜덤 인챈트가 함께 쓰는 설정 */
+/** 공용 이펙트·사운드·아이템 표시 설정 */
 public final class CommonConfig {
-    private static final String FILE = "common.yml";
+    private static final String FILE = "feedback.yml";
 
     private static volatile boolean effects;
     private static volatile boolean blockOrigin;
@@ -26,11 +26,12 @@ public final class CommonConfig {
 
     public static void reload() {
         YamlConfiguration yaml = Common.loadYaml(FILE);
+        YamlConfiguration costs = Common.loadYaml("costs.yml");
         effects = yaml.getBoolean("effects.enabled", false);
         blockOrigin = "block".equalsIgnoreCase(yaml.getString("effects.origin", "player"));
         itemHover = yaml.getBoolean("item-hover.enabled", true);
         sounds = Feedback.parseSounds(yaml.getConfigurationSection("sounds"), Common.plugin().getLogger(), FILE);
-        costLines = yaml.getConfigurationSection("cost-lines");
+        costLines = costs.getConfigurationSection("display");
     }
 
     public static boolean effectsEnabled() { return effects; }
@@ -53,7 +54,7 @@ public final class CommonConfig {
                 : name;
     }
 
-    /** common.yml 의 cost-lines 위에 각 파일의 lines 를 덮어쓴 설정 */
+    /** costs.yml 의 공용 display 설정 위에 기능별 lines 를 덮어쓴 설정 */
     public static ConfigurationSection costLines(ConfigurationSection own) {
         MemoryConfiguration out = new MemoryConfiguration();
         for (String key : List.of("header", "format", "free", "status-ok", "status-no")) {

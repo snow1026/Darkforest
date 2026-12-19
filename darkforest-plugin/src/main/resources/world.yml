@@ -1,0 +1,12 @@
+# 월드 경계 크기는 지름입니다. 기본값 40000, 중심 0,0이면 X/Z 범위는 -20000~20000입니다.
+world:
+  border:
+    enabled: true
+    size: 40000
+    center-x: 0
+    center-z: 0
+  compass:
+    enabled: true
+    target-x: 0
+    target-y: 0
+    target-z: 0

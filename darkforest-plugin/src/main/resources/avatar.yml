@@ -1,0 +1,40 @@
+# 접속 종료 시 생성하는 마네킹
+avatar:
+  enabled: true
+  registered-only: true
+  skip-gamemodes: [SPECTATOR]
+  pose: SLEEPING
+  immovable: true
+  gravity: true
+  show-name: true
+  sync-equipment: true
+  sync-health: true
+  keep-chunk-loaded: true
+  teleport-to-avatar: true
+  killable: true
+  environment-damage: true
+  despawn-unregistered: true
+  death:
+    kill-on-join: true
+    drop-mode: AVATAR
+    no-avatar-if-dead: true
+    respect-keep-inventory: true
+    broadcast: "<red>{name} 의 아바타가 죽었습니다.</red>"
+  gui:
+    enabled: true
+    editable: true
+    max-distance: 8
+    show-head: true
+    filler: true
+    restrict-armor-slot: true
+    binding-curse:
+      lock: true
+      scope: ARMOR
+  hitbox:
+    enabled: true
+    type: INTERACTION
+    poses: [SLEEPING]
+    segments: 3
+    length: 1.8
+    width: 0.7
+    height: 0.6

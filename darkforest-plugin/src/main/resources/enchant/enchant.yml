@@ -11,7 +11,7 @@
 #  - 설정을 바꾼 뒤 /darkforest reload enchant (또는 reload) 로 다시 읽습니다.
 #  - 게임 안에서도 /darkforest enchant settings <항목> [값] 으로 주요 값을 바꿀 수 있습니다.
 #  - 비용 종류(type)는 costs.yml 과 같습니다: item | exp-level | exp-points | food | health | money(Vault)
-#    + 외부 플러그인이 등록한 종류. costs.yml 의 items: 에 정의한 커스텀 아이템 id 도 그대로 쓸 수 있습니다.
+#    + 외부 플러그인이 등록한 종류. items.yml 의 custom: 에 정의한 id 도 그대로 쓸 수 있습니다.
 #  - 수식에서 쓸 수 있는 연산: + - * / % ^(거듭제곱) ( )  비교 < <= > >= == !=  논리 && || !
 #    함수: min max pow sqrt cbrt abs floor ceil round(값,자리수) sign log(자연로그) log10 log2 exp sin cos tan
 #          mod hypot clamp(값,최소,최대) if(조건,참값,거짓값)   상수: pi e
@@ -189,7 +189,7 @@ unlock:
 
 # ----------------------------------------------------------------------------
 #  9) 비용 표시 줄 (창의 lore 에 들어갈 <costs> 자리)
-#     header / format / status-ok / status-no 는 common.yml 의 cost-lines 를 사용합니다. 여기에 같은 키를 적으면 덮어씁니다.
+#     header / format / status-ok / status-no 는 costs.yml 의 display 를 사용합니다. 여기에 같은 키를 적으면 덮어씁니다.
 # ----------------------------------------------------------------------------
 lines:
   free: "<gray>필요 비용: <green>무료"
@@ -389,7 +389,7 @@ sounds:
   unlock:  { sound: "block.chain.break", volume: 0.8, pitch: 1.5 }
   no-cost: { sound: "block.anvil.land", volume: 1.0, pitch: 0.8 }
 
-#  파티클은 기본적으로 모두 꺼져 있습니다: common.yml 의 effects.enabled: true 로 켭니다.
+#  파티클은 기본적으로 모두 꺼져 있습니다: feedback.yml 의 effects.enabled: true 로 켭니다.
 #  파티클: particle 이름(minecraft: 생략), count 개수, spread 퍼짐, speed 속도
 effects:
   roll:  { particle: "enchant",        count: 40, spread: 0.5, speed: 0.5 }

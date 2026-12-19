@@ -1,0 +1,19 @@
+# 가문 데이터는 plugins/Darkforest/family/<familyName>.json 에 저장됩니다.
+family:
+  enabled: true
+  max-members: 20
+  default-prefix: "가문"
+  default-description: ""
+  default-max-members: -1
+  display-format: "<gray>[ <prefix> ]</gray> <name>"
+  require-membership: true
+  nether:
+    enabled: true
+  skin:
+    follow-leader: true
+  discord:
+    enabled: true
+    category-name: "{family}"
+    text-channel-name: "{family}-chat"
+    voice-channel-name: "{family}-voice"
+    member-joined-message: "{username}님이 {family} 가문에 참여했습니다."

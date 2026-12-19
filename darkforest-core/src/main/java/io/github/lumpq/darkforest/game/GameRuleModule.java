@@ -19,7 +19,7 @@ import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** config.yml 의 gamerules 적용·동기화와 탭 목록 핑 표시 */
+/** gamerules.yml 의 게임룰 적용·동기화와 탭 목록 핑 표시 */
 public final class GameRuleModule implements Listener {
     private record Managed(GameRule<Boolean> rule, boolean defaultValue) {}
 
@@ -89,7 +89,7 @@ public final class GameRuleModule implements Listener {
     /** 직접 수정한 다른 설정을 덮어쓰지 않도록 파일을 새로 읽어 한 값만 저장 */
     @SuppressWarnings("unused")
     private boolean save(String path, boolean value) {
-        File file = new File(plugin.getDataFolder(), "config.yml");
+        File file = new File(plugin.getDataFolder(), "gamerules.yml");
         try {
             YamlConfiguration yaml = new YamlConfiguration();
             yaml.load(file);   // 문법 오류가 있으면 저장하지 않음
@@ -98,7 +98,7 @@ public final class GameRuleModule implements Listener {
             plugin.getConfig().set(path, value);
             return true;
         } catch (Exception e) {
-            plugin.getLogger().warning("게임룰을 config.yml 에 저장하지 못했습니다: " + e.getMessage());
+            plugin.getLogger().warning("게임룰을 gamerules.yml 에 저장하지 못했습니다: " + e.getMessage());
             return false;
         }
     }

@@ -12,7 +12,7 @@ import io.github.lumpq.darkforest.avatar.AvatarMenuListener;
 import io.github.lumpq.darkforest.command.DarkforestCommand;
 import io.github.lumpq.darkforest.common.Common;
 import io.github.lumpq.darkforest.common.cost.*;
-import io.github.lumpq.darkforest.config.ConfigMigrator;
+import io.github.lumpq.darkforest.config.ConfigFiles;
 import io.github.lumpq.darkforest.enchant.Enchant;
 import io.github.lumpq.darkforest.enchant.EnchantCommand;
 import io.github.lumpq.darkforest.enchant.EnchantGui;
@@ -32,8 +32,13 @@ import io.github.lumpq.darkforest.enhance.stat.ProjectileCountStat;
 import io.github.lumpq.darkforest.enhance.Enhance;
 import io.github.lumpq.darkforest.enhance.EnhanceCommand;
 import io.github.lumpq.darkforest.enhance.EnhanceGui;
+import io.github.lumpq.darkforest.family.FamilyCommand;
+import io.github.lumpq.darkforest.family.FamilyNetherListener;
+import io.github.lumpq.darkforest.family.FamilyService;
 import io.github.lumpq.darkforest.game.GameRuleModule;
 import io.github.lumpq.darkforest.game.ender.*;
+import io.github.lumpq.darkforest.game.world.WorldSettings;
+import io.github.lumpq.darkforest.game.world.WorldSettingsListener;
 import io.github.lumpq.darkforest.game.nether.NetherListener;
 import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.pack.PackBuilder;
@@ -51,16 +56,11 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -87,7 +87,6 @@ import java.util.logging.Logger;
 public class Darkforest extends JavaPlugin {
     private static final String TAG = "[시작 보고] ";
     private static final int WIDTH = 64;
-    private static final int CONFIG_VERSION = 4;
 
     // ------------------------------------------------------------ 시작 보고서 모델
     public enum ModuleState { OK, OFF, WARN, FAIL, SKIP }
@@ -166,12 +165,14 @@ public class Darkforest extends JavaPlugin {
     private Schedular.TaskHandle netherTask;
     private Schedular.TaskHandle onlineNamesTask;
     private Schedular.TaskHandle statTask;
+    private WorldSettingsListener worldSettingsListener;
 
     public EndAccess access;
     public EndListener endListener;
     public NetherListener netherListener;
     public DragonSkills skills;
     public AuthService auth;
+    public FamilyService families;
     public AvatarManager avatars;
     public GameRuleModule gameRules;
     public static Darkforest darkforest;
@@ -205,6 +206,7 @@ public class Darkforest extends JavaPlugin {
         run("리소스팩 (Pack)", this::startPack);
         enchantReady = run("랜덤 인챈트", this::startEnchant);
         run("게임룰 / 핑 표시", this::startGameRules);
+        run("월드 경계 / 나침반", this::startWorldSettings);
         run("디스코드 인증", this::startAuth);
         run("접속 종료 아바타", this::startAvatar);
         run("능력치 검사 / 투사체", this::startStatEngine);
@@ -260,21 +262,18 @@ public class Darkforest extends JavaPlugin {
             Schedular.refreshOnlineNames();
             onlineNamesTask = Schedular.runGlobalTimer(this, Schedular::refreshOnlineNames, 1L, 20L);
             Common.init(this);        // 강화/랜덤 인챈트 공용 도구
-            saveDefaultConfig();      // config.yml (registry 포함)
-            ConfigMigrator.Result migration = migrateConfigFile();
+            saveDefaultConfig();      // 기능 스위치 및 기본 옵션
             reloadConfig();
+            ConfigFiles.loadMain(this, getConfig());
 
             List<String> lines = new ArrayList<>();
-            if (migration.addedKeys() > 0) lines.add("config.yml 새 기본 옵션 " + migration.addedKeys() + "개를 기존 값 보존 후 병합했습니다");
-            if (migration.previousVersion() > CONFIG_VERSION) lines.add("config.yml 버전이 플러그인보다 높아 파일을 수정하지 않았습니다 (" + migration.previousVersion() + ")");
-            else if (migration.previousVersion() < CONFIG_VERSION) lines.add("config.yml 설정 구조를 " + migration.previousVersion() + " → " + CONFIG_VERSION + "로 갱신했습니다");
             if (getConfig().getBoolean("debug", false)) lines.add("debug: true — 상세 디버그 로그가 출력됩니다");
             return Outcome.ok("플러그인 폴더 plugins/" + getName(), lines.toArray(String[]::new));
         });
     }
 
     private Outcome startEnhance() {
-        Enhance.init(this);    // common.yml, enhance/enhance.yml, enhance/items.yml
+        Enhance.init(this);    // 공용 feedback.yml / costs.yml / items.yml 및 강화 설정
         EnhanceApiEngine.init(this);
         registerBuiltins();
 
@@ -288,7 +287,7 @@ public class Darkforest extends JavaPlugin {
         Collection<CostType> costTypes = EnhanceApiEngine.costTypes();
         for (CostType type : costTypes) {
             if (EnhanceApiEngine.costEnabled(type)) costsOn++;
-            else lines.add("비용 종류 비활성: " + type.id() + " (config.yml registry.costs." + type.id() + ")");
+            else lines.add("비용 종류 비활성: " + type.id() + " (registry.yml registry.costs." + type.id() + ")");
         }
         boolean warn = stats[2] + skillsCount[2] > 0;
         String summary = "능력치 " + stats[0] + "/" + stats[1]
@@ -355,20 +354,37 @@ public class Darkforest extends JavaPlugin {
         boolean ping = getConfig().getBoolean("gamerules.ping-display.enabled", true);
         String pingText = "탭 핑 표시: " + (ping ? "켜짐" : "꺼짐");
         if (!rules) {
-            return Outcome.off("config.yml gamerules.enabled=false — 게임룰을 건드리지 않습니다", pingText);
+            return Outcome.off("gamerules.yml gamerules.enabled=false — 게임룰을 건드리지 않습니다", pingText);
         }
         return Outcome.ok("게임룰 동기화 켜짐", pingText, "일부 게임룰을 이 서버 버전에서 찾지 못하면 아래 '경고/오류 모음'에 표시됩니다");
+    }
+
+    private Outcome startWorldSettings() {
+        worldSettingsListener = new WorldSettingsListener(this);
+        getServer().getPluginManager().registerEvents(worldSettingsListener, this);
+        worldSettingsListener.applyToLoadedWorlds();
+        WorldSettings settings = WorldSettings.from(getConfig());
+        return Outcome.ok("월드 크기 " + (int) settings.borderSize() + " / 중심 "
+                + settings.borderCenterX() + ", " + settings.borderCenterZ()
+                + " / 나침반 " + (settings.compassEnabled() ? "설정 원점 추적" : "변경 안 함"));
+    }
+
+    public void reloadWorldSettings() {
+        if (worldSettingsListener != null) worldSettingsListener.applyToLoadedWorlds();
     }
 
     private Outcome startAuth() {
         PluginManager pm = getServer().getPluginManager();
         auth = new AuthService(this);
+        families = new FamilyService(this, auth);
+        families.load();
+        pm.registerEvents(new FamilyNetherListener(this), this);
         auth.start();
         pm.registerEvents(new AuthListener(auth), this);
 
         AuthSettings settings = auth.settings();
         if (!settings.enabled()) {
-            return Outcome.off("config.yml auth.enabled=false — 누구나 접속 가능, 디스코드 봇은 꺼져 있습니다");
+            return Outcome.off("auth.yml auth.enabled=false — 누구나 접속 가능, 디스코드 봇은 꺼져 있습니다");
         }
         List<String> lines = new ArrayList<>();
         boolean warn = false;
@@ -404,7 +420,7 @@ public class Darkforest extends JavaPlugin {
         pm.registerEvents(new AvatarMenuListener(avatars), this);
 
         if (!getConfig().getBoolean("avatar.enabled", true)) {
-            return Outcome.off("config.yml avatar.enabled=false — 새 아바타를 만들지 않습니다 (남은 데이터는 접속 시 복구)");
+            return Outcome.off("avatar.yml avatar.enabled=false — 새 아바타를 만들지 않습니다 (남은 데이터는 접속 시 복구)");
         }
         List<String> lines = new ArrayList<>();
         boolean warn = false;
@@ -498,6 +514,7 @@ public class Darkforest extends JavaPlugin {
         PackCommand packCommand = null;
         EndCommand endCommand = null;
         AuthCommand authCommand = null;
+        FamilyCommand familyCommand = null;
 
         try {
             enhanceGui = new EnhanceGui();
@@ -529,6 +546,7 @@ public class Darkforest extends JavaPlugin {
         try {
             endCommand = new EndCommand(this);
             authCommand = auth == null ? null : new AuthCommand(this, auth);
+            familyCommand = families == null ? null : new FamilyCommand(this, families);
         } catch (Exception | LinkageError e) {
             warn = true;
             lines.add("엔드/인증 명령어 실패: " + summary(e));
@@ -537,8 +555,8 @@ public class Darkforest extends JavaPlugin {
 
         DarkforestCommand root = null;
         if (enhanceCommand != null && enchantCommand != null && packCommand != null
-                && endCommand != null && authCommand != null) {
-            root = new DarkforestCommand(this, enhanceCommand, enchantCommand, packCommand, endCommand, authCommand);
+                && endCommand != null && authCommand != null && familyCommand != null) {
+            root = new DarkforestCommand(this, enhanceCommand, enchantCommand, packCommand, endCommand, authCommand, familyCommand);
         } else {
             warn = true;
             lines.add("일부 하위 명령어를 만들지 못해 /darkforest 는 status 만 동작합니다");
@@ -591,7 +609,7 @@ public class Darkforest extends JavaPlugin {
 
     // ------------------------------------------------------------ 내장 효과 등록
     private void registerBuiltins() {
-        // 강화 비용 종류 - 세부 설정은 costs.yml, 사용 여부는 config.yml registry.costs
+        // 강화 비용 종류 - 세부 설정은 costs.yml, 사용 여부는 registry.yml registry.costs
         EnhanceApiEngine.registerCostType(new ItemCostType(this));
         EnhanceApiEngine.registerCostType(new ExpCostType(this, ExpCostType.Unit.LEVEL));
         EnhanceApiEngine.registerCostType(new ExpCostType(this, ExpCostType.Unit.POINTS));
@@ -652,34 +670,14 @@ public class Darkforest extends JavaPlugin {
         if (netherTask != null) { netherTask.cancel(); netherTask = null; }
     }
 
-    /** Reloads the main config after merging newly introduced defaults without discarding operator values. */
+    /** Reloads config.yml and the feature-specific YAML files. */
     public void reloadManagedConfig() {
         try {
-            migrateConfigFile();
             reloadConfig();
+            ConfigFiles.loadMain(this, getConfig());
         } catch (IOException | InvalidConfigurationException e) {
-            throw new IllegalStateException("config.yml 마이그레이션 실패: " + e.getMessage(), e);
+            throw new IllegalStateException("분할 설정 파일 로드 실패: " + e.getMessage(), e);
         }
-    }
-
-    private ConfigMigrator.Result migrateConfigFile() throws IOException, InvalidConfigurationException {
-        File file = new File(getDataFolder(), "config.yml");
-        YamlConfiguration current = new YamlConfiguration();
-        current.options().parseComments(true);
-        current.load(file);
-
-        YamlConfiguration defaults;
-        try (InputStream input = getResource("config.yml")) {
-            if (input == null) throw new IOException("JAR에 기본 config.yml 이 없습니다");
-            InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8);
-            defaults = new YamlConfiguration();
-            defaults.options().parseComments(true);
-            defaults.load(reader);
-        }
-
-        ConfigMigrator.Result result = ConfigMigrator.migrate(current, defaults, CONFIG_VERSION);
-        if (result.changed()) current.save(file);
-        return result;
     }
 
     // ------------------------------------------------------------ 메시지
@@ -891,7 +889,7 @@ public class Darkforest extends JavaPlugin {
         int problems = 0;
         for (EnhanceEffect e : effects) {
             if (!e.enabled()) {
-                lines.add(label + " 비활성: " + e.id() + " (config.yml registry." + section + "." + e.id() + ")");
+                lines.add(label + " 비활성: " + e.id() + " (registry.yml registry." + section + "." + e.id() + ")");
                 continue;
             }
             on++;

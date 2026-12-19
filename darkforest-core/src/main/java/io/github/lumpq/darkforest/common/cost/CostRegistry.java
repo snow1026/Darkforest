@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * 비용 종류 등록소. 강화(enhance)와 랜덤 인챈트(enchant)가 같은 등록소를 사용하므로
  * 한 번 등록한 비용 종류(예: 외부 플러그인의 포인트)를 두 시스템 모두에서 쓸 수 있습니다.
- * 사용 여부는 config.yml 의 registry.costs.<id> 에서 설정합니다.
+ * 사용 여부는 registry.yml 의 registry.costs.<id> 에서 설정합니다.
  */
 public final class CostRegistry {
     private static final Map<String, CostType> TYPES = new LinkedHashMap<>();
@@ -37,7 +37,7 @@ public final class CostRegistry {
 
     public static void clear() { TYPES.clear(); }
 
-    /** config.yml registry.costs 에서 켜져 있는지 */
+    /** registry.yml registry.costs 에서 켜져 있는지 */
     public static boolean enabled(CostType type) {
         Plugin plugin = Common.plugin();
         FileConfiguration main = plugin.getConfig();

@@ -1,10 +1,11 @@
 # Darkforest
 
-Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스팩·디스코드 인증·접속 종료 아바타 플러그인입니다. Paper 1.21.9–1.21.11 및 26.1.1, 26.1.2, 26.2–26.4를 통합 JAR로 지원하며, 강화·인챈트 설정과 애드온용 API도 제공합니다.
+Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스팩·디스코드 인증·가문·접속 종료 아바타 플러그인입니다. Paper 1.21.9–1.21.11 및 26.1.1, 26.1.2, 26.2–26.4를 통합 JAR로 지원하며, 강화·인챈트 설정과 애드온용 API도 제공합니다.
 
 ## 목차
 - [요구 사항 및 설치](#요구-사항-및-설치)
 - [디스코드 인증](#디스코드-인증)
+- [가문 시스템](#가문-시스템)
 - [접속 종료 아바타](#접속-종료-아바타)
 - [설정 파일 전체 목록](#설정-파일-전체-목록)
 - [운영자 설정 가이드](#운영자-설정-가이드)
@@ -24,13 +25,13 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 - 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. 버전별 NMS 이름표 provider는 통합 JAR에 포함됩니다.
 - 첫 실행: JDA와 필요한 Adventure 라이브러리는 통합 플러그인 JAR에 포함됩니다. 디스코드 인증을 사용할 때는 서버의 Discord 네트워크 연결이 필요합니다.
 
-플러그인이 처음 실행되면 기본 설정을 `plugins/Darkforest/`에 생성합니다. `config.yml`은 `config-version`에 따라 새 기본 키만 기존 파일에 병합하고, 이미 설정한 값은 보존합니다. 업데이트 전 백업은 권장하지만 설정 파일을 삭제할 필요는 없습니다. 현재보다 높은 설정 버전은 자동 수정하지 않습니다. `plugin.yml`은 명령어·권한 등 빌드에 포함되는 메타데이터이며 서버 설정 파일이 아닙니다.
+플러그인이 처음 실행되면 기능별 기본 설정을 `plugins/Darkforest/`에 생성합니다. `config.yml`은 기능 스위치만 보관하며, 구버전 설정이나 데이터 파일은 새 경로로 자동 이관되지 않습니다. 업데이트 전에 백업하고, 필요한 설정값과 사용자 데이터를 새 형식·경로로 직접 옮기세요. `plugin.yml`은 명령어·권한 등 빌드에 포함되는 메타데이터이며 서버 설정 파일이 아닙니다.
 
-> **처음 설치할 때:** `auth.enabled` 기본값은 `true`이고 `auth.bypass-ops`는 `false`입니다. 따라서 미등록 OP도 접속이 거부됩니다. Discord 봇과 관리자 역할을 설정하거나, 콘솔에서 `/darkforest auth register <minecraftName> <userName>`로 관리자 계정을 먼저 등록하세요. 인증 없이 운영하려면 `auth.enabled: false`로 바꾸고 설정을 다시 읽습니다.
+> **처음 설치할 때:** `auth.yml`의 `auth.enabled` 기본값은 `true`이고 `auth.bypass-ops`는 `false`입니다. 따라서 미등록 OP도 접속이 거부됩니다. Discord 봇과 관리자 역할을 설정하거나, 콘솔에서 `/darkforest auth register <minecraftName> <userName>`로 관리자 계정을 먼저 등록하세요. 인증 없이 운영하려면 `auth.yml`에서 `auth.enabled: false`로 바꾸고 설정을 다시 읽습니다.
 
 ## 디스코드 인증
 
-디스코드에 등록된 플레이어만 접속을 허용할 수 있습니다. 인증은 `config.yml`의 `auth.enabled`로 켜고 끄며 기본값은 `true`입니다. `bypass-ops: true`이면 OP는 미등록 상태로도 접속할 수 있습니다.
+디스코드에 등록된 플레이어만 접속을 허용할 수 있습니다. 인증은 `auth.yml`의 `auth.enabled`로 켜고 끄며 기본값은 `true`입니다. `bypass-ops: true`이면 OP는 미등록 상태로도 접속할 수 있습니다.
 
 ### Discord 봇 준비
 
@@ -38,7 +39,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 2. OAuth 초대 링크에 `bot` 및 `applications.commands` scope를 포함하고 봇을 대상 서버에 초대합니다.
 3. 봇에 채널 보기·메시지 보내기 권한을 부여합니다. 닉네임 변경이나 역할 지급을 쓸 경우 `Manage Nicknames` 및 `Manage Roles` 권한도 부여합니다.
 4. 봇 역할을 변경 대상 멤버와 지급할 역할보다 위로 이동합니다. 서버 소유자의 닉네임은 봇이 바꿀 수 없습니다.
-5. 개발자 모드에서 서버 ID를 복사하고 `config.yml`의 `auth.discord.token`, `guild-id`를 설정합니다. 토큰은 비밀번호처럼 취급하고 공개 저장소나 로그에 올리지 마세요.
+5. 개발자 모드에서 서버 ID를 복사하고 `auth.yml`의 `auth.discord.token`, `guild-id`를 설정합니다. 토큰은 비밀번호처럼 취급하고 공개 저장소나 로그에 올리지 마세요.
 6. 기본 `commands.prefix: "/"`는 Discord 슬래시 명령어를 사용합니다. `!` 등 다른 접두사를 쓰면 Bot 설정의 **Message Content Intent**도 활성화해야 합니다.
 7. `/darkforest reload auth`를 실행하거나 서버를 재시작합니다. 디스코드 인증을 사용할 때는 서버가 Discord에 연결할 수 있어야 합니다.
 
@@ -46,7 +47,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 
 ### Discord 명령어
 
-기본 접두사 `/`를 사용할 때의 기본 명령입니다. 이름은 `config.yml`의 `auth.commands`에서 바꿀 수 있습니다.
+기본 접두사 `/`를 사용할 때의 기본 명령입니다. 이름은 `auth.yml`의 `auth.commands`에서 바꿀 수 있습니다.
 
 | 기본 명령어 | 권한 | 설명 |
 |---|---|---|
@@ -75,11 +76,39 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 - 기본 설정의 `auth.rename.minecraft: true`는 등록된 `userName`을 채팅 표시명·탭 목록·접속 메시지와 Bukkit 엔티티 표시 이름에 적용합니다. 마인크래프트 계정/프로필 이름 자체를 바꾸지는 않습니다. 현재 `username-pattern` 기본값은 영문·숫자·`_`·한글 2~16자이며, 표시명 변경은 해당 플레이어의 다음 접속 때 적용됩니다.
 - `auth.rename.nametag: true`는 지원 Paper 버전별 NMS provider를 사용합니다. 시작할 때 Paper API에서 Minecraft 버전을 가져와 일치하는 provider를 선택하며, 지원 버전이 아니면 매핑 기능만 시작하지 못합니다.
 - 인증된 계정은 서버 whitelist 목록에 추가되지만, 플러그인이 `server.properties`의 `white-list=true`를 자동으로 켜지는 않습니다. 등록 삭제·차단 시 whitelist 항목도 자동 제거되지 않으므로, whitelist를 강제하거나 인증을 끌 때는 필요에 따라 `/whitelist remove <minecraftName>`으로 정리하세요.
-- `plugins/Darkforest/info/users/<userName>.json`에는 Minecraft UUID/이름, 표시 이름, Discord ID·이름·닉네임, 등록 시간·등록자가 저장됩니다. `info/state.json`에는 차단·삭제 기록과 등록 정지 상태가 저장됩니다. 직접 수정한 뒤 `/darkforest reload auth`로 다시 읽고, 이 파일에는 개인 식별 정보가 있으므로 백업을 보호하세요.
+- `plugins/Darkforest/info/user/<uuid>.json`에는 Minecraft UUID/이름, 표시 이름, Discord ID·이름·닉네임, 등록 시간·등록자와 세션별 유저 평가 점수·평균이 저장됩니다. `info/state.json`에는 차단·삭제 기록과 등록 정지 상태가 저장됩니다. 기존 `info/users/` 파일은 자동으로 읽거나 옮기지 않으므로 필요한 경우 서버를 업데이트하기 전에 직접 새 형식으로 옮기세요. 이 파일에는 개인 식별 정보와 익명 평가 기록이 있으므로 백업을 보호하세요.
+
+## Discord 유저 평가
+
+`evaluation.yml`의 `evaluation.enabled`와 `auth.yml`의 `auth.enabled`를 켜고 Discord 봇을 설정하면 OP/`darkforest.admin` 또는 Discord 관리자 역할/`ADMINISTRATOR` 권한자가 `/df evaluation start` 또는 Discord `/평가시작`으로 평가를 시작할 수 있습니다. 모든 인증 등록자에게 Discord 계정을 연결해야 하며, 평가 시작 전에 `evaluation.discord.result-channel-id`에 결과를 게시할 텍스트 채널 ID를 지정하세요. 시작할 때 `유저평가` 카테고리와 인증된 Discord 계정별 비공개 읽기 전용 채널을 만들고, 평가자는 버튼으로 본인을 제외한 인증 등록자 각각의 체력·공격력·지능·예능감을 1~5점으로 평가합니다. 점수마다 평가자 UUID와 세션별 평균이 평가 대상자의 `info/user/<uuid>.json`에 저장되며, 봇 메시지는 평가자를 공개하지 않습니다. 모든 투표가 끝나면 지정한 결과 채널에 사용자별 이름·마인크래프트 이름·프로필 이미지와 항목별 평균 점수(별점)를 게시한 뒤 평가 채널과 카테고리를 삭제합니다. 카테고리·채널 이름, 결과 채널 ID, 명령 이름, 항목 이름, 메시지 양식은 `evaluation.yml`에서 바꿀 수 있습니다.
+
+## 가문 시스템
+
+가문은 `auth.enabled: true`일 때만 사용할 수 있으며, 리더와 멤버 이름은 인증 저장소의 `userName`과 대소문자 구분 없이 연결됩니다. 미등록 사용자는 가문에 넣을 수 없고, 한 인증 계정은 한 가문에만 소속될 수 있습니다. 게임 내 가문 명령은 조회를 포함해 전부 OP 또는 `darkforest.admin` 권한이 필요합니다.
+
+`family.yml`의 `family.require-membership`은 기본 `true`이며, 가문에 속하지 않은 인증 사용자의 접속을 거부합니다. 기존 사용자도 접속 전에 가문에 추가해야 합니다. `family.nether.enabled`가 켜져 있으면 가문별 Nether 월드로 포털 이동이 분리되고, `family.skin.follow-leader`는 접속 시 멤버에게 리더의 스킨을 적용합니다. `family.discord.enabled`를 켜면 가문별 비공개 카테고리·텍스트·음성 채널이 생성되고 Discord ID가 등록된 멤버에게만 권한이 부여되며, 가입 시 텍스트 채널에 알림을 보냅니다. 이름 형식과 알림 문구는 `family.yml`에서 바꿀 수 있습니다.
+
+`world.border.size`는 월드 경계의 지름이며 기본 `40000`, 중심 `(0, 0)`일 때 X/Z 좌표 `-20000`부터 `20000`까지 허용합니다. `world.compass`는 기본적으로 플레이어가 있는 월드의 `(0, 0, 0)`을 나침반 목표로 설정합니다. 설정 변경 후 `/darkforest reload world`를 실행하면 기존 월드에도 즉시 적용됩니다.
+
+| 게임 명령 | 설명 |
+|---|---|
+| `family create <familyName> [leaderName]` | 빈 가문을 만들거나 인증 사용자 한 명을 리더로 지정합니다. |
+| `family remove <familyName>` | 가문과 소속 정보를 삭제합니다. |
+| `family member <familyName> <memberName>` | 멤버를 추가합니다. 현재 리더를 지정하면 리더를 멤버로 강등합니다. |
+| `family leader <familyName> <leaderName>` | 리더가 없는 가문에만 리더를 지정합니다. |
+| `family kick <familyName> <memberName>` | 일반 멤버를 가문에서 추방합니다. 리더는 먼저 `member` 명령으로 강등해야 합니다. |
+| `family list` / `family info <familyName>` | 가문 목록과 상세 정보를 조회합니다. |
+| `family settings prefix <familyName> <MiniMessage>` | 가문 접두사를 설정합니다. `none` 또는 `-`는 접두사를 비웁니다. |
+| `family settings description <familyName> <text>` | 가문 소개를 설정합니다. |
+| `family settings max-members <familyName> <count>` | 가문별 최대 인원 한도를 지정합니다. `0`은 무제한입니다. |
+
+Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family create`, `/family create-empty`, `/family create-for-leader`, `/family member`, `/family settings` 등으로 제공됩니다. `/family settings`에서 `prefix`, `description`, `max-members`를 선택해 가문 설정을 변경할 수 있습니다. `/family create-for-leader <leadername>`은 `leadername`을 가문 이름과 리더 이름으로 사용합니다. 기존 메시지 명령 모드에서는 `가문 생성 <leaderName>` 및 `가문 설정 접두사 <familyName> <MiniMessage>`처럼 설정된 명령 접두사와 함께 사용할 수 있습니다. Discord의 모든 가문 명령은 `auth.discord.admin-role-ids`에 등록된 역할 또는 `ADMINISTRATOR` 권한이 필요합니다.
+
+`family.yml`의 `family` 섹션에서 시스템 사용 여부, 전역 기본 인원 제한, 새 가문의 접두사·소개·인원 제한, 표시 형식을 설정할 수 있습니다. `default-max-members: -1`은 `max-members`를 상속하고 `0`은 무제한입니다. `display-format`은 `<prefix>`와 `<name>`을 지원하는 MiniMessage 형식입니다. 가문별 실제 리더·멤버·설정 데이터는 기존 저장 형식에 따라 `plugins/Darkforest/family/<familyName>.json`에 보존됩니다. 가문 접두사는 인증 이름 변경이 적용되는 채팅·탭 목록·접속 메시지에 함께 표시됩니다. 설정 파일이나 JSON 데이터를 직접 수정한 뒤에는 `/darkforest reload family`를 실행하세요.
 
 ## 접속 종료 아바타
 
-등록된 플레이어가 나가면 인벤토리와 체력, 스킨 프로필을 저장하고 같은 스킨의 네이티브 Mannequin 엔티티를 남깁니다. `config.yml`의 `avatar.pose`로 `SLEEPING` 등 마네킹 자세를 설정할 수 있으며, Discord 인증을 사용하지 않는 서버는 `registered-only: false`로 설정할 수 있습니다.
+등록된 플레이어가 나가면 인벤토리와 체력, 스킨 프로필을 저장하고 같은 스킨의 네이티브 Mannequin 엔티티를 남깁니다. `avatar.yml`의 `avatar.pose`로 `SLEEPING` 등 마네킹 자세를 설정할 수 있으며, Discord 인증을 사용하지 않는 서버는 `registered-only: false`로 설정할 수 있습니다.
 
 - 주인이 다시 접속하면 아바타가 제거되고 저장된 상태가 복구됩니다. 서버 재시작 후에도 저장 데이터로 아바타를 복구합니다.
 - 아바타는 공격받아 죽을 수 있으며, `death.kill-on-join`이 켜져 있으면 주인은 다음 접속 때 사망 처리됩니다. 드롭 위치와 `keepInventory` 게임 규칙 적용 여부도 `death`에서 설정합니다.
@@ -87,7 +116,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 - `gui.restrict-armor-slot`은 방어구 위치를 제한하고, `gui.binding-curse`는 귀속 저주 아이템을 잠급니다. `hitbox` 설정으로 누운 자세에서 공격 판정을 보조할 수 있습니다.
 - 청크를 계속 유지하는 `keep-chunk-loaded: true`는 인원이 많은 서버에서 부하를 높일 수 있습니다. 운영 상황에 맞게 조정하세요.
 
-아바타 저장 경로는 `plugins/Darkforest/info/avatars/<uuid>.json`입니다. 이 파일에는 오프라인 중인 플레이어 인벤토리 원본이 있으므로 임의로 지우거나 편집하지 마세요. 데이터가 손상된 경우 해당 플레이어의 접속이 차단될 수 있으며, 복구 후 `/darkforest reload avatar`를 실행합니다. 플러그인을 제거하기 전에 각 아바타 주인이 한 번 접속해 저장 상태를 복구하도록 하세요.
+아바타 설정은 `avatar.yml`, 저장 경로는 `plugins/Darkforest/info/avatars/<uuid>.json`입니다. 이 파일에는 오프라인 중인 플레이어 인벤토리 원본이 있으므로 임의로 지우거나 편집하지 마세요. 데이터가 손상된 경우 해당 플레이어의 접속이 차단될 수 있으며, 복구 후 `/darkforest reload avatar`를 실행합니다. 플러그인을 제거하기 전에 각 아바타 주인이 한 번 접속해 저장 상태를 복구하도록 하세요.
 
 ## 설정 파일 전체 목록
 
@@ -95,16 +124,34 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 
 | 서버 파일 | 조정 대상 |
 |---|---|
-| `config.yml` | 강화·랜덤 인챈트 on/off, 효과 등록, 엔드 일정·드래곤·엔드시티, 네더 화염, 워든 드롭, Discord 인증, 접속 종료 아바타, 게임룰 |
-| `common.yml` | 강화·랜덤 인챈트 공통 파티클 on/off·표시 위치, 아이템 hover, 공통 소리와 비용 lore |
-| `enhance/enhance.yml` | 강화 최대 단계·확률, 능력치 안전망 검사 주기, 월드 제한, 최대 단계 연출, 아이템 lore, 강화 미리보기, GUI와 결과 메시지 |
-| `enhance/items.yml` | 강화 가능한 재료 패턴·그룹과 그룹별 단계·확률 재정의 |
-| `costs.yml` | 단계·그룹별 강화 비용, 환급률, 커스텀 재료, 보호 아이템과 적용 단계 |
-| `enchant/enchant.yml` | 랜덤 인챈트 대상·가중치·레벨, 슬롯 증가, 저주, 굴리기·고정·해제 비용, GUI와 lore |
+| `config.yml` | 강화·랜덤 인챈트 전체 사용 여부와 디버그 로그 |
+| `world.yml` | 월드 경계 크기·중심 좌표와 나침반 목표 좌표 |
+| `registry.yml` | 강화 능력치·특수 능력·비용 타입 등록 및 활성화 |
+| `enhance/logging.yml` | 강화 결과 로그 저장·순환 |
+| `end.yml` | 엔드 일정·드래곤·폐쇄·엔드시티·구조물 전리품 및 관련 메시지 |
+| `nether.yml` | 네더 화염과 워든 드롭 |
+| `auth.yml` | Discord 인증·봇·명령·메시지 설정 |
+| `family.yml` | 가문 기능·접속 제한·네더·스킨·Discord 공간 설정 |
+| `evaluation.yml` | 유저 평가 채널·항목·메시지 설정 |
+| `avatar.yml` | 접속 종료 아바타와 인벤토리 GUI 설정 |
+| `gamerules.yml` | 게임룰 적용과 탭 목록 핑 표시 |
+| `feedback.yml` | 공용 파티클 활성화·표시 위치, 아이템 hover 및 공용 소리 |
+| `items.yml` | 사용자 정의 아이템과 강화 장비 그룹 정의 |
+| `costs.yml` | 강화 및 인챈트 비용·증가 규칙, 환급·보호 설정, 공용 비용 표시 형식 |
+| `enhance/enhance.yml` | 강화 최대 단계·확률·월드 제한·능력치 안전망·최대 단계 연출 |
+| `enhance/presentation.yml` | 강화 단계 표시, 아이템 lore, 미리보기 |
+| `enhance/gui.yml` | 강화 GUI 레이아웃과 버튼 |
+| `enhance/feedback.yml` | 강화 결과 메시지·사운드·파티클 |
+| `enchant/enchant.yml` | 랜덤 인챈트 후보·가중치·레벨·슬롯·저주·고정 기능 |
+| `enchant/display.yml` | 인챈트 표시와 아이템 lore |
+| `enchant/gui.yml` | 인챈트·고정 GUI 레이아웃 |
+| `enchant/feedback.yml` | 인챈트 결과 메시지·사운드·파티클 |
 | `enhance/attributes/*.yml` (7개) | `attack-speed`, `damage-boost`, `mining-efficiency`, `projectile-count`, `max-health`, `armor`, `move-speed` 능력치와 그룹별 값 |
 | `enhance/skills/*.yml` (14개) | `invulnerability-ignore`, `shield-delete`, `shield-break`, `armor-ignore`, `stun`, `double-drop`, `auto-pickup`, `thunder-strike`, `damage-immunity`, `damage-reduction`, `thorns`, `double-jump`, `unbreakable`, `life-steal` |
 | `pack.yml` | 리소스팩 생성 형식, 원본 에셋 변환, zip 출력, 플레이어 전송 및 내장 호스팅 |
 | `plugin.yml` | 플러그인 메타데이터, 루트 명령어·별칭·기본 권한 (서버 설정용이 아님) |
+
+강화와 인챈트 비용은 하나의 `costs.yml`에서 관리하며, 커스텀 아이템은 `items.yml`에서 정의해 두 기능과 전리품에서 공용으로 참조합니다. 구버전 설정을 새 구조로 자동 이관하거나 병합하지 않으므로, 필요한 값은 업데이트 전에 해당 기능별 파일로 직접 옮기세요.
 
 `plugins/Darkforest/`의 `data.yml`, `info/`, `enhance/enhance-log.txt`, `pack/build/`, `pack/registry.yml`은 실행 중 생성·갱신되는 데이터입니다. `data.yml`에는 드래곤 처치에 따른 엔드 폐쇄 상태가, `info/`에는 인증 및 아바타 저장 데이터가 들어갑니다. `pack/registry.yml`은 글리프 코드포인트 배정 기록이므로 직접 삭제하지 마세요.
 
@@ -114,12 +161,16 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 
 | 파일/기능 | 기본 동작 |
 |---|---|
-| `config.yml` | `enhance.enabled: true`, `enchant.enabled: true`, `debug: false`; 엔드는 서울 시간 매일 19:00부터 2시간 열림, 드래곤 체력 400·근접 피해 15; 네더 화염 규칙과 워든 드롭 활성화(드롭 확률 1%, 3시간 화염 저항); Discord 인증 활성화(OP 우회 꺼짐, `userName` 사용·게임 표시명·Discord 닉네임 변경 켜짐); 아바타 활성화(등록자만, 청크 유지); `keep-inventory: false`, `spawn-phantoms: false`, 탭 핑 표시 활성화. 인증을 쓰지 않을 때는 `auth.enabled: false`로 바꾸세요. |
-| `common.yml` | 파티클/번개 연출은 꺼짐(`effects.enabled: false`), 아이템 hover 정보는 켜짐, 기본 선택 소리는 `ui.button.click`. |
-| `enhance/enhance.yml` | 최대 10강, `on-fail` 확률 모드, 장비 전체 안전망 검사는 20틱마다(장비 변경 이벤트는 다음 틱 반영), 강화 모루 GUI 활성화. 1~5강 성공 확률은 100/90/80/70/60%, 6~10강은 50%; 6강부터 파괴 확률이 있으며 7~10강은 파괴되지 않은 실패가 단계 하락으로 처리됩니다. |
-| `enhance/items.yml` | 검·창·도끼·도구·활/쇠뇌·방어구·겉날개·말/앵무조개 갑옷 등 17개 재료 그룹. 별도 `enabled`, `max-level`, `chances`를 지정하지 않은 그룹은 공통 설정을 따릅니다. |
-| `costs.yml` | 강화 비용은 1~10강 모두 무료, 환급은 0%; 강화석/보호석 정의가 포함되지만 보호 기능은 꺼져 있습니다. 돈 비용은 Vault 연동이 없으면 사용할 수 없습니다. |
-| `enchant/enchant.yml` | 책을 제외한 모든 재료가 대상, 슬롯은 1개에서 최대 8개, 슬롯 성장 확률은 고정 10%; 인챈트 가중치는 동일하고 레벨은 균등 무작위. 저주별 확률 0.1%, 굴리기는 청금석 1개+경험치 레벨 1, 고정은 5레벨부터 시작해 고정 횟수마다 2배, 해제는 비활성화. |
+| `config.yml` | `enhance.enabled: true`, `enchant.enabled: true`, `debug: false`만 관리합니다. |
+| `end.yml` | 엔드는 서울 시간 매일 09:00부터 2시간 열리고, 드래곤 체력은 400·근접 피해는 15입니다. |
+| `auth.yml` | Discord 인증 활성화, OP 우회 비활성화, `userName` 사용 및 게임 표시명·Discord 닉네임 변경 활성화입니다. |
+| `avatar.yml` | 아바타 활성화, 등록자만 생성, 청크 유지 활성화입니다. |
+| `gamerules.yml` | `keep-inventory`와 팬텀 소환은 꺼지고 탭 핑 표시는 켜져 있습니다. |
+| `feedback.yml` | 공용 파티클은 꺼지고 아이템 hover와 선택 클릭 소리는 켜져 있습니다. |
+| `enhance/enhance.yml` | 최대 10강, `on-fail` 확률 모드, 안전망 검사는 20틱마다입니다. 1~5강 성공 확률은 100/90/80/70/60%, 6~10강은 50%입니다. |
+| `items.yml` | 검·창·도끼·도구·활/쇠뇌·방어구·겉날개·말/앵무조개 갑옷 등 17개 강화 그룹과 마법가루·강화석·보호석 정의입니다. |
+| `costs.yml` | 강화 시도는 강화석 1개, 환급률은 0%, 보호 기능은 꺼져 있습니다. 인챈트 굴리기와 고정은 마법가루를 사용하며 고정 비용은 횟수마다 2배, 고정 해제는 비활성화입니다. |
+| `enchant/enchant.yml` | 책을 제외한 모든 재료가 대상, 슬롯은 1개에서 최대 8개, 저주별 확률은 0.1%, 일반 인챈트 가중치는 동일하고 레벨은 균등 무작위입니다. |
 | `pack.yml` | 리소스팩 생성과 시작/리로드 시 빌드는 켜짐. `mcmeta` 포맷 기본 범위는 선택된 Paper 버전의 adapter가 정하며, 접속 시 자동 전송과 내장 HTTP 호스팅은 꺼져 있습니다. |
 
 강화 능력치의 기본 최대 단계 수치는 다음과 같습니다. 각 파일의 `targets`에서 그룹·단계·수치를 바꾸거나 `levels`로 단계별 값을 지정할 수 있습니다.
@@ -152,30 +203,30 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 모든 개별 YAML의 옵션 주석에는 필드별 허용값과 기본값이 들어 있습니다. 전체 설정은 한꺼번에 덮어쓰지 말고 필요한 키만 수정하세요.
 
 ### 설정 반영과 기본값
-- `/darkforest reload` 또는 `/darkforest reload all`: 공통 설정, 강화, 랜덤 인챈트, 리소스팩, 엔드/네더, Discord 인증, 아바타, 게임룰 설정을 다시 읽습니다.
+- `/darkforest reload` 또는 `/darkforest reload all`: 공용 피드백·비용·아이템과 강화, 랜덤 인챈트, 리소스팩, 엔드/네더, 인증, 아바타, 게임룰 설정을 다시 읽습니다.
 - `/darkforest reload enhance`: 강화 설정, 아이템 그룹, 효과, 비용을 다시 읽습니다.
 - `/darkforest reload enchant`: 랜덤 인챈트 설정과 활성 아이템 상태를 다시 읽습니다.
 - `/darkforest reload pack`: 리소스팩 설정을 다시 읽습니다.
-- `/darkforest reload end`: `config.yml`의 엔드/네더 설정을 다시 읽고 관련 반복 작업을 재시작합니다.
+- `/darkforest reload end`: `end.yml`과 `nether.yml` 설정을 다시 읽고 관련 반복 작업을 재시작합니다.
 - `/darkforest reload auth`: 인증 설정과 등록 파일을 다시 읽고 디스코드 봇을 재시작합니다.
-- `/darkforest reload avatar`: `config.yml`의 아바타 설정을 다시 읽고 아바타를 다시 소환합니다.
-- `/darkforest reload gamerule`: `config.yml`을 다시 읽고 설정한 게임룰을 적용합니다.
+- `/darkforest reload avatar`: `avatar.yml` 설정을 다시 읽고 아바타를 다시 소환합니다.
+- `/darkforest reload gamerule`: `gamerules.yml`을 다시 읽고 설정한 게임룰을 적용합니다.
 - `enhance/enhance.yml`의 `stats.tick-interval`은 외부 플러그인이 직접 바꾼 장비 상태를 찾는 안전망 주기입니다. 일반 장비 변경은 이벤트 후 다음 틱에 반영되며 `/darkforest reload enhance` 후 주기 변경도 적용됩니다.
-- `config.yml`에 새 키가 추가되면 다음 시작 또는 설정 리로드 때 자동으로 병합됩니다. 현재 사용 중인 값을 덮어쓰지 않으며 `config-version`을 플러그인보다 높게 설정한 경우에는 파일을 건드리지 않습니다. 다른 데이터 파일은 삭제하지 말고 필요한 키만 수정하세요.
-- `logging.enhance-results`를 켜면 `logging.max-size-mb`(기본 10MB)와 `logging.max-files`(기본 5개)에 따라 강화 기록이 회전합니다. `pack.yml host`는 공개 HTTP 포트를 열므로 방화벽에서 필요한 포트만 허용하고 `max-pack-size-mb`를 서버 리소스에 맞춰 설정하세요.
+- 기능별 설정 파일은 누락 시 JAR의 기본 파일로 생성됩니다. 구 설정 파일과 사용자 데이터는 자동 이관되지 않으므로, 필요한 값을 직접 옮기고 기존 파일은 백업 후 수동으로 정리하세요.
+- `enhance/logging.yml`의 `logging.enhance-results`를 켜면 `logging.max-size-mb`(기본 10MB)와 `logging.max-files`(기본 5개)에 따라 강화 기록이 회전합니다. `pack.yml host`는 공개 HTTP 포트를 열므로 방화벽에서 필요한 포트만 허용하고 `max-pack-size-mb`를 서버 리소스에 맞춰 설정하세요.
 - `plugin.yml`의 명령어/권한 변경은 플러그인 재빌드와 서버 재시작이 필요합니다.
 
 ### YAML 작성 규칙
 - 들여쓰기는 공백을 사용하고 같은 계층의 들여쓰기 폭을 일관되게 유지합니다. 탭 문자로 들여쓰지 마세요.
 - 시간은 `1d2h30m10s` 형식이며, 숫자만 쓰면 초입니다. 시각과 날짜는 YAML이 숫자로 오해하지 않도록 따옴표로 감싸세요. 예: `"19:00:00"`, `"2026-12-25 20:00:00"`.
 - 플레이어에게 표시되는 대부분의 문구는 MiniMessage를 사용합니다. 예: `"<gold>강화 성공</gold>"`; 꺾쇠 괄호를 일반 문자로 표시하려면 MiniMessage escaping 규칙을 따르세요.
-- 아이템 재료명은 Bukkit `Material` 이름(예: `DIAMOND_SWORD`), 그룹명은 `enhance/items.yml`의 키를 사용합니다. 그룹 키를 상세 효과/비용 YAML에서 잘못 쓰면 효과가 적용되지 않거나 로그 경고가 발생할 수 있습니다.
+- 아이템 재료명은 Bukkit `Material` 이름(예: `DIAMOND_SWORD`), 그룹명은 `items.yml`의 `groups` 키를 사용합니다. 그룹 키를 상세 효과/비용 YAML에서 잘못 쓰면 효과가 적용되지 않거나 로그 경고가 발생할 수 있습니다.
 - 숫자 확률은 퍼센트 단위로 적고, 효과별 `levels`를 지정하면 `total` 기반 직선 증가보다 단계별 값이 우선합니다.
 
 ## 운영자 설정 가이드
 
 ### 강화 대상·단계·확률
-`enhance/items.yml`의 그룹 키(예: `sword`)는 다른 효과 YAML의 `targets`와 `costs.yml`의 `groups`에서 공통으로 참조합니다. `match`는 재료명 패턴이며 `*`는 임의 문자열, `exclude`는 그룹에서 제외할 패턴입니다. 예를 들어 `"*_SWORD"`는 모든 검, `"WOODEN_*"`은 나무 도구입니다. 특정 그룹에서만 최대 단계를 바꾸거나 확률을 다르게 하려면 해당 그룹에 `max-level`과 `chances`를 지정합니다.
+`items.yml`의 `groups` 키(예: `sword`)는 다른 효과 YAML의 `targets`와 `costs.yml`의 `enhance.costs.groups`에서 공통으로 참조합니다. `match`는 재료명 패턴이며 `*`는 임의 문자열, `exclude`는 그룹에서 제외할 패턴입니다. 예를 들어 `"*_SWORD"`는 모든 검, `"WOODEN_*"`은 나무 도구입니다. 특정 그룹에서만 최대 단계를 바꾸거나 확률을 다르게 하려면 해당 그룹에 `max-level`과 `chances`를 지정합니다.
 
 `enhance/enhance.yml`의 `chances` 키는 시도 후 도달할 목표 강화 단계입니다. `"7"`은 6강에서 7강으로 시도하는 확률이며 `"1-5"`처럼 구간을 쓸 수 있습니다.
 
@@ -187,7 +238,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 그룹별 확률 값은 기본 `enhance.yml` 확률을 덮어씁니다. 확률 합계가 의도와 다르게 보이지 않도록 `/darkforest enhance info`와 GUI 미리보기로 실제 적용 값을 확인하세요.
 
 ### 능력치와 특수 능력
-효과 YAML의 `targets` 아래에서 `items.yml` 그룹에 효과를 지정합니다. 공통 필드는 다음과 같습니다.
+효과 YAML의 `targets` 아래에서 `items.yml`의 `groups`에 정의한 그룹을 지정합니다. 공통 필드는 다음과 같습니다.
 
 | 키 | 설명 |
 |---|---|
@@ -200,7 +251,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 | `slots` | 적용 장착 칸을 지정합니다. 예: `[HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, BODY]`. 생략하면 재료의 기본 장착 위치에 적용됩니다. |
 | `lore` | 해당 효과 또는 대상 그룹에만 표시 이름·단위·숫자 형식·줄 설명을 덮어씁니다. |
 
-능력치의 `mode`는 `percent`(기본 attribute 값에 비례해 증가) 또는 `flat`(수치를 그대로 더함)입니다. 특수 효과별 추가 키와 적용 방식을 포함한 예제는 각각의 `enhance/attributes/*.yml` 및 `enhance/skills/*.yml` 주석을 참고하세요. `config.yml`의 `registry.stats`, `registry.skills`에서 ID별로 효과를 끌 수 있습니다.
+능력치의 `mode`는 `percent`(기본 attribute 값에 비례해 증가) 또는 `flat`(수치를 그대로 더함)입니다. 특수 효과별 추가 키와 적용 방식을 포함한 예제는 각각의 `enhance/attributes/*.yml` 및 `enhance/skills/*.yml` 주석을 참고하세요. `registry.yml`의 `registry.stats`, `registry.skills`에서 ID별로 효과를 끌 수 있습니다.
 
 기본 설정의 최대 단계 기준 효과 예시는 아래와 같습니다. 실제 값과 그룹 연결은 모두 각 상세 YAML에서 변경할 수 있습니다.
 
@@ -221,7 +272,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 | 말/앵무조개 갑옷 | 방어력 +10 | 받는 피해 25% 감소 |
 
 ### 비용·커스텀 아이템·보호석
-`costs.yml`의 내장 비용 타입은 `item`, `exp-level`, `exp-points`, `food`, `health`, `money`입니다. `money`는 Vault 경제 연동이 있어야 실제 사용할 수 있습니다. `items:` 아래 커스텀 아이템을 정의한 뒤 비용이나 보호석에서 해당 ID를 참조하고, `/darkforest enhance give <플레이어> <id> [수량]`으로 지급할 수 있습니다.
+`costs.yml`의 내장 비용 타입은 `item`, `exp-level`, `exp-points`, `food`, `health`, `money`입니다. `money`는 Vault 경제 연동이 있어야 실제 사용할 수 있습니다. `items.yml`의 `custom:` 아래 커스텀 아이템을 정의한 뒤 `costs.yml`에서 ID를 참조하고, `/darkforest enhance give <플레이어> <id> [수량]`으로 지급할 수 있습니다.
 
 비용 단계 키는 목표 강화 단계이며, 항목이 없으면 비용이 없습니다. `default`에 전역 비용을 넣고 `groups` 아래 그룹별 비용으로 덮어쓸 수 있습니다. `refund`는 결과별 환급률(0~100%)입니다. `protections`는 파괴/하락 결과 때 보호 아이템을 소모해 결과를 단계 유지 실패로 바꿉니다. 해당 기능의 재료 비교 기준(`match`), 적용 단계(`levels`), 그룹(`groups`)을 주석과 함께 조정하세요.
 
@@ -235,8 +286,8 @@ GUI의 `rows`는 1~6, `target-slot`과 각 GUI 아이템 `slot`은 0부터 시�
 강화 GUI에서 클릭과 드래그는 모두 취소되며, 아이템 이동·shift-click·핫바 스왑으로 강화 재료를 복제하거나 빼낼 수 없습니다. `EnhanceEvent`는 비용 차감 전에 발생하므로 취소하면 비용과 아이템이 바뀌지 않습니다. 시도 처리는 동기 이벤트 안에서 끝나고 GUI를 닫아도 작업이 중간에 남지 않지만, 프로세스 강제 종료나 디스크 손상까지 비용·인벤토리 저장의 원자성을 보장하는 트랜잭션은 아닙니다. `EnhancedEvent`는 결과 반영 이후 발행되며 취소용 이벤트가 아닙니다.
 
 ### 엔드·네더·리소스팩
-- `config.yml`의 엔드 스케줄은 `FIXED`, `DAILY`, `WEEKLY`, `MONTHLY`를 지원합니다. 하나라도 현재 열려 있는 스케줄이 있으면 엔드가 열립니다. `end-access.enabled: false` 또는 유효 스케줄이 없으면 일정 제한 없이 열립니다. 단, 드래곤 처치로 저장된 폐쇄 상태는 별도이며 `/darkforest end reopen`으로 해제해야 합니다. 시간대는 `timezone`으로 지정합니다.
-- `config.yml`의 `dragon`에서 체력, 근접 공격 피해, 브레스, 번개·졸개·포효·운석 스킬을 조정하고, `end-close`에서 드래곤 처치 후 엔드 폐쇄 시점을 설정합니다. `end-city`, `nether-fire`, `warden-drop`도 같은 파일에서 관리합니다.
+- `end.yml`의 엔드 스케줄은 `FIXED`, `DAILY`, `WEEKLY`, `MONTHLY`를 지원합니다. 하나라도 현재 열려 있는 스케줄이 있으면 엔드가 열립니다. `end-access.enabled: false` 또는 유효 스케줄이 없으면 일정 제한 없이 열립니다. 단, 드래곤 처치로 저장된 폐쇄 상태는 별도이며 `/darkforest end reopen`으로 해제해야 합니다. 시간대는 `timezone`으로 지정합니다.
+- `end.yml`의 `dragon`에서 체력, 근접 공격 피해, 브레스, 번개·졸개·포효·운석 스킬을 조정하고, `end-close`에서 드래곤 처치 후 엔드 폐쇄 시점을 설정합니다. `end-city`와 전리품도 이 파일에서, `nether-fire`와 `warden-drop`은 `nether.yml`에서 관리합니다.
 - 리소스팩 원본은 `plugins/Darkforest/pack/`에 둡니다. 경로 첫 폴더가 `pack.yml`의 `types` 키와 연결됩니다. 예: `pack/ui/enhance/classic.png` → `type: ui`, `path: enhance/classic`.
 - `/darkforest pack sample`로 예제 에셋을 만들고, `/darkforest pack build`로 zip을 생성합니다. 플레이어에게 보내려면 외부 URL을 설정하거나 `pack.yml`의 내장 `host`를 켜고, `send.enabled`로 자동 전송을 설정합니다. 내장 서버는 설정된 ZIP 파일 하나의 정확한 파일명 경로만 `GET`/`HEAD`로 제공하고, 요청 대기열·동시 작업 수·최대 파일 크기를 제한하며 SHA-1/ETag 응답 헤더를 보냅니다. 인증/TLS 기능은 없으므로 인터넷에 공개하는 경우 전용 포트만 방화벽에서 허용하고 공개 URL·용량 제한을 확인하세요.
 
@@ -402,7 +453,7 @@ targets:
     total: 15
 ```
 
-직접 구현한 능력치도 기본 능력치와 똑같이 `config.yml`의 `registry.stats.addon-damage-reduction`으로 켜고 끌 수 있으며, `enhance/enhance.yml`의 능력치 로어 순서·표시 설정을 따릅니다. 단계별 값은 `targets`의 `total` 또는 `levels`로 설정하고, `Active`에서 단계별 계산값과 `Binding` 설정을 읽을 수 있습니다. 애드온이 비활성화되면 등록한 핸들러와 효과는 자동 해제됩니다.
+직접 구현한 능력치도 기본 능력치와 똑같이 `registry.yml`의 `registry.stats.addon-damage-reduction`으로 켜고 끌 수 있으며, `enhance/presentation.yml`의 능력치 로어 순서·표시 설정을 따릅니다. 단계별 값은 `targets`의 `total` 또는 `levels`로 설정하고, `Active`에서 단계별 계산값과 `Binding` 설정을 읽을 수 있습니다. 애드온이 비활성화되면 등록한 핸들러와 효과는 자동 해제됩니다.
 
 ### 사용자 정의 특수 능력
 

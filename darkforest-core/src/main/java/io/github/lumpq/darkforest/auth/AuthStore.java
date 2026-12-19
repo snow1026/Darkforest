@@ -9,12 +9,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.logging.Logger;
 
 /**
  * 등록 정보 저장소.
- *  plugins/Darkforest/info/users/<userName>.json : 등록된 사용자 1명당 파일 1개
+ *  plugins/Darkforest/info/user/<uuid>.json      : 등록된 사용자 1명당 파일 1개
  *  plugins/Darkforest/info/state.json            : 차단 목록, 삭제 기록, 등록 정지 여부
  */
 public final class AuthStore {
@@ -33,7 +34,7 @@ public final class AuthStore {
     private boolean broken;
 
     public AuthStore(File dataFolder, Logger logger) {
-        this.usersDir = dataFolder.toPath().resolve("info").resolve("users");
+        this.usersDir = dataFolder.toPath().resolve("info").resolve("user");
         this.stateFile = dataFolder.toPath().resolve("info").resolve("state.json");
         this.logger = logger;
     }
@@ -127,7 +128,8 @@ public final class AuthStore {
 
     public synchronized void save(AuthUser user) throws IOException {
         checkWritable();
-        write(usersDir.resolve(user.userName() + ".json"), gson.toJson(user));
+        user.uniqueId();
+        write(userPath(user), gson.toJson(user));
         users.put(key(user.userName()), user);
     }
 
@@ -138,9 +140,25 @@ public final class AuthStore {
         if (user == null) return null;
         state.deleted.put(key(userName), user);
         saveState();
-        Files.deleteIfExists(usersDir.resolve(user.userName() + ".json"));
+        Files.deleteIfExists(userPath(user));
         users.remove(key(userName));
         return user;
+    }
+
+    public synchronized AuthUser recordEvaluation(UUID targetUuid, UUID evaluatorUuid, String sessionId,
+                                                  String criterion, int score) throws IOException {
+        checkWritable();
+        if (targetUuid.equals(evaluatorUuid)) throw new IllegalArgumentException("자기 자신은 평가할 수 없습니다.");
+        if (sessionId == null || sessionId.isBlank()) throw new IllegalArgumentException("평가 세션이 올바르지 않습니다.");
+        if (criterion == null || !criterion.matches("[a-z0-9_-]+")) throw new IllegalArgumentException("평가 항목이 올바르지 않습니다.");
+        if (score < 1 || score > 5) throw new IllegalArgumentException("점수는 1~5점만 입력할 수 있습니다.");
+        if (byUuid(evaluatorUuid) == null) throw new IllegalArgumentException("평가자가 인증 사용자로 등록되어 있지 않습니다.");
+        AuthUser target = byUuid(targetUuid);
+        if (target == null) throw new IllegalArgumentException("평가 대상이 인증 사용자로 등록되어 있지 않습니다.");
+        AuthUser updated = target.withEvaluation(sessionId, evaluatorUuid.toString(), criterion, score,
+                OffsetDateTime.now().toString());
+        save(updated);
+        return updated;
     }
 
     /** 현재 등록자 또는 삭제 기록을 차단. 기록이 없으면 이름만 차단합니다. */
@@ -167,6 +185,10 @@ public final class AuthStore {
 
     private void saveState() throws IOException {
         write(stateFile, gson.toJson(state));
+    }
+
+    private Path userPath(AuthUser user) {
+        return usersDir.resolve(user.uniqueId() + ".json");
     }
 
     private static void write(Path path, String text) throws IOException {

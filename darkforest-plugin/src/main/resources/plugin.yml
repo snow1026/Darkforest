@@ -15,13 +15,13 @@ softdepend: [ Vault ]
 
 commands:
   darkforest:
-    description: 다크포레스트 명령어 (reload, enhance, enchant, pack, end, auth)
-    usage: /<command> <reload|enhance|enchant|pack|end|auth>
+    description: 다크포레스트 명령어 (reload, enhance, enchant, pack, end, auth, family, evaluation)
+    usage: /<command> <reload|enhance|enchant|pack|end|auth|family|evaluation>
     aliases: [ df ]
 
 permissions:
   darkforest.admin:
-    description: 설정 리로드, 아이템 지급, 강화 단계 변경 등 관리 명령어
+    description: 설정 리로드, 아이템 지급, 강화·가문·유저 평가 관리 명령어
     default: op
   darkforest.use:
     description: /darkforest enhance open 으로 강화 GUI 열기

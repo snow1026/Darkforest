@@ -1,0 +1,50 @@
+# 모든 기능에서 공유하는 사용자 정의 아이템
+# 이미 지급한 아이템의 id, custom-model-data, item-model, match 는 바꾸지 않는 것을 권장합니다.
+custom:
+  enchant-dust:
+    material: GLOWSTONE_DUST
+    name: "<yellow>마법가루"
+    lore:
+      - "<gray>장비에 인챈트를 할 때 사용합니다."
+    custom-model-data: 1001
+    glow: true
+    match: [material, custom-model-data]
+    pack: { type: item, path: enchant/enchant_dust }
+  enhance-stone:
+    material: PRISMARINE_SHARD
+    name: "<aqua>강화석"
+    lore:
+      - "<gray>장비를 강화할 때 사용합니다."
+    custom-model-data: 1001
+    glow: true
+    match: [material, custom-model-data]
+    pack: { type: item, path: enhance/enhance_stone }
+  protect-stone:
+    material: AMETHYST_SHARD
+    name: "<light_purple>보호석"
+    lore:
+      - "<gray>강화 실패로 인한 파괴/하락을 한 번 막아줍니다."
+    custom-model-data: 1002
+    glow: true
+    match: [material, custom-model-data]
+
+# 강화 가능한 장비 그룹. 효과 YAML과 costs.yml 의 그룹별 비용에서 참조합니다.
+groups:
+  sword:          { match: ["*_SWORD"] }
+  spear:          { match: ["*_SPEAR"] }
+  axe:            { match: ["*_AXE"] }
+  pickaxe:        { match: ["*_PICKAXE"] }
+  shovel:         { match: ["*_SHOVEL"] }
+  hoe:            { match: ["*_HOE"] }
+  trident:        { match: [TRIDENT] }
+  mace:           { match: [MACE] }
+  bow:            { match: [BOW] }
+  crossbow:       { match: [CROSSBOW] }
+  helmet:         { match: ["*_HELMET"] }
+  chestplate:     { match: ["*_CHESTPLATE"] }
+  leggings:       { match: ["*_LEGGINGS"] }
+  boots:          { match: ["*_BOOTS"] }
+  horse-armor:    { match: ["*_HORSE_ARMOR"] }
+  nautilus-armor: { match: ["*_NAUTILUS_ARMOR"] }
+  elytra:
+    match: [ELYTRA]

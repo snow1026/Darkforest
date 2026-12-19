@@ -20,7 +20,7 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.*;
 import java.util.logging.Logger;
 
-/** costs.yml 의 items: 섹션. 커스텀 아이템 정의, 비용으로 인정할 아이템 판별, 지급/차감/생성 */
+/** items.yml 의 custom: 섹션. 커스텀 아이템 정의, 비용으로 인정할 아이템 판별, 지급/차감/생성 */
 public final class CustomItems implements CostItems {
     public static final CustomItems EMPTY = new CustomItems(Map.of());
 
