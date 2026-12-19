@@ -30,7 +30,14 @@ public final class CustomItems implements CostItems {
 
     private CustomItems(Map<String, Def> defs) { this.defs = defs; }
 
-    @Override public Def get(String id) { return defs.get(id); }
+    @Override public Def get(String id) { return findById(defs, id); }
+
+    static Def findById(Map<String, Def> defs, String id) {
+        if (id == null) return null;
+        Def exact = defs.get(id);
+        if (exact != null) return exact;
+        return defs.get(id.replace('_', '-'));
+    }
 
     @Override public Collection<String> ids() { return Collections.unmodifiableSet(defs.keySet()); }
 
