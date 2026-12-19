@@ -92,12 +92,12 @@ public final class Enchant {
 
     public static boolean isCurse(String key) { return cfg.curses().isCurse(key); }
 
-    /** 이 아이템을 랜덤 인챈트할 수 있는지 (재질 규칙 + 붙일 수 있는 인챈트가 하나라도 있음) */
+    /** 이 아이템을 랜덤 인챈트할 수 있는지 (재질 규칙 + 활성화된 인챈트가 하나 이상 있음) */
     public static boolean isEnchantable(ItemStack item) {
         if (item == null || item.getType().isAir() || !cfg.items().matches(item.getType())) return false;
         for (Enchantment e : enchantments()) {
             String k = keyOf(e);
-            if (cfg.rule(k).enabled() && PaperAdapters.current().enchant().canEnchantItem(e, item)) return true;
+            if (cfg.rule(k).enabled()) return true;
         }
         return false;
     }
@@ -238,7 +238,7 @@ public final class Enchant {
             List<Enchantment> pool = new ArrayList<>();
             for (Enchantment e : enchantments()) {
                 String k = keyOf(e);
-                if (c.curses().isCurse(k) && c.rule(k).enabled() && e.canEnchantItem(item) && item.getEnchantmentLevel(e) == 0) pool.add(e);
+                if (c.curses().isCurse(k) && c.rule(k).enabled() && item.getEnchantmentLevel(e) == 0) pool.add(e);
             }
             Collections.shuffle(pool, rnd);
             for (Enchantment e : pool) {
@@ -279,7 +279,7 @@ public final class Enchant {
         return new RollResult(added, curses, grew, capBefore, cap);
     }
 
-    /** 가중치 추첨으로 count 개의 서로 충돌하지 않는 인챈트를 고름 (아이템에는 적용하지 않음) */
+    /** 아이템 호환성과 무관하게 가중치 추첨으로 count 개의 서로 충돌하지 않는 인챈트를 고름 */
     private static List<Applied> pick(ItemStack item, int count) {
         List<Applied> out = new ArrayList<>();
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
@@ -291,7 +291,7 @@ public final class Enchant {
             for (Enchantment e : enchantments()) {
                 String k = keyOf(e);
                 EnchantConfig.Rule r = cfg.rule(k);
-                if (!r.enabled() || r.weight() <= 0 || cfg.curses().isCurse(k) || !e.canEnchantItem(item)) continue;
+                if (!r.enabled() || r.weight() <= 0 || cfg.curses().isCurse(k)) continue;
                 boolean clash = false;
                 for (Enchantment p : present) {
                     if (p.equals(e) || p.conflictsWith(e) || e.conflictsWith(p)) { clash = true; break; }

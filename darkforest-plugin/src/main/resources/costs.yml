@@ -35,6 +35,15 @@ lines:
 #                       선택: material | custom-model-data | item-model | marker(우리가 붙이는 식별자) | name | pdc
 # [변경 비권장] 이미 지급한 아이템이 있다면 id, custom-model-data, item-model, match 는 바꾸지 마세요.
 items:
+  enchant-dust:
+    material: GLOWSTONE_DUST
+    name: "<yellow>마법가루"
+    lore:
+      - "<gray>장비에 인챈트를 할 때 사용합니다."
+    custom-model-data: 1001
+    glow: true
+    match: [material, custom-model-data]
+    pack: { type: item, path: enchant/enchant_dust }
   enhance-stone:
     material: PRISMARINE_SHARD
     name: "<aqua>강화석"
@@ -84,7 +93,7 @@ protections:
 #             name: 표시 이름 덮어쓰기, unit: 단위 덮어쓰기
 costs:
   default:
-    "1-10": []          # 지금은 전부 무료 (아래 예시를 참고해 바꾸세요)
+    "1-10": { type: item, item: enhance-stone, amount: 1 }          # 지금은 전부 무료 (아래 예시를 참고해 바꾸세요)
     # "1-5":
     #   - { type: item, item: enhance-stone, amount: 1 }
     # "6-9":

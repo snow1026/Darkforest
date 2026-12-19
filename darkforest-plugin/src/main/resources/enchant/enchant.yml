@@ -30,7 +30,7 @@ restrictions:
 #  2) 인챈트할 수 있는 아이템
 # ----------------------------------------------------------------------------
 #  include 에 맞고 exclude 에 맞지 않는 아이템만 올릴 수 있습니다. (* 는 임의 문자열, 재질 이름 기준)
-#  그리고 그 아이템에 붙일 수 있는 인챈트가 하나라도 있어야 합니다.
+#  아이템 재질에 원래 적용할 수 없는 인챈트도 무작위로 붙습니다. 활성화된 인챈트가 하나 이상이어야 합니다.
 items:
   include: ["*"]
   exclude:
@@ -81,7 +81,8 @@ count:
 # ----------------------------------------------------------------------------
 #  4) 일반 인챈트 목록 / 가중치 / 레벨
 # ----------------------------------------------------------------------------
-#  굴릴 때 붙일 수 있는 인챈트 중에서 weight(가중치)에 비례해 뽑습니다. 기본값은 모두 같은 확률입니다.
+#  활성화된 인챈트 중에서 weight(가중치)에 비례해 뽑습니다. 아이템 재질과의 호환성은 검사하지 않습니다.
+#  기본값은 모두 같은 확률입니다.
 #  레벨은 최소~최대 사이에서 균등하게 무작위로 정합니다. (같은 인챈트/충돌하는 인챈트는 중복되지 않음)
 enchants:
   # 목록에 따로 적지 않은 모든 인챈트에 적용되는 기본값
@@ -127,8 +128,7 @@ curses:
 #  항목에 scale: false 를 쓰면 아래 scaling(증가 규칙)을 적용하지 않습니다.
 roll:
   costs:
-    - { type: item, material: LAPIS_LAZULI, amount: 1 }
-    - { type: exp-level, amount: 1 }
+    - { type: item, item: enchant-dust, amount: 1 }
     # - { type: item, item: enhance-stone, amount: 1 }          # costs.yml 의 커스텀 아이템
     # - { type: money, amount: "100 + rolls * 50", scale: false }  # Vault 돈, 굴릴수록 +50
   scaling:                           # 굴린 횟수에 따라 비용 증가 (아래 "비용 증가 방식" 설명 참고)
@@ -144,7 +144,7 @@ lock:
 
   # 고정 비용. amount 에는 level(그 인챈트의 레벨) 도 쓸 수 있습니다.
   costs:
-    - { type: exp-level, amount: 5 }
+    - { type: item, item: enchant_dust, amount: 1 }
     # - { type: item, material: DIAMOND, amount: "level" }      # 인챈트 레벨만큼 다이아몬드
   # 고정할 때마다 다음 고정 비용이 늘어나게 하는 규칙
   #  mode      : none(증가 없음) | add(덧셈) | multiply(배수) | power(제곱) | table(표) | formula(수식)

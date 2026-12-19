@@ -68,7 +68,7 @@ registry:
     exp-points: true
     food: true
     health: true
-    money: true
+    money: false
 
 # ============================================================
 #  EnderEdit config.yml
