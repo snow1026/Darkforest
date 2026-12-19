@@ -4,13 +4,13 @@ import io.github.lumpq.darkforest.api.DarkforestApi;
 import io.github.lumpq.darkforest.common.cost.CostType;
 import io.github.lumpq.darkforest.enchant.Enchant;
 import io.github.lumpq.darkforest.enchant.api.EnchantApiEngine;
-import io.github.lumpq.darkforest.force.api.ForceEffect;
-import io.github.lumpq.darkforest.force.api.ForceApi;
-import io.github.lumpq.darkforest.force.api.ForceApiEngine;
-import io.github.lumpq.darkforest.force.api.ForceSkill;
-import io.github.lumpq.darkforest.force.api.ForceStat;
-import io.github.lumpq.darkforest.force.api.LaunchInfo;
-import io.github.lumpq.darkforest.force.lore.LoreContext;
+import io.github.lumpq.darkforest.enhance.api.EnhanceApi;
+import io.github.lumpq.darkforest.enhance.api.EnhanceApiEngine;
+import io.github.lumpq.darkforest.enhance.api.EnhanceEffect;
+import io.github.lumpq.darkforest.enhance.api.EnhanceSkill;
+import io.github.lumpq.darkforest.enhance.api.EnhanceStat;
+import io.github.lumpq.darkforest.enhance.api.LaunchInfo;
+import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
@@ -24,49 +24,49 @@ import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 
-/** Bridges the stable API contract to the existing engine implementation. */
+/** Bridges the stable API contract to the enhancement engine. */
 public final class DarkforestApiProvider implements DarkforestApi {
-    private final ForceAccess force = new ForceAccess() {
-        @Override public boolean isActive() { return ForceApiEngine.isActive(); }
-        @Override public boolean isEnhanceable(ItemStack item) { return ForceApiEngine.isEnhanceable(item); }
-        @Override public int level(ItemStack item) { return ForceApiEngine.getLevel(item); }
-        @Override public int maxLevel(ItemStack item) { return ForceApiEngine.maxLevel(item); }
-        @Override public void setLevel(ItemStack item, int level) { ForceApiEngine.setLevel(item, level); }
-        @Override public boolean refreshLore(ItemStack item) { return ForceApiEngine.refreshLore(item); }
-        @Override public void registerStat(ForceStat stat) { ForceApiEngine.registerStat(stat); }
-        @Override public void registerSkill(ForceSkill skill) { ForceApiEngine.registerSkill(skill); }
-        @Override public void unregister(ForceEffect effect) { ForceApiEngine.unregister(effect); }
-        @Override public void unregisterAll(Plugin owner) { ForceApiEngine.unregisterAll(owner); }
-        @Override public Collection<ForceStat> stats() { return ForceApiEngine.stats(); }
-        @Override public Collection<ForceSkill> skills() { return ForceApiEngine.skills(); }
-        @Override public ForceStat stat(String id) { return ForceApiEngine.stat(id); }
-        @Override public ForceSkill skill(String id) { return ForceApiEngine.skill(id); }
-        @Override public void registerCostType(CostType type) { ForceApiEngine.registerCostType(type); }
-        @Override public void unregisterCostType(String id) { ForceApiEngine.unregisterCostType(id); }
-        @Override public CostType costType(String id) { return ForceApiEngine.costType(id); }
-        @Override public Collection<CostType> costTypes() { return ForceApiEngine.costTypes(); }
-        @Override public boolean costEnabled(CostType type) { return ForceApiEngine.costEnabled(type); }
+    private final EnhanceAccess enhance = new EnhanceAccess() {
+        @Override public boolean isActive() { return EnhanceApiEngine.isActive(); }
+        @Override public boolean isEnhanceable(ItemStack item) { return EnhanceApiEngine.isEnhanceable(item); }
+        @Override public int level(ItemStack item) { return EnhanceApiEngine.getLevel(item); }
+        @Override public int maxLevel(ItemStack item) { return EnhanceApiEngine.maxLevel(item); }
+        @Override public void setLevel(ItemStack item, int level) { EnhanceApiEngine.setLevel(item, level); }
+        @Override public boolean refreshLore(ItemStack item) { return EnhanceApiEngine.refreshLore(item); }
+        @Override public void registerStat(EnhanceStat stat) { EnhanceApiEngine.registerStat(stat); }
+        @Override public void registerSkill(EnhanceSkill skill) { EnhanceApiEngine.registerSkill(skill); }
+        @Override public void unregister(EnhanceEffect effect) { EnhanceApiEngine.unregister(effect); }
+        @Override public void unregisterAll(Plugin owner) { EnhanceApiEngine.unregisterAll(owner); }
+        @Override public Collection<EnhanceStat> stats() { return EnhanceApiEngine.stats(); }
+        @Override public Collection<EnhanceSkill> skills() { return EnhanceApiEngine.skills(); }
+        @Override public EnhanceStat stat(String id) { return EnhanceApiEngine.stat(id); }
+        @Override public EnhanceSkill skill(String id) { return EnhanceApiEngine.skill(id); }
+        @Override public void registerCostType(CostType type) { EnhanceApiEngine.registerCostType(type); }
+        @Override public void unregisterCostType(String id) { EnhanceApiEngine.unregisterCostType(id); }
+        @Override public CostType costType(String id) { return EnhanceApiEngine.costType(id); }
+        @Override public Collection<CostType> costTypes() { return EnhanceApiEngine.costTypes(); }
+        @Override public boolean costEnabled(CostType type) { return EnhanceApiEngine.costEnabled(type); }
         @Override public void registerLorePlaceholder(Plugin owner, String name, Function<LoreContext, String> function) {
-            ForceApiEngine.registerLorePlaceholder(owner, name, function);
+            EnhanceApiEngine.registerLorePlaceholder(owner, name, function);
         }
         @Override public void registerLoreSection(Plugin owner, String name,
-                io.github.lumpq.darkforest.force.api.lore.LoreRenderer.Section section) {
-            ForceApiEngine.registerLoreSection(owner, name, section);
+                io.github.lumpq.darkforest.enhance.api.lore.LoreRenderer.Section section) {
+            EnhanceApiEngine.registerLoreSection(owner, name, section);
         }
-        @Override public void reloadAll() { ForceApiEngine.reloadAll(); }
-        @Override public EquipmentSlot naturalSlot(Material material) { return ForceApiEngine.naturalSlot(material); }
-        @Override public List<ForceApi.Equipped> equipped(LivingEntity entity) {
-            return ForceApiEngine.equipped(entity).stream()
-                    .map(item -> new ForceApi.Equipped(item.slot(), item.item(), ForceApiEngine.toApiRule(item.rule()), item.level()))
+        @Override public void reloadAll() { EnhanceApiEngine.reloadAll(); }
+        @Override public EquipmentSlot naturalSlot(Material material) { return EnhanceApiEngine.naturalSlot(material); }
+        @Override public List<EnhanceApi.Equipped> equipped(LivingEntity entity) {
+            return EnhanceApiEngine.equipped(entity).stream()
+                    .map(item -> new EnhanceApi.Equipped(item.slot(), item.item(), EnhanceApiEngine.toApiRule(item.rule()), item.level()))
                     .toList();
         }
         @Override public void tagLaunch(AbstractArrow arrow, ItemStack weapon, boolean extra) {
-            ForceApiEngine.tagLaunch(arrow, weapon, extra);
+            EnhanceApiEngine.tagLaunch(arrow, weapon, extra);
         }
         @Override public void handleLaunch(AbstractArrow arrow, LivingEntity shooter, ItemStack weapon) {
-            ForceApiEngine.handleLaunch(arrow, shooter, weapon);
+            EnhanceApiEngine.handleLaunch(arrow, shooter, weapon);
         }
-        @Override public LaunchInfo launchInfo(Projectile projectile) { return ForceApiEngine.launchInfo(projectile); }
+        @Override public LaunchInfo launchInfo(Projectile projectile) { return EnhanceApiEngine.launchInfo(projectile); }
     };
 
     private final EnchantAccess enchant = new EnchantAccess() {
@@ -101,7 +101,7 @@ public final class DarkforestApiProvider implements DarkforestApi {
         @Override public void refreshLore(ItemStack item) { EnchantApiEngine.refreshLore(item); }
     };
 
-    @Override public ForceAccess force() { return force; }
+    @Override public EnhanceAccess enhance() { return enhance; }
 
     @Override public EnchantAccess enchant() { return enchant; }
 

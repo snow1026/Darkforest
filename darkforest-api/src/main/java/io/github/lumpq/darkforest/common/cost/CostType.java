@@ -3,7 +3,7 @@ package io.github.lumpq.darkforest.common.cost;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 
-/** A cost implementation that can be registered for force and random enchantment costs. */
+/** A cost implementation that can be registered for enhancement and random enchantment costs. */
 public interface CostType {
     String id();
 

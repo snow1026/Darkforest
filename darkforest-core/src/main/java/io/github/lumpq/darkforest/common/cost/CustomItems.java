@@ -72,7 +72,7 @@ public final class CustomItems implements CostItems {
         if (modelName != null && !modelName.isBlank()) {
             model = NamespacedKey.fromString(modelName.toLowerCase(Locale.ROOT));
             // pack: 리소스팩 에셋 참조. pack/<type>/<path>.png 또는 .json(3D 모델) -> item-model 을 자동으로 지정
-            //   pack: { type: item, path: force/enhance_stone }   또는 간단히   pack: force/enhance_stone
+            //   pack: { type: item, path: enhance/enhance_stone }   또는 간단히   pack: enhance/enhance_stone
             ConfigurationSection pk = s.getConfigurationSection("pack");
             String packPath = pk != null ? pk.getString("path") : (s.isString("pack") ? s.getString("pack") : null);
             if (model == null && packPath != null && !packPath.isBlank()) {

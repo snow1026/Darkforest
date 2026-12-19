@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * 강화(force) 와 랜덤 인챈트(enchant) 가 함께 쓰는 공용 도구 모음.
+ * 강화(enhance) 와 랜덤 인챈트(enchant) 가 함께 쓰는 공용 도구 모음.
  * Darkforest#onEnable 에서 가장 먼저 init 을 호출합니다.
  */
 public final class Common {

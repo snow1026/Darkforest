@@ -1,14 +1,14 @@
 # ============================================================
-# 리소스팩 설정 (pack.yml)  - force 와 무관하게 플러그인 전체에서 쓰는 공용 시스템
+# 리소스팩 설정 (pack.yml) - 강화 기능과 무관하게 플러그인 전체에서 쓰는 공용 시스템
 #
 # 원본 에셋은 plugins/Darkforest/pack/<폴더>/<경로> 에 넣고, 팩 변환기가 리소스팩 zip 으로 만들어 줍니다.
 #   "폴더 이름 = 종류(type)",  "폴더 안의 경로 = path"  (확장자는 쓰지 않음)
 #
-#   pack/ui/force/classic.png         type: ui    path: force/classic       GUI 배경 (글꼴 글리프)
-#   pack/icon/force/star.png          type: icon  path: force/star          글자 속에 넣는 아이콘 (글리프)
-#   pack/item/force/enhance_stone.png type: item  path: force/enhance_stone 2D 아이템 (모델 자동 생성)
-#   pack/item/force/high_stone.json   type: item  path: force/high_stone    3D 모델 (같은 폴더의 png 가 텍스처)
-#   pack/sound/force/success.ogg      type: sound path: force/success       사운드 "<namespace>:force.success"
+#   pack/ui/enhance/classic.png         type: ui    path: enhance/classic       GUI 배경 (글꼴 글리프)
+#   pack/icon/enhance/star.png          type: icon  path: enhance/star          글자 속에 넣는 아이콘 (글리프)
+#   pack/item/enhance/enhance_stone.png type: item  path: enhance/enhance_stone 2D 아이템 (모델 자동 생성)
+#   pack/item/enhance/high_stone.json   type: item  path: enhance/high_stone    3D 모델 (같은 폴더의 png 가 텍스처)
+#   pack/sound/enhance/success.ogg      type: sound path: enhance/success       사운드 "<namespace>:enhance.success"
 #   pack/raw/assets/...                                                      zip 에 그대로 복사 (고급)
 #   pack/pack.png                                                            팩 아이콘 (선택)
 #   pack/registry.yml                                                        (자동) 글리프 코드 배정 기록 - 지우지 마세요
@@ -31,7 +31,7 @@ mcmeta:
   modern: true             # min_format / max_format 형식 기록
 
 glyph-start: "E000"        # 글리프에 배정할 첫 문자 (16진수, 개인 사용 영역 E000~F7FF)
-rewrite-textures: true     # 3D 모델 json 의 "item/force/x" 같은 짧은 경로를 이 팩의 에셋이면 네임스페이스를 붙여 자동 보정
+rewrite-textures: true     # 3D 모델 json 의 "item/enhance/x" 같은 짧은 경로를 이 팩의 에셋이면 네임스페이스를 붙여 자동 보정
 
 # 폴더 이름 -> 변환기. 같은 변환기를 다른 폴더 이름으로 쓰거나(예: menu: ui) 직접 만든 변환기를 연결할 수 있습니다.
 #   ui / icon : png -> 글꼴 글리프      item : png/json -> 아이템 모델      sound : ogg -> 사운드      raw : 그대로 복사
@@ -54,9 +54,9 @@ defaults:
 
 # 에셋 하나만 다르게 하고 싶을 때. 키 = "<폴더>/<경로>" (경로에 . 은 쓰지 마세요)
 assets: {}
-  # "ui/force/classic": { height: 168, ascent: 13 }
-  # "icon/force/star": { height: 8, ascent: 7 }
-# "item/force/high_stone": { parent: "minecraft:item/handheld" }
+  # "ui/enhance/classic": { height: 168, ascent: 13 }
+  # "icon/enhance/star": { height: 8, ascent: 7 }
+# "item/enhance/high_stone": { parent: "minecraft:item/handheld" }
 
 build:
   on-start: true           # 서버 시작할 때 팩을 만든다

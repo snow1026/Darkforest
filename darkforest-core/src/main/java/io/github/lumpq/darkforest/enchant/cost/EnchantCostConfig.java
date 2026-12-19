@@ -5,7 +5,7 @@ import io.github.lumpq.darkforest.common.cost.CostLines;
 import io.github.lumpq.darkforest.common.cost.CostSpec;
 import io.github.lumpq.darkforest.common.cost.CustomItems;
 import io.github.lumpq.darkforest.common.cost.ScaledCost;
-import io.github.lumpq.darkforest.force.Force;
+import io.github.lumpq.darkforest.enhance.Enhance;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.List;
@@ -14,7 +14,7 @@ import java.util.logging.Logger;
 
 /**
  * enchant/enchant.yml 의 비용 설정(roll / lock / unlock / lines).
- * 비용 항목·수식·증가 규칙은 force 와 같은 io.github.lumpq.darkforest.common.cost 를 사용합니다.
+ * 비용 항목·수식·증가 규칙은 enhance 와 같은 io.github.lumpq.darkforest.common.cost 를 사용합니다.
  */
 public final class EnchantCostConfig {
     public static final EnchantCostConfig EMPTY = new EnchantCostConfig(ScaledCost.EMPTY, ScaledCost.EMPTY, ScaledCost.EMPTY, CostLines.DEFAULT, null);
@@ -45,7 +45,7 @@ public final class EnchantCostConfig {
 
     /** costs.yml 의 커스텀 아이템 정의를 공유 */
     private CustomItems items() {
-        return Force.costs() != null ? Force.costs().items() : CustomItems.EMPTY;
+        return Enhance.costs() != null ? Enhance.costs().items() : CustomItems.EMPTY;
     }
 
     public List<CostSpec> rollCosts(Map<String, Double> vars) {

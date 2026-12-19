@@ -16,12 +16,11 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import io.github.lumpq.darkforest.common.cost.CostType;
-import io.github.lumpq.darkforest.force.api.ForceApi;
-import io.github.lumpq.darkforest.force.api.ForceEffect;
-import io.github.lumpq.darkforest.force.api.ForceSkill;
-import io.github.lumpq.darkforest.force.api.ForceStat;
-import io.github.lumpq.darkforest.force.api.lore.LoreRenderer;
-import io.github.lumpq.darkforest.force.lore.LoreContext;
+import io.github.lumpq.darkforest.enhance.api.EnhanceEffect;
+import io.github.lumpq.darkforest.enhance.api.EnhanceSkill;
+import io.github.lumpq.darkforest.enhance.api.EnhanceStat;
+import io.github.lumpq.darkforest.enhance.api.lore.LoreRenderer;
+import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 
 /** Stable, engine-independent access to Darkforest features. */
 public interface DarkforestApi {
@@ -29,11 +28,11 @@ public interface DarkforestApi {
         return Optional.ofNullable(Bukkit.getServicesManager().load(DarkforestApi.class));
     }
 
-    ForceAccess force();
+    EnhanceAccess enhance();
 
     EnchantAccess enchant();
 
-    interface ForceAccess {
+    interface EnhanceAccess {
         boolean isActive();
 
         boolean isEnhanceable(ItemStack item);
@@ -46,21 +45,21 @@ public interface DarkforestApi {
 
         boolean refreshLore(ItemStack item);
 
-        void registerStat(ForceStat stat);
+        void registerStat(EnhanceStat stat);
 
-        void registerSkill(ForceSkill skill);
+        void registerSkill(EnhanceSkill skill);
 
-        void unregister(ForceEffect effect);
+        void unregister(EnhanceEffect effect);
 
         void unregisterAll(Plugin owner);
 
-        Collection<ForceStat> stats();
+        Collection<EnhanceStat> stats();
 
-        Collection<ForceSkill> skills();
+        Collection<EnhanceSkill> skills();
 
-        ForceStat stat(String id);
+        EnhanceStat stat(String id);
 
-        ForceSkill skill(String id);
+        EnhanceSkill skill(String id);
 
         void registerCostType(CostType type);
 
@@ -80,13 +79,13 @@ public interface DarkforestApi {
 
         EquipmentSlot naturalSlot(Material material);
 
-        List<ForceApi.Equipped> equipped(LivingEntity entity);
+        List<io.github.lumpq.darkforest.enhance.api.EnhanceApi.Equipped> equipped(LivingEntity entity);
 
         void tagLaunch(AbstractArrow arrow, ItemStack weapon, boolean extra);
 
         void handleLaunch(AbstractArrow arrow, LivingEntity shooter, ItemStack weapon);
 
-        io.github.lumpq.darkforest.force.api.LaunchInfo launchInfo(Projectile projectile);
+        io.github.lumpq.darkforest.enhance.api.LaunchInfo launchInfo(Projectile projectile);
     }
 
     interface EnchantAccess {

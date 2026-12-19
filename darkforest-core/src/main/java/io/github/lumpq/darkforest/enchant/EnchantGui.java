@@ -39,7 +39,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
-/** 인챈트 테이블을 대체하는 랜덤 인챈트 창 + 인챈트 고정 창 (force 의 ForceGui 와 같은 구조) */
+/** 인챈트 테이블을 대체하는 랜덤 인챈트 창 + 인챈트 고정 창 (enhance 의 EnhanceGui 와 같은 구조) */
 public class EnchantGui implements Listener {
     private static final Set<String> MAIN_TOKENS = Set.of("enchants", "costs");
     private static final Set<String> BOOK_TOKENS = Set.of("costs");

@@ -98,8 +98,8 @@ public final class AvatarListener implements Listener {
             return;
         }
         AvatarSettings s = avatars.settings();
-        boolean forced = event.getCause() == EntityDamageEvent.DamageCause.KILL || event.getCause() == EntityDamageEvent.DamageCause.VOID;
-        if (!forced && (!s.killable() || (!s.environmentDamage() && !(event instanceof EntityDamageByEntityEvent)))) {
+        boolean bypassesProtection = event.getCause() == EntityDamageEvent.DamageCause.KILL || event.getCause() == EntityDamageEvent.DamageCause.VOID;
+        if (!bypassesProtection && (!s.killable() || (!s.environmentDamage() && !(event instanceof EntityDamageByEntityEvent)))) {
             event.setCancelled(true);
         }
     }

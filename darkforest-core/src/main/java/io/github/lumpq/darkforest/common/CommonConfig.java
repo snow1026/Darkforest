@@ -1,10 +1,7 @@
 package io.github.lumpq.darkforest.common;
 
-import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import io.github.lumpq.darkforest.util.TextUtil;
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -16,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 
 /** common.yml: 강화와 랜덤 인챈트가 함께 쓰는 설정 */
-@SuppressWarnings("PatternValidation")
 public final class CommonConfig {
     private static final String FILE = "common.yml";
 
@@ -53,9 +49,7 @@ public final class CommonConfig {
     public static Component itemName(ItemStack item) {
         Component name = TextUtil.effectiveName(item);
         return itemHover && !item.getType().isAir()
-                ? name.hoverEvent(HoverEvent.showItem(
-                        Key.key(PaperAdapters.current().registry().materialKey(item.getType()).toString()),
-                        item.getAmount()))
+                ? name.hoverEvent(item.asHoverEvent())
                 : name;
     }
 

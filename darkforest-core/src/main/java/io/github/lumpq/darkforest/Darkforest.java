@@ -11,7 +11,6 @@ import io.github.lumpq.darkforest.avatar.AvatarManager;
 import io.github.lumpq.darkforest.avatar.AvatarMenuListener;
 import io.github.lumpq.darkforest.command.DarkforestCommand;
 import io.github.lumpq.darkforest.common.Common;
-import io.github.lumpq.darkforest.common.LegacyFiles;
 import io.github.lumpq.darkforest.common.cost.*;
 import io.github.lumpq.darkforest.config.ConfigMigrator;
 import io.github.lumpq.darkforest.enchant.Enchant;
@@ -19,20 +18,20 @@ import io.github.lumpq.darkforest.enchant.EnchantCommand;
 import io.github.lumpq.darkforest.enchant.EnchantGui;
 import io.github.lumpq.darkforest.enchant.api.EnchantApiEngine;
 import io.github.lumpq.darkforest.enchant.engine.EnchantGuardListener;
-import io.github.lumpq.darkforest.force.Force;
-import io.github.lumpq.darkforest.force.ForceCommand;
-import io.github.lumpq.darkforest.force.ForceGui;
-import io.github.lumpq.darkforest.force.api.AttributeStat;
-import io.github.lumpq.darkforest.force.api.ForceApiEngine;
-import io.github.lumpq.darkforest.force.api.ForceEffect;
-import io.github.lumpq.darkforest.force.api.ForceSkill;
-import io.github.lumpq.darkforest.force.api.ForceStat;
-import io.github.lumpq.darkforest.force.engine.JoinListener;
-import io.github.lumpq.darkforest.force.engine.ProjectileTagListener;
-import io.github.lumpq.darkforest.force.engine.StatTicker;
-import io.github.lumpq.darkforest.force.skill.*;
-import io.github.lumpq.darkforest.force.stat.DamageStat;
-import io.github.lumpq.darkforest.force.stat.ProjectileCountStat;
+import io.github.lumpq.darkforest.enhance.api.AttributeStat;
+import io.github.lumpq.darkforest.enhance.api.EnhanceApiEngine;
+import io.github.lumpq.darkforest.enhance.api.EnhanceEffect;
+import io.github.lumpq.darkforest.enhance.api.EnhanceSkill;
+import io.github.lumpq.darkforest.enhance.api.EnhanceStat;
+import io.github.lumpq.darkforest.enhance.engine.JoinListener;
+import io.github.lumpq.darkforest.enhance.engine.ProjectileTagListener;
+import io.github.lumpq.darkforest.enhance.engine.StatTicker;
+import io.github.lumpq.darkforest.enhance.skill.*;
+import io.github.lumpq.darkforest.enhance.stat.DamageStat;
+import io.github.lumpq.darkforest.enhance.stat.ProjectileCountStat;
+import io.github.lumpq.darkforest.enhance.Enhance;
+import io.github.lumpq.darkforest.enhance.EnhanceCommand;
+import io.github.lumpq.darkforest.enhance.EnhanceGui;
 import io.github.lumpq.darkforest.game.GameRuleModule;
 import io.github.lumpq.darkforest.game.ender.*;
 import io.github.lumpq.darkforest.game.nether.NetherListener;
@@ -88,7 +87,7 @@ import java.util.logging.Logger;
 public class Darkforest extends JavaPlugin {
     private static final String TAG = "[시작 보고] ";
     private static final int WIDTH = 64;
-    private static final int CONFIG_VERSION = 3;
+    private static final int CONFIG_VERSION = 4;
 
     // ------------------------------------------------------------ 시작 보고서 모델
     public enum ModuleState { OK, OFF, WARN, FAIL, SKIP }
@@ -180,7 +179,7 @@ public class Darkforest extends JavaPlugin {
     private final List<ModuleStatus> statuses = new ArrayList<>();
     private WarnCapture capture;
     private long startedNanos;
-    private boolean forceReady;
+    private boolean enhanceReady;
     private boolean enchantReady;
     private boolean botExpected;
     private int printedCaptured;
@@ -202,7 +201,7 @@ public class Darkforest extends JavaPlugin {
         }
 
         // ---- 기능 모듈: 서로 독립적으로 시작 (실패해도 다음 모듈 계속)
-        forceReady = run("강화 (Force)", this::startForce);
+        enhanceReady = run("강화 (Enhance)", this::startEnhance);
         run("리소스팩 (Pack)", this::startPack);
         enchantReady = run("랜덤 인챈트", this::startEnchant);
         run("게임룰 / 핑 표시", this::startGameRules);
@@ -215,7 +214,7 @@ public class Darkforest extends JavaPlugin {
         run("확장 API 서비스", this::startApi);
 
         // costs.yml 은 외부 플러그인이 비용 종류를 등록한 뒤(모든 플러그인이 켜진 첫 틱)에 한 번 더 검사
-        Schedular.runGlobal(this, () -> Force.reloadCosts(true));
+        Schedular.runGlobal(this, () -> Enhance.reloadCosts(true));
         // 같은 틱, 위 작업 바로 뒤: 후속 점검(애드온 등록 현황, Vault 경제 등)
         Schedular.runGlobal(this, this::lateCheck);
         // 10초 뒤: 비동기로 시작하는 것들(디스코드 봇 등)의 결과
@@ -235,7 +234,7 @@ public class Darkforest extends JavaPlugin {
         safely("아바타", () -> { if (avatars != null) avatars.shutdown(); });
         safely("디스코드 인증", () -> { if (auth != null) auth.shutdown(); });
         safely("능력치 검사", () -> { if (ticker != null) ticker.shutdown(); });
-        safely("강화 API", ForceApiEngine::shutdown);
+        safely("강화 API", EnhanceApiEngine::shutdown);
         safely("리소스팩", Pack::shutdown);
         if (capture != null) getLogger().removeHandler(capture);
         darkforest = null;
@@ -264,7 +263,6 @@ public class Darkforest extends JavaPlugin {
             saveDefaultConfig();      // config.yml (registry 포함)
             ConfigMigrator.Result migration = migrateConfigFile();
             reloadConfig();
-            LegacyFiles.migrate(this); // force/costs.yml, force/details/** 를 새 위치로 이동
 
             List<String> lines = new ArrayList<>();
             if (migration.addedKeys() > 0) lines.add("config.yml 새 기본 옵션 " + migration.addedKeys() + "개를 기존 값 보존 후 병합했습니다");
@@ -275,28 +273,28 @@ public class Darkforest extends JavaPlugin {
         });
     }
 
-    private Outcome startForce() {
-        Force.init(this);      // common.yml, force/force.yml, force/items.yml
-        ForceApiEngine.init(this);
+    private Outcome startEnhance() {
+        Enhance.init(this);    // common.yml, enhance/enhance.yml, enhance/items.yml
+        EnhanceApiEngine.init(this);
         registerBuiltins();
 
-        if (!ForceApiEngine.isActive()) {
-            return Outcome.off("config.yml force.enabled=false — 강화 GUI·능력치·특수 능력이 모두 꺼져 있습니다");
+        if (!EnhanceApiEngine.isActive()) {
+            return Outcome.off("config.yml enhance.enabled=false — 강화 GUI·능력치·특수 능력이 모두 꺼져 있습니다");
         }
         List<String> lines = new ArrayList<>();
-        int[] stats = inspect("능력치", "stats", ForceApiEngine.stats(), lines);
-        int[] skillsCount = inspect("특수 능력", "skills", ForceApiEngine.skills(), lines);
+        int[] stats = inspect("능력치", "stats", EnhanceApiEngine.stats(), lines);
+        int[] skillsCount = inspect("특수 능력", "skills", EnhanceApiEngine.skills(), lines);
         int costsOn = 0;
-        Collection<CostType> costTypes = ForceApiEngine.costTypes();
+        Collection<CostType> costTypes = EnhanceApiEngine.costTypes();
         for (CostType type : costTypes) {
-            if (ForceApiEngine.costEnabled(type)) costsOn++;
+            if (EnhanceApiEngine.costEnabled(type)) costsOn++;
             else lines.add("비용 종류 비활성: " + type.id() + " (config.yml registry.costs." + type.id() + ")");
         }
         boolean warn = stats[2] + skillsCount[2] > 0;
         String summary = "능력치 " + stats[0] + "/" + stats[1]
                 + ", 특수 능력 " + skillsCount[0] + "/" + skillsCount[1]
                 + ", 비용 " + costsOn + "/" + costTypes.size()
-                + ", 최대 " + Force.config().maxLevel() + "강";
+                + ", 최대 " + Enhance.config().maxLevel() + "강";
         return Outcome.of(warn, summary, lines);
     }
 
@@ -427,27 +425,27 @@ public class Darkforest extends JavaPlugin {
     }
 
     private Outcome startStatEngine() {
-        if (!forceReady) return Outcome.skip("강화 모듈이 시작되지 않아 건너뜀");
+        if (!enhanceReady) return Outcome.skip("강화 모듈이 시작되지 않아 건너뜀");
         PluginManager pm = getServer().getPluginManager();
         pm.registerEvents(new ProjectileTagListener(), this);
         pm.registerEvents(new JoinListener(this), this);
         ticker = new StatTicker(this);
         pm.registerEvents(ticker, this);
-        long interval = Math.max(1L, Force.config().statTickInterval());
+        long interval = Math.max(1L, Enhance.config().statTickInterval());
         statTask = Schedular.runGlobalTimer(this, ticker, 1L, interval);
 
         List<String> lines = new ArrayList<>();
         if (interval <= 2L) {
-            lines.add("장비 검사가 " + interval + "틱마다 실행됩니다. 접속자가 많다면 force/force.yml 의 검사 주기를 늘리세요");
+            lines.add("장비 검사가 " + interval + "틱마다 실행됩니다. 접속자가 많다면 enhance/enhance.yml 의 검사 주기를 늘리세요");
         }
         return Outcome.ok("장비 검사 " + interval + "틱 주기", lines.toArray(String[]::new));
     }
 
-    /** Reapplies the configured fallback polling interval after force settings are reloaded. */
+    /** Reapplies the configured fallback polling interval after enhance settings are reloaded. */
     public void reloadStatTicker() {
-        if (ticker == null || !forceReady) return;
+        if (ticker == null || !enhanceReady) return;
         if (statTask != null) statTask.cancel();
-        long interval = Math.max(1L, Force.config().statTickInterval());
+        long interval = Math.max(1L, Enhance.config().statTickInterval());
         statTask = Schedular.runGlobalTimer(this, ticker, 1L, interval);
     }
 
@@ -493,18 +491,18 @@ public class Darkforest extends JavaPlugin {
         List<String> lines = new ArrayList<>();
         boolean warn = false;
 
-        ForceGui forceGui;
+        EnhanceGui enhanceGui;
         EnchantGui enchantGui;
-        ForceCommand forceCommand = null;
+        EnhanceCommand enhanceCommand = null;
         EnchantCommand enchantCommand = null;
         PackCommand packCommand = null;
         EndCommand endCommand = null;
         AuthCommand authCommand = null;
 
         try {
-            forceGui = new ForceGui();
-            pm.registerEvents(forceGui, this);
-            forceCommand = new ForceCommand(forceGui);
+            enhanceGui = new EnhanceGui();
+            pm.registerEvents(enhanceGui, this);
+            enhanceCommand = new EnhanceCommand(enhanceGui);
         } catch (Exception | LinkageError e) {
             warn = true;
             lines.add("강화 GUI/명령어 실패: " + summary(e));
@@ -538,9 +536,9 @@ public class Darkforest extends JavaPlugin {
         }
 
         DarkforestCommand root = null;
-        if (forceCommand != null && enchantCommand != null && packCommand != null
+        if (enhanceCommand != null && enchantCommand != null && packCommand != null
                 && endCommand != null && authCommand != null) {
-            root = new DarkforestCommand(this, forceCommand, enchantCommand, packCommand, endCommand, authCommand);
+            root = new DarkforestCommand(this, enhanceCommand, enchantCommand, packCommand, endCommand, authCommand);
         } else {
             warn = true;
             lines.add("일부 하위 명령어를 만들지 못해 /darkforest 는 status 만 동작합니다");
@@ -558,8 +556,8 @@ public class Darkforest extends JavaPlugin {
     private Outcome checkIntegrations() {
         Plugin vault = getServer().getPluginManager().getPlugin("Vault");
         boolean moneyOn = false;
-        CostType money = forceReady ? ForceApiEngine.costType("money") : null;
-        if (money != null) moneyOn = ForceApiEngine.costEnabled(money);
+        CostType money = enhanceReady ? EnhanceApiEngine.costType("money") : null;
+        if (money != null) moneyOn = EnhanceApiEngine.costEnabled(money);
         if (vault == null) {
             if (moneyOn) {
                 return Outcome.warn("Vault 없음",
@@ -572,9 +570,9 @@ public class Darkforest extends JavaPlugin {
     }
 
     private Outcome startApi() {
-        if (!forceReady || !enchantReady) {
+        if (!enhanceReady || !enchantReady) {
             return Outcome.skip("강화/인챈트 모듈이 준비되지 않아 DarkforestApi 서비스를 등록하지 않음",
-                    "강화: " + (forceReady ? "OK" : "실패") + " / 인챈트: " + (enchantReady ? "OK" : "실패"));
+                    "강화: " + (enhanceReady ? "OK" : "실패") + " / 인챈트: " + (enchantReady ? "OK" : "실패"));
         }
         if (!registerApiService()) {
             return Outcome.warn("API 서비스 구현이 연결되지 않았습니다 (darkforest-plugin 의 Bootstrap 없이 core 만 로드됨?)");
@@ -594,37 +592,37 @@ public class Darkforest extends JavaPlugin {
     // ------------------------------------------------------------ 내장 효과 등록
     private void registerBuiltins() {
         // 강화 비용 종류 - 세부 설정은 costs.yml, 사용 여부는 config.yml registry.costs
-        ForceApiEngine.registerCostType(new ItemCostType(this));
-        ForceApiEngine.registerCostType(new ExpCostType(this, ExpCostType.Unit.LEVEL));
-        ForceApiEngine.registerCostType(new ExpCostType(this, ExpCostType.Unit.POINTS));
-        ForceApiEngine.registerCostType(new FoodCostType(this));
-        ForceApiEngine.registerCostType(new HealthCostType(this));
-        ForceApiEngine.registerCostType(new MoneyCostType(this));
+        EnhanceApiEngine.registerCostType(new ItemCostType(this));
+        EnhanceApiEngine.registerCostType(new ExpCostType(this, ExpCostType.Unit.LEVEL));
+        EnhanceApiEngine.registerCostType(new ExpCostType(this, ExpCostType.Unit.POINTS));
+        EnhanceApiEngine.registerCostType(new FoodCostType(this));
+        EnhanceApiEngine.registerCostType(new HealthCostType(this));
+        EnhanceApiEngine.registerCostType(new MoneyCostType(this));
 
-        // 능력치 (id, 기본 attribute, 기본 단위) - 세부 설정은 force/attributes/<id>.yml
-        ForceApiEngine.registerStat(new AttributeStat(this, "attack-speed", "attack_speed", AttributeStat.Mode.PERCENT));
-        ForceApiEngine.registerStat(new DamageStat(this));
-        ForceApiEngine.registerStat(new AttributeStat(this, "mining-efficiency", "block_break_speed", AttributeStat.Mode.PERCENT));
-        ForceApiEngine.registerStat(new ProjectileCountStat(this));
-        ForceApiEngine.registerStat(new AttributeStat(this, "max-health", "max_health", AttributeStat.Mode.FLAT));
-        ForceApiEngine.registerStat(new AttributeStat(this, "armor", "armor", AttributeStat.Mode.FLAT));
-        ForceApiEngine.registerStat(new AttributeStat(this, "move-speed", "movement_speed", AttributeStat.Mode.PERCENT));
+        // 능력치 (id, 기본 attribute, 기본 단위) - 세부 설정은 enhance/attributes/<id>.yml
+        EnhanceApiEngine.registerStat(new AttributeStat(this, "attack-speed", "attack_speed", AttributeStat.Mode.PERCENT));
+        EnhanceApiEngine.registerStat(new DamageStat(this));
+        EnhanceApiEngine.registerStat(new AttributeStat(this, "mining-efficiency", "block_break_speed", AttributeStat.Mode.PERCENT));
+        EnhanceApiEngine.registerStat(new ProjectileCountStat(this));
+        EnhanceApiEngine.registerStat(new AttributeStat(this, "max-health", "max_health", AttributeStat.Mode.FLAT));
+        EnhanceApiEngine.registerStat(new AttributeStat(this, "armor", "armor", AttributeStat.Mode.FLAT));
+        EnhanceApiEngine.registerStat(new AttributeStat(this, "move-speed", "movement_speed", AttributeStat.Mode.PERCENT));
 
-        // 특수 능력 - 세부 설정은 force/skills/<id>.yml
-        ForceApiEngine.registerSkill(new IgnoreInvulnerabilitySkill(this));
-        ForceApiEngine.registerSkill(new ShieldSkill(this, "shield-delete", ShieldSkill.Action.DELETE));
-        ForceApiEngine.registerSkill(new ShieldSkill(this, "shield-break", ShieldSkill.Action.BREAK));
-        ForceApiEngine.registerSkill(new ArmorIgnoreSkill(this));
-        ForceApiEngine.registerSkill(new StunSkill(this));
-        ForceApiEngine.registerSkill(new DoubleDropSkill(this));
-        ForceApiEngine.registerSkill(new AutoPickupSkill(this));
-        ForceApiEngine.registerSkill(new ThunderStrikeSkill(this));
-        ForceApiEngine.registerSkill(new DamageImmunitySkill(this));
-        ForceApiEngine.registerSkill(new DamageReductionSkill(this));
-        ForceApiEngine.registerSkill(new ThornsSkill(this));
-        ForceApiEngine.registerSkill(new DoubleJumpSkill(this));
-        ForceApiEngine.registerSkill(new UnbreakableSkill(this));
-        ForceApiEngine.registerSkill(new LifeStealSkill(this));
+        // 특수 능력 - 세부 설정은 enhance/skills/<id>.yml
+        EnhanceApiEngine.registerSkill(new IgnoreInvulnerabilitySkill(this));
+        EnhanceApiEngine.registerSkill(new ShieldSkill(this, "shield-delete", ShieldSkill.Action.DELETE));
+        EnhanceApiEngine.registerSkill(new ShieldSkill(this, "shield-break", ShieldSkill.Action.BREAK));
+        EnhanceApiEngine.registerSkill(new ArmorIgnoreSkill(this));
+        EnhanceApiEngine.registerSkill(new StunSkill(this));
+        EnhanceApiEngine.registerSkill(new DoubleDropSkill(this));
+        EnhanceApiEngine.registerSkill(new AutoPickupSkill(this));
+        EnhanceApiEngine.registerSkill(new ThunderStrikeSkill(this));
+        EnhanceApiEngine.registerSkill(new DamageImmunitySkill(this));
+        EnhanceApiEngine.registerSkill(new DamageReductionSkill(this));
+        EnhanceApiEngine.registerSkill(new ThornsSkill(this));
+        EnhanceApiEngine.registerSkill(new DoubleJumpSkill(this));
+        EnhanceApiEngine.registerSkill(new UnbreakableSkill(this));
+        EnhanceApiEngine.registerSkill(new LifeStealSkill(this));
     }
 
     // ------------------------------------------------------------ 반복 작업
@@ -762,17 +760,17 @@ public class Darkforest extends JavaPlugin {
         try {
             Logger log = getLogger();
             List<String> addons = new ArrayList<>();
-            if (forceReady) {
-                for (ForceStat s : ForceApiEngine.stats()) addExternal(addons, "능력치", s);
-                for (ForceSkill s : ForceApiEngine.skills()) addExternal(addons, "특수 능력", s);
-                for (CostType type : ForceApiEngine.costTypes()) {
+            if (enhanceReady) {
+                for (EnhanceStat s : EnhanceApiEngine.stats()) addExternal(addons, "능력치", s);
+                for (EnhanceSkill s : EnhanceApiEngine.skills()) addExternal(addons, "특수 능력", s);
+                for (CostType type : EnhanceApiEngine.costTypes()) {
                     if (type.owner() != this) addons.add("비용 종류 " + type.id() + " ← " + type.owner().getName());
                 }
             }
             boolean economyWarn = false;
-            if (forceReady && getServer().getPluginManager().getPlugin("Vault") != null) {
-                CostType money = ForceApiEngine.costType("money");
-                if (money != null && ForceApiEngine.costEnabled(money) && !hasEconomyProvider()) economyWarn = true;
+            if (enhanceReady && getServer().getPluginManager().getPlugin("Vault") != null) {
+                CostType money = EnhanceApiEngine.costType("money");
+                if (money != null && EnhanceApiEngine.costEnabled(money) && !hasEconomyProvider()) economyWarn = true;
             }
             List<String> captured = capture.snapshot();
             if (addons.isEmpty() && !economyWarn && captured.isEmpty()) {
@@ -887,11 +885,11 @@ public class Darkforest extends JavaPlugin {
     }
 
     /** @return {켜진 효과 수, 전체 수, 문제(대상 그룹 없음) 수} */
-    private static int[] inspect(String label, String section, Collection<? extends ForceEffect> effects,
+    private static int[] inspect(String label, String section, Collection<? extends EnhanceEffect> effects,
                                  List<String> lines) {
         int on = 0;
         int problems = 0;
-        for (ForceEffect e : effects) {
+        for (EnhanceEffect e : effects) {
             if (!e.enabled()) {
                 lines.add(label + " 비활성: " + e.id() + " (config.yml registry." + section + "." + e.id() + ")");
                 continue;
@@ -899,14 +897,14 @@ public class Darkforest extends JavaPlugin {
             on++;
             if (e.groups().isEmpty()) {
                 problems++;
-                lines.add(label + " 대상 없음: " + e.id() + " — force/" + e.folder() + "/" + e.id()
+                lines.add(label + " 대상 없음: " + e.id() + " — enhance/" + e.folder() + "/" + e.id()
                         + ".yml 의 targets 를 확인하세요 (아무 장비에도 적용되지 않음)");
             }
         }
         return new int[]{on, effects.size(), problems};
     }
 
-    private void addExternal(List<String> out, String kind, ForceEffect effect) {
+    private void addExternal(List<String> out, String kind, EnhanceEffect effect) {
         if (effect.owner() != this) {
             out.add(kind + " " + effect.id() + " ← " + effect.owner().getName()
                     + (effect.enabled() ? "" : " (비활성)"));

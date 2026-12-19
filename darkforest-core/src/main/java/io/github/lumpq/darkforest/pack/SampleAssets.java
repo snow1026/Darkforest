@@ -16,9 +16,9 @@ final class SampleAssets {
     /** 새로 만든 파일의 pack/ 기준 경로 목록 */
     static List<String> create(Path packDir) throws IOException {
         List<String> created = new ArrayList<>();
-        write(packDir, "ui/force/classic.png", classicGui(), created);
-        write(packDir, "item/force/enhance_stone.png", stone(), created);
-        write(packDir, "icon/force/star.png", star(), created);
+        write(packDir, "ui/enhance/classic.png", classicGui(), created);
+        write(packDir, "item/enhance/enhance_stone.png", stone(), created);
+        write(packDir, "icon/enhance/star.png", star(), created);
         return created;
     }
 

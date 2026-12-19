@@ -108,4 +108,4 @@ jobs:
         if: always()
         run: |
           docker logs darkforest-smoke || true
-          docker rm --force darkforest-smoke || true
+          docker rm -f darkforest-smoke || true

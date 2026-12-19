@@ -15,7 +15,7 @@ public interface PackType {
     /**
      * 폴더 하나의 파일들을 팩에 추가합니다.
      * @param folder pack/ 아래 폴더 이름 (예: ui)
-     * @param files  그 폴더 안의 파일 목록 (rel = 확장자를 뺀 상대 경로, 예: force/classic)
+     * @param files  그 폴더 안의 파일 목록 (rel = 확장자를 뺀 상대 경로, 예: ui/classic)
      */
     void build(BuildContext ctx, String folder, List<SourceFile> files) throws IOException;
 

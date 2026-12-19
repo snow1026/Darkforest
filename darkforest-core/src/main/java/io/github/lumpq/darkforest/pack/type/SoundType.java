@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 소리 변환기 (pack/sound/...). ogg 파일 하나가 사운드 이벤트 하나가 됩니다.
- *  pack/sound/force/success.ogg  ->  사운드 이름 "<namespace>:force.success"  (경로의 / 는 . 로 바뀜)
+ *  pack/sound/enhance/success.ogg  ->  사운드 이름 "<namespace>:enhance.success"  (경로의 / 는 . 로 바뀜)
  *  옵션: volume, pitch, stream(긴 소리는 true), subtitle
  */
 public final class SoundType implements PackType {

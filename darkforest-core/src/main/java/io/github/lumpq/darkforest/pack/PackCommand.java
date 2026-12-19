@@ -21,7 +21,7 @@ import java.util.Locale;
  *   build            pack/ 폴더를 변환해 리소스팩 zip 을 다시 만든다
  *   info             팩 상태 (파일 수, 글리프 수, zip 경로/크기/sha1, 배포 주소)
  *   glyphs           등록된 글리프 목록 (코드포인트)
- *   sample           예제 이미지(ui/force/classic.png, item/force/enhance_stone.png, icon/force/star.png) 생성
+ *   sample           예제 이미지(ui/enhance/classic.png, item/enhance/enhance_stone.png, icon/enhance/star.png) 생성
  *   send [플레이어]   리소스팩을 보낸다
  */
 public final class PackCommand {

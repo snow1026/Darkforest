@@ -5,6 +5,7 @@ import io.github.lumpq.darkforest.game.nether.Schedule;
 import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
+import org.bukkit.boss.DragonBattle;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
@@ -58,29 +59,50 @@ public final class EndAccess {
             }
         }
         schedules = List.copyOf(list);
+        if (data.getBoolean("dragon-closed", false) && !data.contains("reopen-at")) {
+            data.set("reopen-at", nextOpening(ZonedDateTime.now(zone))
+                    .map(t -> t.toInstant().toEpochMilli()).orElse(0L));
+            data.set("reset-pending", true);
+            save();
+        }
     }
 
     public State state() {
-        if (data.getBoolean("dragon-closed", false)) return State.DRAGON_CLOSED;
-        if (!scheduleEnabled || schedules.isEmpty()) return State.OPEN;
         ZonedDateTime now = ZonedDateTime.now(zone);
-        for (Schedule s : schedules) {
-            if (s.isOpen(now)) return State.OPEN;
+        if (data.getLong("manual-open-until", 0L) > now.toInstant().toEpochMilli()) return State.OPEN;
+        if (data.getBoolean("dragon-closed", false)) {
+            long reopenAt = data.getLong("reopen-at", 0L);
+            if (reopenAt <= 0L || now.toInstant().toEpochMilli() < reopenAt) return State.DRAGON_CLOSED;
         }
-        return State.SCHEDULE_CLOSED;
+        return isScheduledOpen(now) ? State.OPEN : State.SCHEDULE_CLOSED;
     }
 
     public String nextOpeningText() {
         ZonedDateTime now = ZonedDateTime.now(zone);
-        Optional<ZonedDateTime> next = schedules.stream()
-                .map(s -> s.nextStart(now))
+        Optional<ZonedDateTime> next = nextOpening(now);
+        return next.map(t -> t.format(FMT)).orElse("없음");
+    }
+
+    private boolean isScheduledOpen(ZonedDateTime now) {
+        if (!scheduleEnabled || schedules.isEmpty()) return true;
+        return schedules.stream().anyMatch(schedule -> schedule.isOpen(now));
+    }
+
+    private Optional<ZonedDateTime> nextOpening(ZonedDateTime now) {
+        return schedules.stream()
+                .map(schedule -> schedule.nextStart(now))
                 .flatMap(Optional::stream)
                 .min(Comparator.naturalOrder());
-        return next.map(t -> t.format(FMT)).orElse("없음");
     }
 
     /** 드래곤 처치 후 delay 뒤에 폐쇄 (재시작해도 유지) */
     void scheduleDragonClose(Duration delay) {
+        ZonedDateTime now = ZonedDateTime.now(zone);
+        ZonedDateTime closesAt = now.plus(delay.isNegative() ? Duration.ZERO : delay);
+        Optional<ZonedDateTime> next = nextOpening(now);
+        if (next.isPresent() && next.get().isBefore(closesAt)) next = nextOpening(closesAt);
+        data.set("reopen-at", next.map(t -> t.toInstant().toEpochMilli()).orElse(0L));
+        data.set("reset-pending", true);
         if (delay.isZero() || delay.isNegative()) {
             data.set("close-at", null);
             data.set("dragon-closed", true);
@@ -93,6 +115,20 @@ public final class EndAccess {
     public void clearDragonClosed() {
         data.set("dragon-closed", null);
         data.set("close-at", null);
+        data.set("reopen-at", null);
+        data.set("reset-pending", null);
+        save();
+    }
+
+    public void openUntilNextSchedule() {
+        ZonedDateTime now = ZonedDateTime.now(zone);
+        Optional<ZonedDateTime> next = nextOpening(now);
+        data.set("manual-open-until", next.map(t -> t.toInstant().toEpochMilli()).orElse(Long.MAX_VALUE));
+        data.set("dragon-closed", null);
+        data.set("close-at", null);
+        data.set("reopen-at", null);
+        resetDragonBattle();
+        data.set("reset-pending", null);
         save();
     }
 
@@ -113,6 +149,27 @@ public final class EndAccess {
                         plugin.send(player, "end-closed-now");
                     }
                 });
+            }
+        }
+        long reopenAt = data.getLong("reopen-at", 0L);
+        if (data.getBoolean("dragon-closed", false) && reopenAt > 0L
+                && System.currentTimeMillis() >= reopenAt && isScheduledOpen(ZonedDateTime.now(zone))) {
+            if (data.getBoolean("reset-pending", false)) resetDragonBattle();
+            data.set("dragon-closed", null);
+            data.set("close-at", null);
+            data.set("reopen-at", null);
+            data.set("reset-pending", null);
+            save();
+        }
+    }
+
+    private void resetDragonBattle() {
+        for (World world : Bukkit.getWorlds()) {
+            if (world.getEnvironment() != World.Environment.THE_END) continue;
+            DragonBattle battle = world.getEnderDragonBattle();
+            if (battle != null && battle.hasBeenPreviouslyKilled()
+                    && (battle.getEnderDragon() == null || battle.getEnderDragon().isDead())) {
+                battle.initiateRespawn();
             }
         }
     }

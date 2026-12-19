@@ -97,27 +97,27 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 |---|---|
 | `config.yml` | 강화·랜덤 인챈트 on/off, 효과 등록, 엔드 일정·드래곤·엔드시티, 네더 화염, 워든 드롭, Discord 인증, 접속 종료 아바타, 게임룰 |
 | `common.yml` | 강화·랜덤 인챈트 공통 파티클 on/off·표시 위치, 아이템 hover, 공통 소리와 비용 lore |
-| `force/force.yml` | 강화 최대 단계·확률, 능력치 안전망 검사 주기, 월드 제한, 최대 단계 연출, 아이템 lore, 강화 미리보기, GUI와 결과 메시지 |
-| `force/items.yml` | 강화 가능한 재료 패턴·그룹과 그룹별 단계·확률 재정의 |
+| `enhance/enhance.yml` | 강화 최대 단계·확률, 능력치 안전망 검사 주기, 월드 제한, 최대 단계 연출, 아이템 lore, 강화 미리보기, GUI와 결과 메시지 |
+| `enhance/items.yml` | 강화 가능한 재료 패턴·그룹과 그룹별 단계·확률 재정의 |
 | `costs.yml` | 단계·그룹별 강화 비용, 환급률, 커스텀 재료, 보호 아이템과 적용 단계 |
 | `enchant/enchant.yml` | 랜덤 인챈트 대상·가중치·레벨, 슬롯 증가, 저주, 굴리기·고정·해제 비용, GUI와 lore |
-| `force/attributes/*.yml` (7개) | `attack-speed`, `damage-boost`, `mining-efficiency`, `projectile-count`, `max-health`, `armor`, `move-speed` 능력치와 그룹별 값 |
-| `force/skills/*.yml` (14개) | `invulnerability-ignore`, `shield-delete`, `shield-break`, `armor-ignore`, `stun`, `double-drop`, `auto-pickup`, `thunder-strike`, `damage-immunity`, `damage-reduction`, `thorns`, `double-jump`, `unbreakable`, `life-steal` |
+| `enhance/attributes/*.yml` (7개) | `attack-speed`, `damage-boost`, `mining-efficiency`, `projectile-count`, `max-health`, `armor`, `move-speed` 능력치와 그룹별 값 |
+| `enhance/skills/*.yml` (14개) | `invulnerability-ignore`, `shield-delete`, `shield-break`, `armor-ignore`, `stun`, `double-drop`, `auto-pickup`, `thunder-strike`, `damage-immunity`, `damage-reduction`, `thorns`, `double-jump`, `unbreakable`, `life-steal` |
 | `pack.yml` | 리소스팩 생성 형식, 원본 에셋 변환, zip 출력, 플레이어 전송 및 내장 호스팅 |
 | `plugin.yml` | 플러그인 메타데이터, 루트 명령어·별칭·기본 권한 (서버 설정용이 아님) |
 
-`plugins/Darkforest/`의 `data.yml`, `info/`, `force/enhance-log.txt`, `pack/build/`, `pack/registry.yml`은 실행 중 생성·갱신되는 데이터입니다. `data.yml`에는 드래곤 처치에 따른 엔드 폐쇄 상태가, `info/`에는 인증 및 아바타 저장 데이터가 들어갑니다. `pack/registry.yml`은 글리프 코드포인트 배정 기록이므로 직접 삭제하지 마세요.
+`plugins/Darkforest/`의 `data.yml`, `info/`, `enhance/enhance-log.txt`, `pack/build/`, `pack/registry.yml`은 실행 중 생성·갱신되는 데이터입니다. `data.yml`에는 드래곤 처치에 따른 엔드 폐쇄 상태가, `info/`에는 인증 및 아바타 저장 데이터가 들어갑니다. `pack/registry.yml`은 글리프 코드포인트 배정 기록이므로 직접 삭제하지 마세요.
 
 ### 기본값 빠른 참조
 
-아래 값은 JAR에 포함된 기본 YAML 템플릿 기준입니다. 서버의 YAML에서 키를 생략하면 이 기본값이 적용됩니다. 강화 단계별 효과를 자세히 바꾸려면 `force/attributes/`와 `force/skills/`의 실제 파일을 기준으로 조정하세요.
+아래 값은 JAR에 포함된 기본 YAML 템플릿 기준입니다. 서버의 YAML에서 키를 생략하면 이 기본값이 적용됩니다. 강화 단계별 효과를 자세히 바꾸려면 `enhance/attributes/`와 `enhance/skills/`의 실제 파일을 기준으로 조정하세요.
 
 | 파일/기능 | 기본 동작 |
 |---|---|
-| `config.yml` | `force.enabled: true`, `enchant.enabled: true`, `debug: false`; 엔드는 서울 시간 매일 19:00부터 2시간 열림, 드래곤 체력 400·근접 피해 15; 네더 화염 규칙과 워든 드롭 활성화(드롭 확률 1%, 3시간 화염 저항); Discord 인증 활성화(OP 우회 꺼짐, `userName` 사용·게임 표시명·Discord 닉네임 변경 켜짐); 아바타 활성화(등록자만, 청크 유지); `keep-inventory: false`, `spawn-phantoms: false`, 탭 핑 표시 활성화. 인증을 쓰지 않을 때는 `auth.enabled: false`로 바꾸세요. |
+| `config.yml` | `enhance.enabled: true`, `enchant.enabled: true`, `debug: false`; 엔드는 서울 시간 매일 19:00부터 2시간 열림, 드래곤 체력 400·근접 피해 15; 네더 화염 규칙과 워든 드롭 활성화(드롭 확률 1%, 3시간 화염 저항); Discord 인증 활성화(OP 우회 꺼짐, `userName` 사용·게임 표시명·Discord 닉네임 변경 켜짐); 아바타 활성화(등록자만, 청크 유지); `keep-inventory: false`, `spawn-phantoms: false`, 탭 핑 표시 활성화. 인증을 쓰지 않을 때는 `auth.enabled: false`로 바꾸세요. |
 | `common.yml` | 파티클/번개 연출은 꺼짐(`effects.enabled: false`), 아이템 hover 정보는 켜짐, 기본 선택 소리는 `ui.button.click`. |
-| `force/force.yml` | 최대 10강, `on-fail` 확률 모드, 장비 전체 안전망 검사는 20틱마다(장비 변경 이벤트는 다음 틱 반영), 강화 모루 GUI 활성화. 1~5강 성공 확률은 100/90/80/70/60%, 6~10강은 50%; 6강부터 파괴 확률이 있으며 7~10강은 파괴되지 않은 실패가 단계 하락으로 처리됩니다. |
-| `force/items.yml` | 검·창·도끼·도구·활/쇠뇌·방어구·겉날개·말/앵무조개 갑옷 등 17개 재료 그룹. 별도 `enabled`, `max-level`, `chances`를 지정하지 않은 그룹은 공통 설정을 따릅니다. |
+| `enhance/enhance.yml` | 최대 10강, `on-fail` 확률 모드, 장비 전체 안전망 검사는 20틱마다(장비 변경 이벤트는 다음 틱 반영), 강화 모루 GUI 활성화. 1~5강 성공 확률은 100/90/80/70/60%, 6~10강은 50%; 6강부터 파괴 확률이 있으며 7~10강은 파괴되지 않은 실패가 단계 하락으로 처리됩니다. |
+| `enhance/items.yml` | 검·창·도끼·도구·활/쇠뇌·방어구·겉날개·말/앵무조개 갑옷 등 17개 재료 그룹. 별도 `enabled`, `max-level`, `chances`를 지정하지 않은 그룹은 공통 설정을 따릅니다. |
 | `costs.yml` | 강화 비용은 1~10강 모두 무료, 환급은 0%; 강화석/보호석 정의가 포함되지만 보호 기능은 꺼져 있습니다. 돈 비용은 Vault 연동이 없으면 사용할 수 없습니다. |
 | `enchant/enchant.yml` | 책을 제외한 모든 재료가 대상, 슬롯은 1개에서 최대 8개, 슬롯 성장 확률은 고정 10%; 인챈트 가중치는 동일하고 레벨은 균등 무작위. 저주별 확률 0.1%, 굴리기는 청금석 1개+경험치 레벨 1, 고정은 5레벨부터 시작해 고정 횟수마다 2배, 해제는 비활성화. |
 | `pack.yml` | 리소스팩 생성과 시작/리로드 시 빌드는 켜짐. `mcmeta` 포맷 기본 범위는 선택된 Paper 버전의 adapter가 정하며, 접속 시 자동 전송과 내장 HTTP 호스팅은 꺼져 있습니다. |
@@ -153,14 +153,14 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 
 ### 설정 반영과 기본값
 - `/darkforest reload` 또는 `/darkforest reload all`: 공통 설정, 강화, 랜덤 인챈트, 리소스팩, 엔드/네더, Discord 인증, 아바타, 게임룰 설정을 다시 읽습니다.
-- `/darkforest reload force`: 강화 설정, 아이템 그룹, 효과, 비용을 다시 읽습니다.
+- `/darkforest reload enhance`: 강화 설정, 아이템 그룹, 효과, 비용을 다시 읽습니다.
 - `/darkforest reload enchant`: 랜덤 인챈트 설정과 활성 아이템 상태를 다시 읽습니다.
 - `/darkforest reload pack`: 리소스팩 설정을 다시 읽습니다.
 - `/darkforest reload end`: `config.yml`의 엔드/네더 설정을 다시 읽고 관련 반복 작업을 재시작합니다.
 - `/darkforest reload auth`: 인증 설정과 등록 파일을 다시 읽고 디스코드 봇을 재시작합니다.
 - `/darkforest reload avatar`: `config.yml`의 아바타 설정을 다시 읽고 아바타를 다시 소환합니다.
 - `/darkforest reload gamerule`: `config.yml`을 다시 읽고 설정한 게임룰을 적용합니다.
-- `force/force.yml`의 `stats.tick-interval`은 외부 플러그인이 직접 바꾼 장비 상태를 찾는 안전망 주기입니다. 일반 장비 변경은 이벤트 후 다음 틱에 반영되며 `/darkforest reload force` 후 주기 변경도 적용됩니다.
+- `enhance/enhance.yml`의 `stats.tick-interval`은 외부 플러그인이 직접 바꾼 장비 상태를 찾는 안전망 주기입니다. 일반 장비 변경은 이벤트 후 다음 틱에 반영되며 `/darkforest reload enhance` 후 주기 변경도 적용됩니다.
 - `config.yml`에 새 키가 추가되면 다음 시작 또는 설정 리로드 때 자동으로 병합됩니다. 현재 사용 중인 값을 덮어쓰지 않으며 `config-version`을 플러그인보다 높게 설정한 경우에는 파일을 건드리지 않습니다. 다른 데이터 파일은 삭제하지 말고 필요한 키만 수정하세요.
 - `logging.enhance-results`를 켜면 `logging.max-size-mb`(기본 10MB)와 `logging.max-files`(기본 5개)에 따라 강화 기록이 회전합니다. `pack.yml host`는 공개 HTTP 포트를 열므로 방화벽에서 필요한 포트만 허용하고 `max-pack-size-mb`를 서버 리소스에 맞춰 설정하세요.
 - `plugin.yml`의 명령어/권한 변경은 플러그인 재빌드와 서버 재시작이 필요합니다.
@@ -169,22 +169,22 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 - 들여쓰기는 공백을 사용하고 같은 계층의 들여쓰기 폭을 일관되게 유지합니다. 탭 문자로 들여쓰지 마세요.
 - 시간은 `1d2h30m10s` 형식이며, 숫자만 쓰면 초입니다. 시각과 날짜는 YAML이 숫자로 오해하지 않도록 따옴표로 감싸세요. 예: `"19:00:00"`, `"2026-12-25 20:00:00"`.
 - 플레이어에게 표시되는 대부분의 문구는 MiniMessage를 사용합니다. 예: `"<gold>강화 성공</gold>"`; 꺾쇠 괄호를 일반 문자로 표시하려면 MiniMessage escaping 규칙을 따르세요.
-- 아이템 재료명은 Bukkit `Material` 이름(예: `DIAMOND_SWORD`), 그룹명은 `force/items.yml`의 키를 사용합니다. 그룹 키를 상세 효과/비용 YAML에서 잘못 쓰면 효과가 적용되지 않거나 로그 경고가 발생할 수 있습니다.
+- 아이템 재료명은 Bukkit `Material` 이름(예: `DIAMOND_SWORD`), 그룹명은 `enhance/items.yml`의 키를 사용합니다. 그룹 키를 상세 효과/비용 YAML에서 잘못 쓰면 효과가 적용되지 않거나 로그 경고가 발생할 수 있습니다.
 - 숫자 확률은 퍼센트 단위로 적고, 효과별 `levels`를 지정하면 `total` 기반 직선 증가보다 단계별 값이 우선합니다.
 
 ## 운영자 설정 가이드
 
 ### 강화 대상·단계·확률
-`force/items.yml`의 그룹 키(예: `sword`)는 다른 효과 YAML의 `targets`와 `costs.yml`의 `groups`에서 공통으로 참조합니다. `match`는 재료명 패턴이며 `*`는 임의 문자열, `exclude`는 그룹에서 제외할 패턴입니다. 예를 들어 `"*_SWORD"`는 모든 검, `"WOODEN_*"`은 나무 도구입니다. 특정 그룹에서만 최대 단계를 바꾸거나 확률을 다르게 하려면 해당 그룹에 `max-level`과 `chances`를 지정합니다.
+`enhance/items.yml`의 그룹 키(예: `sword`)는 다른 효과 YAML의 `targets`와 `costs.yml`의 `groups`에서 공통으로 참조합니다. `match`는 재료명 패턴이며 `*`는 임의 문자열, `exclude`는 그룹에서 제외할 패턴입니다. 예를 들어 `"*_SWORD"`는 모든 검, `"WOODEN_*"`은 나무 도구입니다. 특정 그룹에서만 최대 단계를 바꾸거나 확률을 다르게 하려면 해당 그룹에 `max-level`과 `chances`를 지정합니다.
 
-`force/force.yml`의 `chances` 키는 시도 후 도달할 목표 강화 단계입니다. `"7"`은 6강에서 7강으로 시도하는 확률이며 `"1-5"`처럼 구간을 쓸 수 있습니다.
+`enhance/enhance.yml`의 `chances` 키는 시도 후 도달할 목표 강화 단계입니다. `"7"`은 6강에서 7강으로 시도하는 확률이며 `"1-5"`처럼 구간을 쓸 수 있습니다.
 
 | `chance-mode` | 의미 |
 |---|---|
 | `on-fail` | `success`는 전체 시도의 성공률입니다. 실패한 시도 중 `destroy` 비율로 파괴되고, 파괴되지 않은 나머지 실패 중 `down` 비율로 하락하며 나머지는 단계가 유지됩니다. |
 | `absolute` | `success`, `down`, `destroy`는 모두 전체 시도 중 각각의 확률이며, 남는 확률은 단계 유지 실패입니다. |
 
-그룹별 확률 값은 기본 `force.yml` 확률을 덮어씁니다. 확률 합계가 의도와 다르게 보이지 않도록 `/darkforest force info`와 GUI 미리보기로 실제 적용 값을 확인하세요.
+그룹별 확률 값은 기본 `enhance.yml` 확률을 덮어씁니다. 확률 합계가 의도와 다르게 보이지 않도록 `/darkforest enhance info`와 GUI 미리보기로 실제 적용 값을 확인하세요.
 
 ### 능력치와 특수 능력
 효과 YAML의 `targets` 아래에서 `items.yml` 그룹에 효과를 지정합니다. 공통 필드는 다음과 같습니다.
@@ -200,7 +200,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 | `slots` | 적용 장착 칸을 지정합니다. 예: `[HAND, OFF_HAND, HEAD, CHEST, LEGS, FEET, BODY]`. 생략하면 재료의 기본 장착 위치에 적용됩니다. |
 | `lore` | 해당 효과 또는 대상 그룹에만 표시 이름·단위·숫자 형식·줄 설명을 덮어씁니다. |
 
-능력치의 `mode`는 `percent`(기본 attribute 값에 비례해 증가) 또는 `flat`(수치를 그대로 더함)입니다. 특수 효과별 추가 키와 적용 방식을 포함한 예제는 각각의 `force/attributes/*.yml` 및 `force/skills/*.yml` 주석을 참고하세요. `config.yml`의 `registry.stats`, `registry.skills`에서 ID별로 효과를 끌 수 있습니다.
+능력치의 `mode`는 `percent`(기본 attribute 값에 비례해 증가) 또는 `flat`(수치를 그대로 더함)입니다. 특수 효과별 추가 키와 적용 방식을 포함한 예제는 각각의 `enhance/attributes/*.yml` 및 `enhance/skills/*.yml` 주석을 참고하세요. `config.yml`의 `registry.stats`, `registry.skills`에서 ID별로 효과를 끌 수 있습니다.
 
 기본 설정의 최대 단계 기준 효과 예시는 아래와 같습니다. 실제 값과 그룹 연결은 모두 각 상세 YAML에서 변경할 수 있습니다.
 
@@ -221,23 +221,23 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 | 말/앵무조개 갑옷 | 방어력 +10 | 받는 피해 25% 감소 |
 
 ### 비용·커스텀 아이템·보호석
-`costs.yml`의 내장 비용 타입은 `item`, `exp-level`, `exp-points`, `food`, `health`, `money`입니다. `money`는 Vault 경제 연동이 있어야 실제 사용할 수 있습니다. `items:` 아래 커스텀 아이템을 정의한 뒤 비용이나 보호석에서 해당 ID를 참조하고, `/darkforest force give <플레이어> <id> [수량]`으로 지급할 수 있습니다.
+`costs.yml`의 내장 비용 타입은 `item`, `exp-level`, `exp-points`, `food`, `health`, `money`입니다. `money`는 Vault 경제 연동이 있어야 실제 사용할 수 있습니다. `items:` 아래 커스텀 아이템을 정의한 뒤 비용이나 보호석에서 해당 ID를 참조하고, `/darkforest enhance give <플레이어> <id> [수량]`으로 지급할 수 있습니다.
 
 비용 단계 키는 목표 강화 단계이며, 항목이 없으면 비용이 없습니다. `default`에 전역 비용을 넣고 `groups` 아래 그룹별 비용으로 덮어쓸 수 있습니다. `refund`는 결과별 환급률(0~100%)입니다. `protections`는 파괴/하락 결과 때 보호 아이템을 소모해 결과를 단계 유지 실패로 바꿉니다. 해당 기능의 재료 비교 기준(`match`), 적용 단계(`levels`), 그룹(`groups`)을 주석과 함께 조정하세요.
 
 ### 아이템 lore와 GUI
-`force/force.yml`의 `display`는 강화 단계 표기를 별 또는 숫자로 정하고, `lore.layout`은 아이템 lore에 붙는 블록의 순서를 정합니다. `lore.stats.mode`는 `custom`(사용자 템플릿) 또는 `minecraft`(바닐라 속성 툴팁 형태)입니다. `minecraft` 모드는 실제 능력치가 없는 투사체 수 같은 값도 `extra-lines`로 보일 수 있습니다. `lore.enabled: false`이면 단계 표기만 남기고 능력치/특수 능력 lore를 끕니다.
+`enhance/enhance.yml`의 `display`는 강화 단계 표기를 별 또는 숫자로 정하고, `lore.layout`은 아이템 lore에 붙는 블록의 순서를 정합니다. `lore.stats.mode`는 `custom`(사용자 템플릿) 또는 `minecraft`(바닐라 속성 툴팁 형태)입니다. `minecraft` 모드는 실제 능력치가 없는 투사체 수 같은 값도 `extra-lines`로 보일 수 있습니다. `lore.enabled: false`이면 단계 표기만 남기고 능력치/특수 능력 lore를 끕니다.
 
 효과 줄 템플릿에서 자주 쓰는 값은 `<name>`, `<value>`, `<unit>`, `<level>`, `<max>`, `<req>`, `<group>`, `<id>`입니다. 그룹별 추가 단순 설정값도 `<ticks>`처럼 사용할 수 있습니다. 숫자 서식은 `<value:1:sign>`(소수 1자리, 양수에 `+`) 및 `<value:int>` 등을, 계산식은 `<math:'duration_ticks/20':1>` 형태를 사용합니다. 계산식은 `+ - * / % ( )`, `min`, `max`, `pow`, `floor`, `ceil`, `round`, `abs`를 지원합니다.
 
-GUI의 `rows`는 1~6, `target-slot`과 각 GUI 아이템 `slot`은 0부터 시작하는 슬롯 번호입니다. `filler`, `target-empty`, `info`, `anvil`, `decorations`의 재료·이름·lore·툴팁을 바꿀 수 있습니다. 배경 GUI는 `pack/ui/force/<이름>.png` 에셋과 리소스팩이 필요합니다.
+GUI의 `rows`는 1~6, `target-slot`과 각 GUI 아이템 `slot`은 0부터 시작하는 슬롯 번호입니다. `filler`, `target-empty`, `info`, `anvil`, `decorations`의 재료·이름·lore·툴팁을 바꿀 수 있습니다. 배경 GUI는 `pack/ui/enhance/<이름>.png` 에셋과 리소스팩이 필요합니다.
 
-강화 GUI에서 클릭과 드래그는 모두 취소되며, 아이템 이동·shift-click·핫바 스왑으로 강화 재료를 복제하거나 빼낼 수 없습니다. `ForceEnhanceEvent`는 비용 차감 전에 발생하므로 취소하면 비용과 아이템이 바뀌지 않습니다. 시도 처리는 동기 이벤트 안에서 끝나고 GUI를 닫아도 작업이 중간에 남지 않지만, 프로세스 강제 종료나 디스크 손상까지 비용·인벤토리 저장의 원자성을 보장하는 트랜잭션은 아닙니다. `ForceEnhancedEvent`는 결과 반영 이후 발행되며 취소용 이벤트가 아닙니다.
+강화 GUI에서 클릭과 드래그는 모두 취소되며, 아이템 이동·shift-click·핫바 스왑으로 강화 재료를 복제하거나 빼낼 수 없습니다. `EnhanceEvent`는 비용 차감 전에 발생하므로 취소하면 비용과 아이템이 바뀌지 않습니다. 시도 처리는 동기 이벤트 안에서 끝나고 GUI를 닫아도 작업이 중간에 남지 않지만, 프로세스 강제 종료나 디스크 손상까지 비용·인벤토리 저장의 원자성을 보장하는 트랜잭션은 아닙니다. `EnhancedEvent`는 결과 반영 이후 발행되며 취소용 이벤트가 아닙니다.
 
 ### 엔드·네더·리소스팩
 - `config.yml`의 엔드 스케줄은 `FIXED`, `DAILY`, `WEEKLY`, `MONTHLY`를 지원합니다. 하나라도 현재 열려 있는 스케줄이 있으면 엔드가 열립니다. `end-access.enabled: false` 또는 유효 스케줄이 없으면 일정 제한 없이 열립니다. 단, 드래곤 처치로 저장된 폐쇄 상태는 별도이며 `/darkforest end reopen`으로 해제해야 합니다. 시간대는 `timezone`으로 지정합니다.
 - `config.yml`의 `dragon`에서 체력, 근접 공격 피해, 브레스, 번개·졸개·포효·운석 스킬을 조정하고, `end-close`에서 드래곤 처치 후 엔드 폐쇄 시점을 설정합니다. `end-city`, `nether-fire`, `warden-drop`도 같은 파일에서 관리합니다.
-- 리소스팩 원본은 `plugins/Darkforest/pack/`에 둡니다. 경로 첫 폴더가 `pack.yml`의 `types` 키와 연결됩니다. 예: `pack/ui/force/classic.png` → `type: ui`, `path: force/classic`.
+- 리소스팩 원본은 `plugins/Darkforest/pack/`에 둡니다. 경로 첫 폴더가 `pack.yml`의 `types` 키와 연결됩니다. 예: `pack/ui/enhance/classic.png` → `type: ui`, `path: enhance/classic`.
 - `/darkforest pack sample`로 예제 에셋을 만들고, `/darkforest pack build`로 zip을 생성합니다. 플레이어에게 보내려면 외부 URL을 설정하거나 `pack.yml`의 내장 `host`를 켜고, `send.enabled`로 자동 전송을 설정합니다. 내장 서버는 설정된 ZIP 파일 하나의 정확한 파일명 경로만 `GET`/`HEAD`로 제공하고, 요청 대기열·동시 작업 수·최대 파일 크기를 제한하며 SHA-1/ETag 응답 헤더를 보냅니다. 인증/TLS 기능은 없으므로 인터넷에 공개하는 경우 전용 포트만 방화벽에서 허용하고 공개 URL·용량 제한을 확인하세요.
 
 ## 랜덤 인챈트 시스템
@@ -269,14 +269,14 @@ GUI의 `rows`는 1~6, `target-slot`과 각 GUI 아이템 `slot`은 0부터 시�
 
 | 명령어 | 권한 | 설명 |
 |---|---|---|
-| `/darkforest force open` | `darkforest.use` | 플레이어가 강화 GUI를 엽니다. |
-| `/darkforest force give <플레이어> <id> [수량]` | `darkforest.admin` | 커스텀 강화 재료를 지급합니다. |
-| `/darkforest force refresh`, `setlevel`, `info`, `settings` | `darkforest.admin` | 손에 든 아이템 lore 갱신, 강화 단계 설정, 적용 능력치와 다음 확률 확인, 지원 설정 조회·변경. |
+| `/darkforest enhance open` | `darkforest.use` | 플레이어가 강화 GUI를 엽니다. |
+| `/darkforest enhance give <플레이어> <id> [수량]` | `darkforest.admin` | 커스텀 강화 재료를 지급합니다. |
+| `/darkforest enhance refresh`, `setlevel`, `info`, `settings` | `darkforest.admin` | 손에 든 아이템 lore 갱신, 강화 단계 설정, 적용 능력치와 다음 확률 확인, 지원 설정 조회·변경. |
 | `/darkforest enchant ...` | 하위 명령에 따라 다름 | [랜덤 인챈트](#랜덤-인챈트-시스템) GUI 및 관리 명령입니다. |
 | `/darkforest end [status\|reopen\|settings]` | `reopen`은 `darkforest.end.admin`, `status`는 전체 | 엔드 상태 확인, 드래곤 처치 후 폐쇄 해제, 엔드 설정 관리. |
 | `/darkforest pack <build\|info\|glyphs\|sample\|send\|settings>` | `darkforest.admin` | 리소스팩 생성·정보·글리프·예제·전송 및 지원 설정 관리. |
 | `/darkforest auth <register\|delete\|block\|unblock\|stop\|start\|list\|info>` | `darkforest.admin` | [디스코드 인증](#디스코드-인증) 관리. |
-| `/darkforest reload [all\|force\|enchant\|pack\|end\|auth\|avatar\|gamerule]` | `darkforest.admin` | 설정을 다시 읽습니다. 인수를 생략하면 전체 리로드입니다. |
+| `/darkforest reload [all\|enhance\|enchant\|pack\|end\|auth\|avatar\|gamerule]` | `darkforest.admin` | 설정을 다시 읽습니다. 인수를 생략하면 전체 리로드입니다. |
 
 Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`만 별칭으로 제공합니다. `/game`·`/gm`은 다른 플러그인과의 충돌을 줄이기 위해 제거했습니다. `/end`·`/ee`·`/ender` 독립 명령은 등록되어 있지 않습니다. 대부분의 명령은 탭 완성을 지원합니다. 엔드 관리·우회 권한은 `darkforest.end.admin`·`darkforest.end.bypass`이며, 기존 `enderedit.admin`·`enderedit.bypass`도 하위 호환을 위해 유지하고 deprecated로 표시했습니다.
 
@@ -284,7 +284,7 @@ Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`만 별칭으로 �
 
 애드온은 공개 확장 계약과 기능 API를 제공하는 `darkforest-api`만 Darkforest 의존성으로 사용하면 됩니다. API artifact는 `darkforest-core`에 의존하지 않으며, Paper 기능 adapter의 계약은 API의 `enchant`, `item`, `avatar`, `text`, `registry`, `attribute`, `pack`, `nametag` 패키지에 있고 구현은 통합 플러그인 JAR에 포함됩니다. 런타임 구현은 플러그인 시작 시 Bukkit `ServicesManager`에 등록됩니다.
 
-`io.github.lumpq.darkforest.api.DarkforestApi.find()`는 `Optional<DarkforestApi>`를 반환합니다. `force()`와 `enchant()`로 아이템 상태를 조회·조작할 수 있고, `ForceStat`, `ForceSkill`, 비용 계약, lore 확장점, 강화·인챈트 이벤트도 standalone API에 포함됩니다. API와 core 클래스를 애드온 JAR에 포함하지 말고, `plugin.yml`에 `depend: [Darkforest]`를 선언하세요.
+`io.github.lumpq.darkforest.api.DarkforestApi.find()`는 `Optional<DarkforestApi>`를 반환합니다. 애드온은 `enhance()`와 `enchant()`로 기능에 접근하며, 강화 타입과 정적 편의 API는 `io.github.lumpq.darkforest.enhance.api` 패키지의 `Enhance*` 이름을 사용합니다. 정적 편의 API는 `EnhanceApi`입니다. API와 core 클래스를 애드온 JAR에 포함하지 말고, `plugin.yml`에 `depend: [Darkforest]`를 선언하세요.
 
 API의 Bukkit/Paper 타입은 서버가 제공하므로 애드온 JAR에 API/core를 shade하지 마세요. standalone API에 없는 core 내부 구현 helper는 아래 공개 API 예제에서 사용하지 않습니다.
 
@@ -323,13 +323,13 @@ public final class AddonExample {
     public void inspect(Player player) {
         DarkforestApi api = DarkforestApi.find().orElseThrow();
         ItemStack item = player.getInventory().getItemInMainHand();
-        int level = api.force().level(item);
+        int level = api.enhance().level(item);
     }
 }
 ```
 
 ### 공개 API 요약
-- 강화: `api.force().isActive()`, `isEnhanceable(item)`, `level(item)`, `maxLevel(item)`, `setLevel(item, level)`, `refreshLore(item)`.
+- 강화: `api.enhance().isActive()`, `isEnhanceable(item)`, `level(item)`, `maxLevel(item)`, `setLevel(item, level)`, `refreshLore(item)` 또는 정적 `EnhanceApi` 편의 메서드.
 - 랜덤 인챈트: `api.enchant()`로 활성 상태, 대상 여부, 슬롯·굴림·고정 목록을 조회하고, 슬롯 변경/굴림/고정·해제/초기화를 수행할 수 있습니다.
 - 굴림 결과는 API 소유 DTO(`DarkforestApi.RollResult`, `AppliedEnchantment`)로 반환되어 core 구현 클래스를 노출하지 않습니다.
 
@@ -341,19 +341,19 @@ GUI에서 굴리거나 고정/해제할 때는 플러그인의 비용 처리와 
 
 ### 애드온 확장 계약
 
-`darkforest-api`에는 `ForceStat`, `ForceSkill`, `ForceEffect` 및 관련 모델, `CostType`/`CostEntry` 계약, lore 확장점, Force/Enchant 이벤트가 들어 있습니다. 애드온은 이 타입들을 API 의존성만으로 컴파일할 수 있으며, Bukkit `Listener`를 구현한 효과는 등록 시 리스너도 연결되고 소유 애드온이 비활성화되면 등록이 해제됩니다. `AttributeStat` 편의 구현은 현재 `darkforest-core`에만 있으므로 standalone API 사용 예제로는 취급하지 않습니다.
+`darkforest-api`에는 `EnhanceStat`, `EnhanceSkill`, `EnhanceEffect` 및 관련 모델, `CostType`/`CostEntry` 계약, lore 확장점, Enhance/Enchant 이벤트가 들어 있습니다. 강화 API 타입과 이벤트는 모두 `enhance.api` 하위 패키지에서 `Enhance*` 이름을 사용합니다. Bukkit `Listener`를 구현한 효과는 등록 시 리스너도 연결되고 소유 애드온이 비활성화되면 등록이 해제됩니다. `AttributeStat` 편의 구현은 현재 `darkforest-core`에만 있으므로 standalone API 사용 예제로는 취급하지 않습니다.
 
 ### 사용자 정의 일반 능력치
 
-바닐라 `Attribute`로 표현할 수 없는 효과는 `ForceStat`을 상속해 구현합니다. `bucket(binding)`이 null이 아닌 값이면 장착 중인 아이템들의 `Active.value()`를 버킷별로 합산해 `apply(entity, totals)`에 전달합니다. 이벤트 기반 능력치는 `bucket`에서 null을 반환하고 이벤트 핸들러에서 `activeOn(entity)`로 활성 효과를 조회하면 됩니다. 클래스가 Bukkit `Listener`를 구현하면 `registerStat`이 리스너 등록도 처리합니다.
+바닐라 `Attribute`로 표현할 수 없는 효과는 `EnhanceStat`을 상속해 구현합니다. `bucket(binding)`이 null이 아닌 값이면 장착 중인 아이템들의 `Active.value()`를 버킷별로 합산해 `apply(entity, totals)`에 전달합니다. 이벤트 기반 능력치는 `bucket`에서 null을 반환하고 이벤트 핸들러에서 `activeOn(entity)`로 활성 효과를 조회하면 됩니다. 클래스가 Bukkit `Listener`를 구현하면 `registerStat`이 리스너 등록도 처리합니다.
 
 ```java
 package example.addon;
 
-import io.github.lumpq.darkforest.force.api.Active;
-import io.github.lumpq.darkforest.force.api.Binding;
-import io.github.lumpq.darkforest.force.api.ForceApi;
-import io.github.lumpq.darkforest.force.api.ForceStat;
+import io.github.lumpq.darkforest.enhance.api.Active;
+import io.github.lumpq.darkforest.enhance.api.Binding;
+import io.github.lumpq.darkforest.enhance.api.EnhanceApi;
+import io.github.lumpq.darkforest.enhance.api.EnhanceStat;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -364,10 +364,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class ExampleAddon extends JavaPlugin {
     @Override
     public void onEnable() {
-        ForceApi.registerStat(new DamageReductionStat(this));
+        EnhanceApi.registerStat(new DamageReductionStat(this));
     }
 
-    public static final class DamageReductionStat extends ForceStat implements Listener {
+    public static final class DamageReductionStat extends EnhanceStat implements Listener {
         public DamageReductionStat(JavaPlugin owner) {
             super(owner, "addon-damage-reduction");
         }
@@ -390,7 +390,7 @@ public final class ExampleAddon extends JavaPlugin {
 }
 ```
 
-이 능력치의 설정은 애드온 JAR의 `src/main/resources/force/attributes/addon-damage-reduction.yml`에 둡니다. 여기서는 흉갑 그룹에서 최대 강화 시 피해를 15% 줄이는 예입니다.
+이 능력치의 설정은 애드온 JAR의 `src/main/resources/enhance/attributes/addon-damage-reduction.yml`에 둡니다. 여기서는 흉갑 그룹에서 최대 강화 시 피해를 15% 줄이는 예입니다.
 
 ```yaml
 lore:
@@ -402,22 +402,22 @@ targets:
     total: 15
 ```
 
-직접 구현한 능력치도 기본 능력치와 똑같이 `config.yml`의 `registry.stats.addon-damage-reduction`으로 켜고 끌 수 있으며, `force/force.yml`의 능력치 로어 순서·표시 설정을 따릅니다. 단계별 값은 `targets`의 `total` 또는 `levels`로 설정하고, `Active`에서 단계별 계산값과 `Binding` 설정을 읽을 수 있습니다. 애드온이 비활성화되면 등록한 핸들러와 효과는 자동 해제됩니다.
+직접 구현한 능력치도 기본 능력치와 똑같이 `config.yml`의 `registry.stats.addon-damage-reduction`으로 켜고 끌 수 있으며, `enhance/enhance.yml`의 능력치 로어 순서·표시 설정을 따릅니다. 단계별 값은 `targets`의 `total` 또는 `levels`로 설정하고, `Active`에서 단계별 계산값과 `Binding` 설정을 읽을 수 있습니다. 애드온이 비활성화되면 등록한 핸들러와 효과는 자동 해제됩니다.
 
 ### 사용자 정의 특수 능력
 
-특수 능력은 `ForceSkill`을 상속하며 필요하면 Bukkit `Listener`를 함께 구현합니다. `ForceApi.registerSkill`은 객체가 `Listener`일 때 이벤트 리스너도 등록합니다. `mainHand(entity)`로 주 손의 활성 효과를 확인할 수 있고, 투사체 기반 효과는 `projectile(projectile)`로 발사 시점에 기록된 강화 정보를 조회합니다.
+특수 능력은 `EnhanceSkill`을 상속하며 필요하면 Bukkit `Listener`를 함께 구현합니다. `EnhanceApi.registerSkill`은 객체가 `Listener`일 때 이벤트 리스너도 등록합니다. `mainHand(entity)`로 주 손의 활성 효과를 확인할 수 있고, 투사체 기반 효과는 `projectile(projectile)`로 발사 시점에 기록된 강화 정보를 조회합니다.
 
 ```java
-import io.github.lumpq.darkforest.force.api.Active;
-import io.github.lumpq.darkforest.force.api.ForceSkill;
+import io.github.lumpq.darkforest.enhance.api.Active;
+import io.github.lumpq.darkforest.enhance.api.EnhanceSkill;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.plugin.Plugin;
 
-public final class ExampleSkill extends ForceSkill implements Listener {
+public final class ExampleSkill extends EnhanceSkill implements Listener {
     public ExampleSkill(Plugin owner) {
         super(owner, "addon-example");
     }
@@ -433,12 +433,12 @@ public final class ExampleSkill extends ForceSkill implements Listener {
 }
 ```
 
-이 클래스는 애드온의 `onEnable()`에서 `ForceApi.registerSkill(new ExampleSkill(this))`로 등록하고, `src/main/resources/force/skills/addon-example.yml`에 대상 그룹/해금 단계/설정값을 둡니다. `ForceEffect`를 직접 상속하기보다 `ForceStat` 또는 `ForceSkill`을 사용하세요. 효과별 `targets.<그룹>`의 숫자·문자열·불리언 값은 `Active`의 `binding().params()`와 lore 치환자에서 접근할 수 있으며, `parseSettings`를 구현하면 사용자 정의 설정 객체를 `Active.settings(...)`로 전달할 수 있습니다.
+이 클래스는 애드온의 `onEnable()`에서 `EnhanceApi.registerSkill(new ExampleSkill(this))`로 등록하고, `src/main/resources/enhance/skills/addon-example.yml`에 대상 그룹/해금 단계/설정값을 둡니다. `EnhanceEffect`를 직접 상속하기보다 `EnhanceStat` 또는 `EnhanceSkill`을 사용하세요. 효과별 `targets.<그룹>`의 숫자·문자열·불리언 값은 `Active`의 `binding().params()`와 lore 치환자에서 접근할 수 있으며, `parseSettings`를 구현하면 사용자 정의 설정 객체를 `Active.settings(...)`로 전달할 수 있습니다.
 
 ### 비용 타입과 이벤트
-- 사용자 비용 타입은 `CostType`을 구현해 `id()`, `owner()`, `parse(ConfigurationSection, CostItems)`를 제공하고 `ForceApi.registerCostType(...)`로 등록합니다. 이 비용 등록소는 강화와 랜덤 인챈트가 공유합니다. 반환하는 `CostEntry`는 표시명/수량, 보유 확인(`has`), 차감(`take`), 보유량 표시(`haveText`), 선택적 환급(`refund`)을 구현합니다. YAML에서는 `type: <등록한 id>`를 사용합니다.
-- 강화 시도 전에는 `ForceEnhanceEvent`에서 `getPlayer()`, `getItem()`, `getRule()`, `getLevel()`, `getTarget()`, `getChance()`를 읽고 `setCancelled(...)`, `setCancelMessage(...)`, `setChance(...)`를 사용할 수 있습니다. 아이템은 복사본으로 제공됩니다.
-- 강화 직후 `ForceEnhancedEvent`는 `getFromLevel()`, `getToLevel()`, `getResult()`, `isProtectedUsed()`를 제공합니다. 결과 종류는 API의 `ForceResult` (`SUCCESS`, `FAIL`, `DOWN`, `DESTROY`)입니다.
+- 사용자 비용 타입은 `CostType`을 구현해 `id()`, `owner()`, `parse(ConfigurationSection, CostItems)`를 제공하고 `EnhanceApi.registerCostType(...)`로 등록합니다. 이 비용 등록소는 강화와 랜덤 인챈트가 공유합니다. 반환하는 `CostEntry`는 표시명/수량, 보유 확인(`has`), 차감(`take`), 보유량 표시(`haveText`), 선택적 환급(`refund`)을 구현합니다. YAML에서는 `type: <등록한 id>`를 사용합니다.
+- 강화 시도 전에는 `EnhanceEvent`에서 `getPlayer()`, `getItem()`, `getRule()`, `getLevel()`, `getTarget()`, `getChance()`를 읽고 `setCancelled(...)`, `setCancelMessage(...)`, `setChance(...)`를 사용할 수 있습니다. 아이템은 복사본으로 제공됩니다.
+- 강화 직후 `EnhancedEvent`는 `getFromLevel()`, `getToLevel()`, `getResult()`, `isProtectedUsed()`를 제공합니다. 결과 종류는 API의 `EnhanceResult` (`SUCCESS`, `FAIL`, `DOWN`, `DESTROY`)입니다.
 
 ## 모듈 및 Paper 버전 설계
 
@@ -446,8 +446,8 @@ public final class ExampleSkill extends ForceSkill implements Listener {
 
 | 모듈 | 역할 |
 |---|---|
-| `darkforest-api` | core에 의존하지 않는 Force/Enchant 공개 계약·이벤트·비용 계약과 도메인별 adapter SPI, 버전 descriptor 기반 `PaperAdapterRegistry`를 제공합니다. |
-| `darkforest-core` | 게임 기능 및 Force/Enchant 엔진 구현. 수식·비용 계산도 core 안에 포함하며, Paper API 접근은 API adapter facade를 사용합니다. 기본 컴파일 API는 Paper 26.3입니다. |
+| `darkforest-api` | core에 의존하지 않는 Enhance/Enchant 공개 계약·이벤트·비용 계약과 도메인별 adapter SPI, 버전 descriptor 기반 `PaperAdapterRegistry`를 제공합니다. |
+| `darkforest-core` | 게임 기능 및 Enhance/Enchant 엔진 구현. 수식·비용 계산도 core 안에 포함하며, Paper API 접근은 API adapter facade를 사용합니다. 기본 컴파일 API는 Paper 26.3입니다. |
 | `mappings` | Paper 1.21.9 API를 최저 공통 기준으로 삼는 `enchant`, `registry`, `item`, `avatar`, `text`, `attribute`, `pack`, `nametag` 구현과 공통 패킷 처리를 보관합니다. |
 | `mappings:v1_21_9` … `mappings:v26_4` | 각 Paper 개발 번들로 컴파일한 NMS adapter와 `META-INF/darkforest/adapters/<version>.properties` descriptor를 제공합니다. API 차이가 발견되면 해당 버전 구현에서 override하고, 이름표 구현 클래스명은 `PaperNameTagAdapter`로 통일합니다. |
 | `darkforest-plugin` | bootstrap·기본 리소스·필요한 라이브러리와 8개 mappings output을 단일 JAR로 조립합니다. 기본 개발 서버 버전은 Paper 26.3입니다. |
@@ -463,7 +463,7 @@ Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며,
 | 소스 경로 | 책임 |
 |---|---|
 | `darkforest-core/src/main/java/io/github/lumpq/darkforest/Darkforest.java` | 플러그인 시작/종료, 내장 효과 등록, 리스너·반복 작업·명령어 초기화 |
-| `darkforest-api/src/main/java/io/github/lumpq/darkforest/force/api/`, `.../enchant/api/`, `.../common/cost/` | 애드온이 직접 사용하는 Force/Enchant 계약, 확장점, 이벤트 및 비용 인터페이스 |
+| `darkforest-api/src/main/java/io/github/lumpq/darkforest/enhance/api/`, `.../enchant/api/`, `.../common/cost/` | `EnhanceApi` 진입점과 강화 확장 계약, 인챈트 API, 비용 인터페이스 |
 | `darkforest-api/src/main/java/io/github/lumpq/darkforest/<domain>/adapter/` | 인챈트·registry·아이템·아바타·텍스트·attribute·pack·nametag의 공개 adapter 계약 |
 | `darkforest-plugin/src/main/java/io/github/lumpq/darkforest/integration/DarkforestApiProvider.java` | 공개 API 호출을 core 엔진으로 연결 |
 | `mappings/src/main/java/io/github/lumpq/darkforest/mappings/<domain>/` | Paper 1.21.9 기준 공통 구현과 도메인별 변환 |
@@ -472,14 +472,14 @@ Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며,
 | `avatar/` | 접속 종료 플레이어의 인벤토리·체력 저장, 마네킹 복구와 상호작용 GUI |
 | `command/` | `/darkforest` 라우팅, 리로드 및 탭 완성 |
 | `enchant/` | 랜덤 인챈트 엔진·슬롯·가중치·저주·비용, GUI와 명령어 구현 (공개 계약·이벤트는 `darkforest-api`) |
-| `force/Force.java`, `ForceConfig.java` | 강화 설정 로드, 단계/PDC, 확률 판정, 메시지·효과·로어 갱신 |
-| `force/ForceGui.java`, `ForceCommand.java` | 강화 GUI 이벤트 |
-| `force/api/` | 공개 Force API를 엔진에 연결하는 core 구현, core 내부의 `AttributeStat` helper |
-| `force/cost/` | 비용 타입 구현, 비용 검사/차감/환급, 커스텀 아이템과 보호석 |
+| `enhance/EnhanceRuntime.java`, `EnhanceConfig.java` | 강화 설정 로드, 단계/PDC, 확률 판정, 메시지·효과·로어 갱신 |
+| `enhance/EnhanceGuiImpl.java`, `EnhanceCommandImpl.java` | 강화 GUI 이벤트와 명령 처리 |
+| `enhance/api/` | 강화 엔진과 공개 API 연결, `AttributeStat` helper |
+| `enhance/cost/` | 강화 비용 타입 구현, 비용 검사/차감/환급, 커스텀 아이템과 보호석 |
 | `common/cost/` | 강화·랜덤 인챈트가 공유하는 비용 파서, 비용 타입 등록소와 비용 처리 (공개 계약은 `darkforest-api`) |
-| `force/engine/` | 장비 능력치 주기 처리, 접속 시 처리, 투사체 강화 정보 기록 |
-| `force/stat/`, `force/skill/` | 내장 능력치 7종과 특수 능력 구현 |
-| `force/lore/` | MiniMessage lore 템플릿, 숫자/수식 파싱, 바닐라 속성 툴팁 및 GUI 미리보기 |
+| `enhance/engine/` | 장비 능력치 주기 처리, 접속 시 처리, 투사체 강화 정보 기록 |
+| `enhance/stat/`, `enhance/skill/` | 내장 능력치 7종과 특수 능력 구현 |
+| `enhance/lore/` | MiniMessage lore 템플릿, 숫자/수식 파싱, 바닐라 속성 툴팁 및 GUI 미리보기 |
 | `game/ender/` | 엔드 일정·출입·드래곤 처치/부활/스킬·관리 명령 |
 | `game/nether/` | 시간 문자열 파싱과 네더 화염 규칙 |
 | `pack/` | 이미지·아이템·사운드 에셋 변환, 글리프 관리, zip 생성·호스팅·전송 |
@@ -496,4 +496,4 @@ Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며,
 - `.github/workflows/release-assets.yml`은 non-SNAPSHOT Release에 통합 플러그인 JAR과 독립 API JAR을 첨부합니다.
 - `.github/workflows/publish-api.yml`은 독립 `darkforest-api` artifact만 GPG 서명해 Maven Central에 공개합니다. Release 태그의 `v` 접두사는 제거되어 Maven 버전이 되며, 수동 실행은 `version` 입력을 받습니다. 실제 게시에는 Central Portal namespace와 workflow secrets가 필요합니다.
 - 남은 Paper API 직접 사용과 adapter 적용 범위는 `darkforest-core/VERSIONED_API_AUDIT.md`에 구분해 기록했습니다. adapter 계약은 API에, Paper 구현은 기능별 mappings 디렉터리에 둡니다.
-- 변경 후 YAML 들여쓰기와 재료/그룹 ID를 확인하고 서버 로그에서 설정 파싱 경고를 살펴보세요. 운영 서버 설정을 바꾸기 전에 백업하고, 게임 내 `/darkforest force info`, `/darkforest end status`, `/darkforest pack info`로 반영 여부를 확인하세요.
+- 변경 후 YAML 들여쓰기와 재료/그룹 ID를 확인하고 서버 로그에서 설정 파싱 경고를 살펴보세요. 운영 서버 설정을 바꾸기 전에 백업하고, 게임 내 `/darkforest enhance info`, `/darkforest end status`, `/darkforest pack info`로 반영 여부를 확인하세요.

@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public final class GlyphRegistry {
 
-    /** key = "<폴더>/<경로>" (예: ui/force/classic). advance = 글리프가 차지하는 가로 픽셀 */
+    /** key = "<폴더>/<경로>" (예: ui/enhance/classic). advance = 글리프가 차지하는 가로 픽셀 */
     public record Glyph(String key, int codepoint, int advance, int width, int height, int ascent) {
         public String text() { return new String(Character.toChars(codepoint)); }
     }

@@ -136,7 +136,7 @@ public final class PackConfig {
         return io.github.lumpq.darkforest.pack.adapter.PackFormatAdapter.Format.fromNumber(section.getDouble(key));
     }
 
-    /** handler: 변환기 id, folder: 폴더 이름, path: 확장자를 뺀 상대 경로 (예: force/classic) */
+    /** handler: 변환기 id, folder: 폴더 이름, path: 확장자를 뺀 상대 경로 (예: ui/classic) */
     public Options options(String handler, String folder, String path) {
         return new Options(assets.getConfigurationSection(folder + "/" + path), defaults.getConfigurationSection(handler));
     }

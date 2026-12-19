@@ -130,9 +130,13 @@ public final class DragonSkills {
         int blind = s.getInt("blindness-seconds", 3);
         World world = dragonLocation.getWorld();
         if (world != null) Schedular.runGlobal(plugin,
-                () -> world.playSound(dragonLocation,
-                        PaperAdapters.current().registry().soundKey(Sound.ENTITY_ENDER_DRAGON_GROWL).toString(),
-                        4f, 0.8f));
+                () -> {
+                    world.playSound(dragonLocation,
+                            PaperAdapters.current().registry().soundKey(Sound.ENTITY_ENDER_DRAGON_GROWL).toString(),
+                            4f, 0.8f);
+                    world.spawnParticle(Particle.DRAGON_BREATH, dragonLocation, 80, 2.5, 1.5, 2.5, 0.08);
+                    world.spawnParticle(Particle.PORTAL, dragonLocation, 50, 3.0, 1.0, 3.0, 0.15);
+                });
         for (Player p : players) {
             Schedular.runEntity(p, () -> {
                 if (p.getWorld() != w || p.isDead() || p.getLocation().distanceSquared(dragonLocation) > r * r) return;

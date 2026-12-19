@@ -15,10 +15,11 @@ import java.util.Locale;
 /**
  * /darkforest end ...
  *   status   엔드 개방 상태 / 다음 개방 / 폐쇄 예정까지 남은 시간
+ *   open     일정/드래곤 폐쇄를 무시하고 엔드를 강제 개방
  *   reopen   드래곤 처치로 인한 엔드 폐쇄 해제
  */
 public final class EndCommand {
-    private static final List<String> SUBS = List.of("status", "reopen", "settings");
+    private static final List<String> SUBS = List.of("status", "open", "reopen", "settings");
 
     private final Darkforest plugin;
 
@@ -31,6 +32,15 @@ public final class EndCommand {
         switch (sub) {
             case "settings" -> SettingsCommand.handle(sender, "end", Arrays.copyOfRange(args, 1, args.length));
             case "status" -> status(sender);
+            case "open" -> {
+                if (!sender.hasPermission("darkforest.admin") && !sender.hasPermission("darkforest.end.admin")
+                        && !sender.hasPermission("enderedit.admin")) {
+                    msg(sender, "권한이 없습니다.", NamedTextColor.RED);
+                    return;
+                }
+                plugin.access.openUntilNextSchedule();
+                msg(sender, "엔드를 강제로 개방했습니다. 다음 정기 개방 시각까지 유지됩니다.", NamedTextColor.GREEN);
+            }
             case "reopen" -> {
                 if (!sender.hasPermission("darkforest.admin") && !sender.hasPermission("darkforest.end.admin")
                         && !sender.hasPermission("enderedit.admin")) {

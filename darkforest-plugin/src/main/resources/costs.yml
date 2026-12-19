@@ -23,7 +23,7 @@ lines:
     destroy: "파괴"
     down: "하락"
 
-# 커스텀 아이템 정의: 비용/보호 아이템으로 쓰고, /darkforest force give <플레이어> <id> [수량] 으로 지급할 수 있음
+# 커스텀 아이템 정의: 비용/보호 아이템으로 쓰고, /darkforest enhance give <플레이어> <id> [수량] 으로 지급할 수 있음
 #  material           : 필수
 #  name / lore        : MiniMessage
 #  custom-model-data  : 숫자 또는 숫자 목록 (1.21.4+ 의 float 목록)
@@ -52,8 +52,8 @@ items:
     custom-model-data: 1001
     glow: true
     match: [material, custom-model-data]
-    # 리소스팩 모델 (pack/item/force/enhance_stone.png 또는 .json 3D 모델)
-    pack: { type: item, path: force/enhance_stone }      # 켜면 item-model 이 자동 지정됩니다
+    # 리소스팩 모델 (pack/item/enhance/enhance_stone.png 또는 .json 3D 모델)
+    pack: { type: item, path: enhance/enhance_stone }    # 켜면 item-model 이 자동 지정됩니다
   protect-stone:
     material: AMETHYST_SHARD
     name: "<light_purple>보호석"

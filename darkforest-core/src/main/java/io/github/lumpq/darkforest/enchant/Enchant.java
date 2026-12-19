@@ -26,7 +26,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * 랜덤 인챈트 시스템의 중심 유틸: 설정 로드, 아이템별 상태(슬롯/고정/굴린 횟수) 저장,
  * 굴리기 / 고정 로직, lore, 메시지/사운드/이펙트.
- * (force 의 Force 클래스와 같은 역할)
+ * (enhance 의 Enhance 클래스와 같은 역할)
  */
 public final class Enchant {
     private static final String FILE = "enchant/enchant.yml";

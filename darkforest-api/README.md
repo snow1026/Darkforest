@@ -1,8 +1,8 @@
 # darkforest-api
 
-This module provides one compile-time entry point for add-ons. It owns the public `ForceApi` and `EnchantApi` facades, the stable `DarkforestApi` contract, and the extension types, events, and cost contracts used by add-ons.
+This module provides one compile-time entry point for add-ons. It owns the public `EnhanceApi` and `EnchantApi` facades, the stable `DarkforestApi` contract, and the extension types, events, and cost contracts used by add-ons. Enhancement access is exposed only through `EnhanceApi` and `DarkforestApi.enhance()`.
 
-The facades delegate to internal engines in `darkforest-core`; their existing package names and public method signatures are preserved. The published API has no core or shared-module dependency. The Paper API remains a separate compile-only server dependency because Bukkit/Paper types appear in public method signatures. Domain adapter contracts and the version-descriptor registry are in this artifact under packages such as `enchant.adapter`, `item.adapter`, and `nametag.adapter`; Paper implementations and NMS classes are bundled by the plugin, not published as API dependencies. At runtime, install the Darkforest plugin JAR; do not package the API or core classes inside the add-on JAR.
+The facades delegate to internal engines in `darkforest-core`; the published API has no core or shared-module dependency. The Paper API remains a separate compile-only server dependency because Bukkit/Paper types appear in public method signatures. Domain adapter contracts and the version-descriptor registry are in this artifact under packages such as `enchant.adapter`, `item.adapter`, and `nametag.adapter`; Paper implementations and NMS classes are bundled by the plugin, not published as API dependencies. At runtime, install the Darkforest plugin JAR; do not package the API or core classes inside the add-on JAR.
 
 ## Maven Central
 

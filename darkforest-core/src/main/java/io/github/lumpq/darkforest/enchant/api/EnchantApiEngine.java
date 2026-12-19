@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * 다크포레스트 랜덤 인챈트 API.
  * 이벤트: api.event.EnchantRollEvent / EnchantRolledEvent / EnchantLockEvent / EnchantLockedEvent
- * 비용 종류는 강화(ForceApi.registerCostType)와 같은 등록소를 사용합니다.
+ * 비용 종류는 강화(EnhanceApi.registerCostType)와 같은 등록소를 사용합니다.
  * (plugin.yml 에 depend: [Darkforest] 필요)
  */
 @SuppressWarnings("unused")

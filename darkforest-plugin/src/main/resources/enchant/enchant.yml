@@ -48,7 +48,7 @@ items:
 count:
   initial: 1                         # 처음 슬롯 수 (= 처음에는 반드시 인챈트 1개)
   max: 8                             # 최대 슬롯 수 (/darkforest enchant setmax <수> 로도 변경)
-  fill-new-slot-immediately: false   # true: 슬롯이 늘어난 순간 바로 인챈트 1개를 더 붙임 (처음 1개 규칙이 깨질 수 있음)
+  fill-new-slot-immediately: true   # true: 슬롯이 늘어난 순간 바로 인챈트 1개를 더 붙임 (처음 1개 규칙이 깨질 수 있음)
 
   # 슬롯이 늘어날 확률 y(%) 를 정합니다. 기본값은 항상 10% 고정입니다.
   # 필요하면 formula(수식) 또는 table(표)로 변경할 수 있습니다. x = 현재 슬롯 수
@@ -132,7 +132,9 @@ roll:
     # - { type: item, item: enhance-stone, amount: 1 }          # costs.yml 의 커스텀 아이템
     # - { type: money, amount: "100 + rolls * 50", scale: false }  # Vault 돈, 굴릴수록 +50
   scaling:                           # 굴린 횟수에 따라 비용 증가 (아래 "비용 증가 방식" 설명 참고)
-    mode: none
+    mode: add
+    variable: locks
+    step: 1
 
 # ----------------------------------------------------------------------------
 #  7) 인챈트 고정(잠금)
@@ -214,7 +216,6 @@ item-lore:
   position: bottom                   # top | bottom
   lines:
     - "<gray>인챈트 슬롯: <white><enchants></white>/<capacity> <dark_gray>(최대 <max>)"
-    - "<lock-list>"
   lock-line: "<gold>[고정] <enchant> <level>"
   permanent-line: "<dark_red>[영구 고정] <enchant>"
 

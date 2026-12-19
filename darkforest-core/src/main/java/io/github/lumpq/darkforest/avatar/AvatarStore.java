@@ -6,9 +6,8 @@ import io.github.lumpq.darkforest.util.ItemUtil;
 import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -80,15 +79,9 @@ public final class AvatarStore {
             Files.createDirectories(dir);
             Path target = dir.resolve(data.uuid + ".json");
             Path temp = dir.resolve(data.uuid + ".tmp");
-            try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.CREATE,
-                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
-                ByteBuffer buffer = StandardCharsets.UTF_8.encode(gson.toJson(data));
-                while (buffer.hasRemaining()) {
-                    if (channel.write(buffer) < 0) {
-                        throw new IOException("파일 쓰기 실패");
-                    }
-                }
-                channel.force(true);
+            try (FileOutputStream stream = new FileOutputStream(temp.toFile())) {
+                stream.write(gson.toJson(data).getBytes(StandardCharsets.UTF_8));
+                stream.getFD().sync();
             }
             try {
                 Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

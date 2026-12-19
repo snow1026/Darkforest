@@ -1,0 +1,20 @@
+# 강화 가능한 아이템 그룹. 그룹 ID는 능력치/특수 능력 targets 및 costs.yml 에서도 사용합니다.
+groups:
+  sword:          { match: ["*_SWORD"] }
+  spear:          { match: ["*_SPEAR"] }
+  axe:            { match: ["*_AXE"] }
+  pickaxe:        { match: ["*_PICKAXE"] }
+  shovel:         { match: ["*_SHOVEL"] }
+  hoe:            { match: ["*_HOE"] }
+  trident:        { match: ["TRIDENT"] }
+  mace:           { match: ["MACE"] }
+  bow:            { match: ["BOW"] }
+  crossbow:       { match: ["CROSSBOW"] }
+  helmet:         { match: ["*_HELMET"] }
+  chestplate:     { match: ["*_CHESTPLATE"] }
+  leggings:       { match: ["*_LEGGINGS"] }
+  boots:          { match: ["*_BOOTS"] }
+  horse-armor:    { match: ["*_HORSE_ARMOR"] }
+  nautilus-armor: { match: ["*_NAUTILUS_ARMOR"] }
+  elytra:
+    match: ["ELYTRA"]

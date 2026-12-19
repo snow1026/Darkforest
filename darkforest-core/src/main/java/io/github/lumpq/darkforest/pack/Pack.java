@@ -28,14 +28,14 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 리소스팩 시스템의 입구 (force 와 무관하게 플러그인 어디서든 사용).
+ * 리소스팩 시스템의 입구 (enhance 시스템과 별개로 플러그인 어디서든 사용).
  * <p>
  *   plugins/Darkforest/pack.yml            설정
  *   plugins/Darkforest/pack/<폴더>/...      원본 에셋. 폴더 이름 = 종류(type), 안의 경로 = path
- *       ui/force/classic.png               Pack.background("ui", "force/classic", 0)   GUI 배경 글리프
- *       icon/force/star.png                Pack.glyphText("icon", "force/star")        글자 속 아이콘
- *       item/force/enhance_stone.png|json  Pack.itemModel("force/enhance_stone")       아이템 모델
- *       sound/force/success.ogg            사운드 "<namespace>:force.success"
+ *       ui/enhance/classic.png               Pack.background("ui", "enhance/classic", 0)   GUI 배경 글리프
+ *       icon/enhance/star.png                Pack.glyphText("icon", "enhance/star")        글자 속 아이콘
+ *       item/enhance/enhance_stone.png|json  Pack.itemModel("enhance/enhance_stone")       아이템 모델
+ *       sound/enhance/success.ogg            사운드 "<namespace>:enhance.success"
  *       raw/assets/...                     zip 에 그대로 복사
  *   plugins/Darkforest/pack/build/Darkforest-pack.zip   결과물
  */
@@ -168,7 +168,7 @@ public final class Pack {
     @SuppressWarnings("unused")
     public static NamespacedKey itemModel(String path) { return itemModel("item", path); }
 
-    /** "/force\\classic.png" -> "force/classic" */
+    /** "/ui\\classic.png" -> "ui/classic" */
     public static String clean(String path) {
         String p = path.trim().replace('\\', '/');
         while (p.startsWith("/")) p = p.substring(1);
@@ -237,8 +237,8 @@ public final class Pack {
     private static void createFolders(Path dir) {
         try {
             for (String folder : config.types.keySet()) Files.createDirectories(dir.resolve(folder));
-            Files.createDirectories(dir.resolve("ui/force"));
-            Files.createDirectories(dir.resolve("item/force"));
+            Files.createDirectories(dir.resolve("ui/enhance"));
+            Files.createDirectories(dir.resolve("item/enhance"));
         } catch (IOException e) {
             plugin.getLogger().warning("[pack] pack 폴더를 만들지 못했습니다: " + e.getMessage());
         }

@@ -1,17 +1,17 @@
 # ============================================================
 # 다크포레스트 기본 설정 (게임 전반의 근본적인 설정)
 #  공용 설정   : common.yml (강화·인챈트 공통), costs.yml (비용·커스텀 아이템·보호석)
-#  강화 설정   : force/force.yml, force/items.yml
-#  능력치 설정 : force/attributes/*.yml
-#  특수 능력   : force/skills/*.yml
+#  강화 설정   : enhance/enhance.yml, enhance/items.yml
+#  능력치 설정 : enhance/attributes/*.yml
+#  특수 능력   : enhance/skills/*.yml
 # ============================================================
 # [변경 비권장] 설정 구조 버전입니다. 플러그인 내부에서 사용하므로 직접 변경하지 마세요.
-config-version: 3
+config-version: 4
 
-# 강화(Force) 시스템 전체 사용 여부.
+# 강화(Enhance) 시스템 전체 사용 여부.
 #  false 로 하면 강화 창(모루), 능력치, 특수 능력이 모두 꺼지고 바닐라로 동작합니다.
 #  /darkforest reload 로 즉시 켜고 끌 수 있고, 이미 강화된 아이템의 단계/lore 는 그대로 유지됩니다.
-force:
+enhance:
   enabled: true
 
 # 랜덤 인챈트(인챈트 테이블 대체) 시스템 전체 사용 여부.
@@ -24,7 +24,7 @@ enchant:
 debug: false
 
 logging:
-  # true 면 모든 강화 결과를 plugins/Darkforest/force/enhance-log.txt 에 기록합니다.
+  # true 면 모든 강화 결과를 plugins/Darkforest/enhance/enhance-log.txt 에 기록합니다.
   enhance-results: false
   max-size-mb: 10          # 이 크기를 넘기기 전에 로그를 순환합니다 (1~1024 MB)
   max-files: 5             # 백업 로그 개수. 0이면 현재 파일만 유지합니다 (0~100)
@@ -73,7 +73,7 @@ registry:
 # ============================================================
 #  EnderEdit config.yml
 #  - 시간 값은 "1d2h30m10s" 형식 (d=일, h=시, m=분, s=초). 숫자만 쓰면 초 단위.
-#  - 시각 값은 꼭 따옴표로 감싸세요! ("19:00:00")  따옴표가 없으면 YAML이 숫자로 해석합니다.
+#  - 시각 값은 꼭 따옴표로 감싸세요! ("09:00:00")  따옴표가 없으면 YAML이 숫자로 해석합니다.
 #  - 메시지는 MiniMessage 형식입니다.
 # ============================================================
 
@@ -96,7 +96,7 @@ end-access:
     # 매일: 매일 time 부터 duration 동안
     - type: DAILY
       enabled: true
-      time: "19:00:00"
+      time: "09:00:00"
       duration: "2h"
     # 매주: day-of-week 요일(MONDAY~SUNDAY)의 time 부터 duration 동안
     - type: WEEKLY
@@ -139,7 +139,7 @@ dragon:
       enabled: true
       interval-seconds: 20
       targets: 1                 # 한 번에 노릴 플레이어 수
-    minions:                     # 졸개 소환
+    minions:                     # 미니언 소환
       enabled: true
       interval-seconds: 30
       entity: ENDERMITE
@@ -151,7 +151,7 @@ dragon:
       radius: 20.0
       knockback: 1.5
       blindness-seconds: 3
-    meteor:                      # 하늘에서 불덩이 낙하
+    meteor:                      # 하늘에서 메테오 낙하
       enabled: true
       interval-seconds: 35
       targets: 2
@@ -164,18 +164,36 @@ dragon:
 # ------------------------------------------------------------
 end-close:
   enabled: true                  # 드래곤 처치 시 엔드를 닫을지
-  delay: "10m"                   # 처치 후 몇 분/초/시간 뒤에 닫을지 (예: "30s", "10m", "1h")
+  delay: "1m"                    # 처치 후 몇 분/초/시간 뒤에 닫을지 (예: "30s", "10m", "1h")
   reopen-on-respawn: true        # 드래곤이 다시 부활하면 엔드를 다시 열기
 
 # ------------------------------------------------------------
 # 5) 엔드시티
 # ------------------------------------------------------------
 end-city:
-  allow-access: true             # false면 엔드 관문 사용 불가 + 중앙섬 밖으로 못 나감
+  allow-access: false            # false면 엔드 관문 사용 불가 + 중앙섬 밖으로 못 나감
   main-island-radius: 700        # allow-access: false 일 때 중앙에서 이 거리 밖은 출입 금지
 
 # ------------------------------------------------------------
-# 6) 네더 화염
+# 6) 구조물 상자 전리품
+# ------------------------------------------------------------
+structure-loot:
+  enabled: true
+  enchant-dust:
+    enabled: true
+    chance: 0.20                  # 상자별로 각 보너스 뭉치가 나올 확률
+    min-amount: 1
+    max-amount: 12
+    max-stacks: 2
+  enhance-stone:
+    enabled: true
+    chance: 0.15
+    min-amount: 1
+    max-amount: 10
+    max-stacks: 2
+
+# ------------------------------------------------------------
+# 7) 네더 화염
 # ------------------------------------------------------------
 nether-fire:
   enabled: true                  # 화염저항 효과 없으면 네더에서 불타게
@@ -185,7 +203,7 @@ nether-fire:
   # 화염저항 효과가 있으면 네더에서 화염 계열 피해(불/용암/마그마)를 완전히 무효화합니다.
 
 # ------------------------------------------------------------
-# 7) 워든 드롭
+# 8) 워든 드롭
 # ------------------------------------------------------------
 warden-drop:
   enabled: true

@@ -5,9 +5,9 @@ import io.github.lumpq.darkforest.auth.AuthCommand;
 import io.github.lumpq.darkforest.enchant.Enchant;
 import io.github.lumpq.darkforest.enchant.EnchantCommand;
 import io.github.lumpq.darkforest.enchant.api.EnchantApiEngine;
-import io.github.lumpq.darkforest.force.Force;
-import io.github.lumpq.darkforest.force.ForceCommand;
-import io.github.lumpq.darkforest.force.api.ForceApiEngine;
+import io.github.lumpq.darkforest.enhance.api.EnhanceApiEngine;
+import io.github.lumpq.darkforest.enhance.Enhance;
+import io.github.lumpq.darkforest.enhance.EnhanceCommand;
 import io.github.lumpq.darkforest.game.ender.EndCommand;
 import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.pack.PackCommand;
@@ -27,28 +27,28 @@ import java.util.Locale;
 
 /**
  * /darkforest 의 최상위 명령어. 종류별 명령어를 나눠 맡깁니다.
- *   reload [all|force|enchant|pack|end|auth|avatar|gamerule] 설정 다시 읽기 (기본 all)
- *   force ...                     -> ForceCommand (open, give, refresh, setlevel, info)
+ *   reload [all|enhance|enchant|pack|end|auth|avatar|gamerule] 설정 다시 읽기 (기본 all)
+ *   enhance ...                   -> EnhanceCommand (open, give, refresh, setlevel, info)
  *   enchant ...                   -> EnchantCommand (open, info, roll, lock, unlock, ...)
  *   pack ...                      -> PackCommand  (build, info, glyphs, sample, send)
  *   end ...                       -> EndCommand   (status, reopen)
  *   auth ...                      -> AuthCommand  (register, delete, block, unblock, stop, start, list, info)
  */
 public final class DarkforestCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> SUBS = List.of("reload", "force", "enchant", "pack", "end", "auth");
-    private static final List<String> RELOAD_TARGETS = List.of("all", "force", "enchant", "pack", "end", "auth", "avatar", "gamerule");
+    private static final List<String> SUBS = List.of("reload", "enhance", "enchant", "pack", "end", "auth");
+    private static final List<String> RELOAD_TARGETS = List.of("all", "enhance", "enchant", "pack", "end", "auth", "avatar", "gamerule");
 
     private final Darkforest plugin;
-    private final ForceCommand force;
+    private final EnhanceCommand enhance;
     private final EnchantCommand enchant;
     private final PackCommand pack;
     private final EndCommand end;
     private final AuthCommand auth;
 
-    public DarkforestCommand(Darkforest plugin, ForceCommand force, EnchantCommand enchant,
+    public DarkforestCommand(Darkforest plugin, EnhanceCommand enhance, EnchantCommand enchant,
                             PackCommand pack, EndCommand end, AuthCommand auth) {
         this.plugin = plugin;
-        this.force = force;
+        this.enhance = enhance;
         this.enchant = enchant;
         this.pack = pack;
         this.end = end;
@@ -62,7 +62,7 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
 
         switch (sub) {
             case "reload" -> reload(sender, label, rest);
-            case "force" -> force.handle(sender, label, rest);
+            case "enhance" -> enhance.handle(sender, label, rest);
             case "enchant" -> enchant.handle(sender, label, rest);
             case "pack" -> pack.handle(sender, label, rest);
             case "end" -> end.handle(sender, label, rest);
@@ -86,16 +86,16 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
         }
         boolean all = target.equals("all");
         try {
-            // force 의 커스텀 아이템이 팩의 아이템 모델을 쓰므로 팩을 가장 먼저
+            // enhance 의 커스텀 아이템이 팩의 아이템 모델을 쓰므로 팩을 가장 먼저
             if (all || target.equals("pack")) {
                 Pack.reload(false);
             }
-            if (all || target.equals("force") || target.equals("enchant") || target.equals("end") || target.equals("auth") || target.equals("avatar") || target.equals("gamerule")) {
+            if (all || target.equals("enhance") || target.equals("enchant") || target.equals("end") || target.equals("auth") || target.equals("avatar") || target.equals("gamerule")) {
                 plugin.reloadManagedConfig(); // config.yml (기본 키 병합 포함)
             }
-            if (all || target.equals("force")) {
-                Force.reload();          // force/force.yml, force/items.yml
-                ForceApiEngine.reloadAll();    // force/attributes/*, force/skills/*, costs.yml
+            if (all || target.equals("enhance")) {
+                Enhance.reload();
+                EnhanceApiEngine.reloadAll();
                 plugin.reloadStatTicker();
             }
             if (all || target.equals("enchant")) {
@@ -133,7 +133,7 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
         }
         String[] rest = Arrays.copyOfRange(args, 1, args.length);
         switch (first) {
-            case "force" -> out.addAll(force.complete(sender, rest));
+            case "enhance" -> out.addAll(enhance.complete(sender, rest));
             case "enchant" -> out.addAll(enchant.complete(sender, rest));
             case "pack" -> out.addAll(pack.complete(sender, rest));
             case "end" -> out.addAll(end.complete(sender, rest));

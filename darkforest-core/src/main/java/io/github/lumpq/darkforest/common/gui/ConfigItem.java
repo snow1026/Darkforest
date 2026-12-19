@@ -18,7 +18,7 @@ import java.util.logging.Logger;
 
 /**
  * 설정 파일(YAML)로 꾸미는 GUI 아이템 한 개: material / name / lore / hide-tooltip.
- * 강화(force) 창과 랜덤 인챈트(enchant) 창이 함께 사용합니다.
+ * 강화(enhance) 창과 랜덤 인챈트(enchant) 창이 함께 사용합니다.
  * <p>
  * hideTooltip: true 면 마우스를 올려도 아이템 이름/lore 툴팁이 전혀 표시되지 않음 (필러 유리판 등에 사용)
  */
