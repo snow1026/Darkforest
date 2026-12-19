@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.force.api;
 
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -70,10 +70,8 @@ public class AttributeStat extends ForceStat {
         Attribute attr = attribute;
         AttributeInstance inst = attr != null ? entity.getAttribute(attr) : null;
         if (inst == null) return;
-        setModifier(inst, pctKey, AttributeModifier.Operation.ADD_SCALAR,
-                totals.getOrDefault(Mode.PERCENT.name(), 0.0) / 100.0);
-        setModifier(inst, flatKey, AttributeModifier.Operation.ADD_NUMBER,
-                totals.getOrDefault(Mode.FLAT.name(), 0.0));
+        setModifier(inst, pctKey, AttributeModifier.Operation.ADD_SCALAR, totals.getOrDefault(Mode.PERCENT.name(), 0.0) / 100.0);
+        setModifier(inst, flatKey, AttributeModifier.Operation.ADD_NUMBER, totals.getOrDefault(Mode.FLAT.name(), 0.0));
     }
 
     @Override
@@ -88,29 +86,11 @@ public class AttributeStat extends ForceStat {
 
     /** "attack_speed", "generic.attack_speed", "minecraft:attack_speed" 모두 허용 */
     public static Attribute lookup(String name) {
-        if (name == null) return null;
-        String n = name.trim().toLowerCase(Locale.ROOT);
-        int dot = n.indexOf('.');
-        if (dot >= 0 && !n.contains(":")) n = n.substring(dot + 1);
-        NamespacedKey key = n.contains(":") ? NamespacedKey.fromString(n) : NamespacedKey.minecraft(n);
-        return key == null ? null : Registry.ATTRIBUTE.get(key);
+        return PaperAdapters.current().attribute().lookup(name);
     }
 
     /** key 로 식별되는 임시(transient) modifier 를 설정. amount 가 0 이면 제거 */
-    public static void setModifier(AttributeInstance inst, NamespacedKey key,
-                                   AttributeModifier.Operation op, double amount) {
-        AttributeModifier existing = null;
-        for (AttributeModifier m : inst.getModifiers()) {
-            if (m.getKey().equals(key)) { existing = m; break; }
-        }
-        if (amount == 0) {
-            if (existing != null) inst.removeModifier(existing);
-            return;
-        }
-        if (existing != null) {
-            if (existing.getOperation() == op && Math.abs(existing.getAmount() - amount) < 1e-9) return;
-            inst.removeModifier(existing);
-        }
-        inst.addModifier(new AttributeModifier(key, amount, op, EquipmentSlotGroup.ANY));
+    public static void setModifier(AttributeInstance inst, NamespacedKey key, AttributeModifier.Operation op, double amount) {
+        PaperAdapters.current().attribute().setModifier(inst, key, op, amount, EquipmentSlotGroup.ANY);
     }
 }

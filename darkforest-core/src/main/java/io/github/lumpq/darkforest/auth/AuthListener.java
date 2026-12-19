@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.auth;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -38,7 +38,7 @@ public final class AuthListener implements Listener {
         if (!s.enabled()) return;
 
         if (auth.isDenied(event.getUniqueId())) {
-            PlatformText.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_BANNED, auth.kickMessage(event.getName()));
+            TextUtil.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_BANNED, auth.kickMessage(event.getName()));
             return;
         }
 
@@ -67,8 +67,8 @@ public final class AuthListener implements Listener {
 
         // 한글 등 프로필에 쓸 수 없는 이름: 채팅/탭 목록/접속 메시지에 적용 (이름표 패킷은 매핑 어댑터)
         Component name = Component.text(user.userName());
-        PlatformText.displayName(player, name);
-        PlatformText.playerListName(player, name);
-        if (event.getJoinMessage() != null) event.setJoinMessage(user.userName() + " joined the game");
+        TextUtil.displayName(player, name);
+        TextUtil.playerListName(player, name);
+        if (event.joinMessage() != null) event.joinMessage(Component.text(user.userName() + " joined the game"));
     }
 }

@@ -54,7 +54,7 @@ public final class AuthStore {
             broken = true;   // 차단 목록을 덮어써서 잃지 않도록 변경을 막음
             logger.severe("info/state.json 을 읽지 못해 등록 변경을 막습니다: " + e.getMessage());
         }
-        File[] files = usersDir.toFile().listFiles((_, name) -> name.endsWith(".json"));
+        File[] files = usersDir.toFile().listFiles((directory, name) -> name.endsWith(".json"));
         if (files == null) return;
         for (File file : files) {
             try {

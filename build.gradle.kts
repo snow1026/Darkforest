@@ -15,11 +15,29 @@ allprojects {
     }
 }
 
+subprojects {
+    plugins.withId("java") {
+        extensions.configure<JavaPluginExtension> {
+            targetCompatibility = JavaVersion.VERSION_25
+        }
+        configurations.matching { it.name.endsWith("Classpath") }.configureEach {
+            attributes.attribute(
+                org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE,
+                JavaVersion.VERSION_25.majorVersion.toInt()
+            )
+        }
+        tasks.withType<JavaCompile>().configureEach {
+            options.release.set(21)
+        }
+    }
+}
+
 tasks.register("test") {
-    description = ""
-    dependsOn(":darkforest-common:test")
     dependsOn(":darkforest-api:test")
     dependsOn(":darkforest-core:test")
+    dependsOn(":mappings:test")
+    dependsOn(subprojects.filter { it.path.startsWith(":mappings:") && it.childProjects.isEmpty() }
+        .map { "${it.path}:test" })
 }
 
 tasks.named("build") {

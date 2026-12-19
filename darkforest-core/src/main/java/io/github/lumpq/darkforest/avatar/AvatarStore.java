@@ -2,7 +2,7 @@ package io.github.lumpq.darkforest.avatar;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.util.ItemUtil;
 import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
@@ -35,7 +35,7 @@ public final class AvatarStore {
     public List<AvatarData> loadAll() {
         broken.clear();
         List<AvatarData> result = new ArrayList<>();
-        File[] files = dir.toFile().listFiles((_, n) -> n.endsWith(".json"));
+        File[] files = dir.toFile().listFiles((directory, name) -> name.endsWith(".json"));
         if (files == null) return result;
         for (File file : files) {
             UUID uuid;
@@ -54,7 +54,7 @@ public final class AvatarStore {
                 data.stacks = new ItemStack[AvatarData.SIZE];
                 for (int i = 0; i < AvatarData.SIZE && i < data.items.length; i++) {
                     if (data.items[i] != null) {
-                        data.stacks[i] = PlatformItems.deserialize(Base64.getDecoder().decode(data.items[i]));
+                        data.stacks[i] = ItemUtil.deserialize(Base64.getDecoder().decode(data.items[i]));
                     }
                 }
                 result.add(data);
@@ -73,8 +73,8 @@ public final class AvatarStore {
             data.items = new String[AvatarData.SIZE];
             for (int i = 0; i < AvatarData.SIZE; i++) {
                 ItemStack item = data.stacks[i];
-                if (!PlatformItems.isEmpty(item)) {
-                    data.items[i] = Base64.getEncoder().encodeToString(PlatformItems.serialize(item));
+                if (!ItemUtil.isEmpty(item)) {
+                    data.items[i] = Base64.getEncoder().encodeToString(ItemUtil.serialize(item));
                 }
             }
             Files.createDirectories(dir);

@@ -1,6 +1,6 @@
 package io.github.lumpq.darkforest.pack;
 
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -19,7 +19,7 @@ public final class PackListener implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         if (!Pack.enabled() || !Pack.config().send.enabled()) return;
         Player p = e.getPlayer();
-        PlatformScheduler.runEntityLater(plugin, p, () -> {
+        Schedular.runEntityLater(plugin, p, () -> {
             if (p.isOnline()) Pack.send(p);
         }, Pack.config().send.delayTicks());
     }

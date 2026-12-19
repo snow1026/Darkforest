@@ -2,7 +2,7 @@ package io.github.lumpq.darkforest.force.engine;
 
 import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -19,7 +19,7 @@ public final class JoinListener implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         if (!ForceApiEngine.isActive() || !Force.config().lore().refreshOnJoin()) return;
         Player p = e.getPlayer();
-        PlatformScheduler.runEntityLater(plugin, p, () -> {
+        Schedular.runEntityLater(plugin, p, () -> {
             if (p.isOnline()) Force.refreshInventory(p);
         }, 20L);
     }

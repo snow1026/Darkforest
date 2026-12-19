@@ -2,8 +2,8 @@ package io.github.lumpq.darkforest.pack;
 
 import io.github.lumpq.darkforest.command.SettingsCommand;
 import io.github.lumpq.darkforest.pack.GlyphRegistry.Glyph;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -109,7 +109,7 @@ public final class PackCommand {
         if (args.length == 1) {
             for (String s : SUBS) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("send")) {
-            for (String playerName : PlatformScheduler.onlinePlayerNames()) {
+            for (String playerName : Schedular.onlinePlayerNames()) {
                 if (playerName.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(playerName);
             }
         }
@@ -117,6 +117,6 @@ public final class PackCommand {
     }
 
     private static void msg(CommandSender sender, String text, NamedTextColor color) {
-        PlatformText.send(sender, Component.text(text, color));
+        TextUtil.send(sender, Component.text(text, color));
     }
 }

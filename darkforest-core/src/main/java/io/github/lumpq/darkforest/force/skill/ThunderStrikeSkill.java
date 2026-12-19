@@ -4,7 +4,7 @@ import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
 import io.github.lumpq.darkforest.force.api.LaunchInfo;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -44,7 +44,7 @@ public final class ThunderStrikeSkill extends ForceSkill implements Listener {
         if (e.getHitEntity() instanceof LivingEntity target && s.damage() > 0) {
             Entity shooter = proj.getShooter() instanceof Entity en ? en : null;
             // 투사체 본 피해 처리가 끝난 다음 틱에 추가 피해 (무적시간에 씹히지 않도록)
-            PlatformScheduler.runEntity(target, () -> {
+            Schedular.runEntity(target, () -> {
                 if (!target.isValid()) return;
                 target.setNoDamageTicks(0);
                 if (shooter != null) target.damage(s.damage(), shooter);

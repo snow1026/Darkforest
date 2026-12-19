@@ -2,7 +2,7 @@ package io.github.lumpq.darkforest.game.ender;
 
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.command.SettingsCommand;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
@@ -75,6 +75,6 @@ public final class EndCommand {
     }
 
     private static void msg(CommandSender sender, String text, NamedTextColor color) {
-        PlatformText.send(sender, Component.text(text, color));
+        TextUtil.send(sender, Component.text(text, color));
     }
 }

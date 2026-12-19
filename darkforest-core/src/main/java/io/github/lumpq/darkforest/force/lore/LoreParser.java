@@ -106,7 +106,7 @@ public final class LoreParser {
     }
 
     private static TagResolver colorTag(String name, TextColor color) {
-        return TagResolver.resolver(name, (_, _) -> Tag.styling(color));
+        return TagResolver.resolver(name, (args, context) -> Tag.styling(color));
     }
 
     /** 이름 색: 효과 lore.color > force.yml (특수 능력 lore.skills.color / 능력치 lore.stats.name-color) */
@@ -131,7 +131,7 @@ public final class LoreParser {
     }
 
     private static TagResolver valueTag(double value, int defaultDecimals) {
-        return TagResolver.resolver("value", (args, _) -> {
+        return TagResolver.resolver("value", (args, context) -> {
             int d = defaultDecimals;
             boolean sign = false;
             boolean pad = false;
@@ -153,7 +153,7 @@ public final class LoreParser {
     }
 
     private static TagResolver mathTag(Map<String, Double> vars, int defaultDecimals) {
-        return TagResolver.resolver("math", (args, _) -> {
+        return TagResolver.resolver("math", (args, context) -> {
             String expr = args.popOr("math 태그에는 식이 필요합니다.").value();
             int d = defaultDecimals;
             if (args.hasNext()) {

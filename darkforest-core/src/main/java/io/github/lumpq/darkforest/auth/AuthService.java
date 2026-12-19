@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.auth;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -65,7 +65,7 @@ public final class AuthService {
 
         List<AuthUser> users = store.all();
         if (!users.isEmpty()) {
-            PlatformScheduler.runGlobal(plugin, () -> users.forEach(this::addToWhitelistNow));
+            Schedular.runGlobal(plugin, () -> users.forEach(this::addToWhitelistNow));
         }
 
         if (settings.token().isEmpty() || settings.guildId().isEmpty()) {
@@ -74,17 +74,17 @@ public final class AuthService {
         }
         DiscordBot next = new DiscordBot(plugin, this, settings);
         bot = next;
-        PlatformScheduler.runAsync(plugin, next::start);
+        Schedular.runAsync(plugin, next::start);
     }
 
     public void reload() {
-        PlatformScheduler.runGlobal(plugin, () -> {
+        Schedular.runGlobal(plugin, () -> {
             shutdown();
             start();
             if (settings.enabled()) {
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    PlatformScheduler.runEntity(player, () -> {
-                        if (isDenied(player.getUniqueId())) PlatformText.kick(player, kickMessage(player.getName()));
+                    Schedular.runEntity(player, () -> {
+                        if (isDenied(player.getUniqueId())) TextUtil.kick(player, kickMessage(player.getName()));
                     });
                 }
             }
@@ -129,8 +129,8 @@ public final class AuthService {
         };
         if (online) {
             try {
-                var profile = Bukkit.createPlayerProfile(minecraftName).update().join();
-                uuid = profile.getUniqueId();
+                var profile = Bukkit.createProfile(minecraftName).update().join();
+                uuid = profile.getId();
                 if (uuid == null) return Result.fail(s.message("invalid-minecraft"));
                 if (profile.getName() != null) realName = profile.getName();
             } catch (RuntimeException e) {
@@ -153,8 +153,7 @@ public final class AuthService {
                 return Result.fail(s.message("blocked"));
             }
             if (store.byUuid(uuid) != null) return Result.fail(s.message("minecraft-taken"));
-            if (store.byName(name) != null
-                    || (!name.equalsIgnoreCase(realName) && store.minecraftNameTaken(name))) {
+            if (store.byName(name) != null || (!name.equalsIgnoreCase(realName) && store.minecraftNameTaken(name))) {
                 return Result.fail(s.message("username-taken"));
             }
             if (s.discordRegistrationLimitReached(store.countByDiscord(requester.discordId()), requester.admin())) {
@@ -246,17 +245,17 @@ public final class AuthService {
         DiscordBot current = bot;
         if (current != null) current.restoreMember(user);
         if (!plugin.isEnabled()) return;
-        PlatformScheduler.runGlobal(plugin, () -> {
+        Schedular.runGlobal(plugin, () -> {
             Player player = Bukkit.getPlayer(user.uniqueId());
             // bypass-ops 로 접속 가능한 OP 는 내보내지 않음
             if (player != null && isDenied(player.getUniqueId())) {
-                PlatformScheduler.runEntity(player, () -> PlatformText.kick(player, kickMessage(user.minecraftName())));
+                Schedular.runEntity(player, () -> TextUtil.kick(player, kickMessage(user.minecraftName())));
             }
         });
     }
 
     private void addToWhitelist(AuthUser user) {
-        PlatformScheduler.runGlobal(plugin, () -> addToWhitelistNow(user));
+        Schedular.runGlobal(plugin, () -> addToWhitelistNow(user));
     }
 
     private void addToWhitelistNow(AuthUser user) {

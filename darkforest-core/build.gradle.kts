@@ -1,16 +1,12 @@
 plugins {
     id("java-library")
     id("maven-publish")
-}
-
-repositories {
-    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
+    id("io.papermc.paperweight.userdev")
 }
 
 dependencies {
     api(project(":darkforest-api"))
-    api(project(":darkforest-common"))
-    compileOnly("org.spigotmc:spigot-api:1.21.11-R0.1-SNAPSHOT")
+    paperweight.paperDevBundle("26.3.build.+")
     compileOnly(platform("net.kyori:adventure-bom:5.2.0"))
     compileOnly("net.kyori:adventure-api")
     compileOnly("net.kyori:adventure-text-minimessage")
@@ -18,25 +14,8 @@ dependencies {
     compileOnly("net.kyori:adventure-text-serializer-legacy")
     compileOnly("net.kyori:adventure-text-serializer-plain")
     compileOnly("net.dv8tion:JDA:6.7.0")
-    testImplementation("org.spigotmc:spigot-api:1.21.11-R0.1-SNAPSHOT")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-sourceSets.named("main") {
-    java.exclude(
-        "io/github/lumpq/darkforest/common/math/Expr.java",
-        "io/github/lumpq/darkforest/common/cost/CostScaling.java",
-        "io/github/lumpq/darkforest/enchant/engine/CountCurve.java"
-    )
-}
-
-sourceSets.named("test") {
-    java.exclude(
-        "io/github/lumpq/darkforest/common/math/ExprTest.java",
-        "io/github/lumpq/darkforest/common/cost/CostScalingTest.java",
-        "io/github/lumpq/darkforest/enchant/engine/CountCurveTest.java"
-    )
 }
 
 java {

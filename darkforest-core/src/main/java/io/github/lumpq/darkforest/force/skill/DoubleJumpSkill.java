@@ -2,7 +2,7 @@ package io.github.lumpq.darkforest.force.skill;
 
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.GameMode;
 import org.bukkit.SoundCategory;
 import org.bukkit.configuration.ConfigurationSection;
@@ -24,7 +24,6 @@ import java.util.*;
  * 날기(이중 점프): 점프 입력(PlayerInputEvent)으로 공중에서 점프를 다시 누른 것을 감지해 Vector 로 돌진.
  * 한 번 공중에 뜰 때 1회만 사용 가능, 착지하면 초기화. 피해를 입으면 damage-lock-ticks 동안 사용 불가.
  */
-@SuppressWarnings("UnstableApiUsage")
 public final class DoubleJumpSkill extends ForceSkill implements Listener {
     private record Settings(double power, double vertical, int cooldown, int damageLock, String sound, boolean resetFall) {}
 
@@ -68,7 +67,7 @@ public final class DoubleJumpSkill extends ForceSkill implements Listener {
         if (a == null) return;
         Settings s = a.settings(Settings.class);
 
-        int now = PlatformScheduler.currentTick();
+        int now = Schedular.currentTick();
         if (now < cooldownUntil.getOrDefault(id, 0) || now < lockedUntil.getOrDefault(id, 0)) return;
 
         Vector dir = p.getLocation().getDirection().setY(0);
@@ -107,7 +106,7 @@ public final class DoubleJumpSkill extends ForceSkill implements Listener {
         if (!(e.getEntity() instanceof Player p)) return;
         Active a = firstActive(p);
         if (a == null) return;
-        lockedUntil.put(p.getUniqueId(), PlatformScheduler.currentTick() + a.settings(Settings.class).damageLock());
+        lockedUntil.put(p.getUniqueId(), Schedular.currentTick() + a.settings(Settings.class).damageLock());
     }
 
     @EventHandler

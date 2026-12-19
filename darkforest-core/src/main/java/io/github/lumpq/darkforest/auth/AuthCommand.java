@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.auth;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
@@ -121,14 +121,14 @@ public final class AuthCommand {
     }
 
     private void run(CommandSender sender, Supplier<AuthService.Result> work) {
-        PlatformScheduler.runAsync(plugin, () -> {
+        Schedular.runAsync(plugin, () -> {
             var result = work.get();
-            PlatformScheduler.runFor(sender, () ->
+            Schedular.runFor(sender, () ->
                     msg(sender, result.message(), result.ok() ? NamedTextColor.GREEN : NamedTextColor.RED));
         });
     }
 
     private static void msg(CommandSender sender, String text, NamedTextColor color) {
-        PlatformText.send(sender, Component.text(text, color));
+        TextUtil.send(sender, Component.text(text, color));
     }
 }

@@ -8,8 +8,16 @@ pluginManagement {
 rootProject.name = "Darkforest"
 
 include(
-    "darkforest-common",
     "darkforest-api",
     "darkforest-core",
-    "darkforest-plugin"
+    "darkforest-plugin",
+    "mappings",
+    "mappings:v1_21_9",
+    "mappings:v1_21_10",
+    "mappings:v1_21_11",
+    "mappings:v26_1",
+    "mappings:v26_1_2",
+    "mappings:v26_2",
+    "mappings:v26_3",
+    "mappings:v26_4"
 )

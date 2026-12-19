@@ -3,7 +3,7 @@ package io.github.lumpq.darkforest.force.engine;
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceStat;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -25,7 +25,7 @@ public final class StatTicker implements Runnable, Listener {
             return;
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
-            PlatformScheduler.runEntity(p, () -> {
+            Schedular.runEntity(p, () -> {
                 process(p);
                 if (p.getVehicle() instanceof LivingEntity mount) process(mount);
             });
@@ -81,7 +81,7 @@ public final class StatTicker implements Runnable, Listener {
         for (Map.Entry<UUID, Set<ForceStat>> en : touched.entrySet()) {
             LivingEntity entity = entities.get(en.getKey());
             if (entity != null) {
-                PlatformScheduler.runEntity(entity, () -> clear(entity));
+                Schedular.runEntity(entity, () -> clear(entity));
             }
         }
         touched.clear();

@@ -7,8 +7,8 @@ import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.game.nether.Schedule;
 import io.github.lumpq.darkforest.pack.Pack;
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
@@ -644,7 +644,7 @@ public final class SettingsCommand {
     }
 
     private static List<String> sounds() {
-        var adapter = PlatformAdapters.current();
+        var adapter = PaperAdapters.current().registry();
         List<String> out = new ArrayList<>();
         for (Sound sound : adapter.sounds()) {
             var key = adapter.soundKey(sound);
@@ -656,7 +656,7 @@ public final class SettingsCommand {
 
     private static List<String> particles() {
         // 블록/색상 같은 추가 데이터가 필요한 파티클은 현재 코드로 재생할 수 없어 제외
-        var adapter = PlatformAdapters.current();
+        var adapter = PaperAdapters.current().registry();
         List<String> out = new ArrayList<>();
         for (Particle p : adapter.particles()) {
             var key = adapter.particleKey(p);
@@ -677,6 +677,6 @@ public final class SettingsCommand {
     }
 
     private static void msg(CommandSender sender, String text, NamedTextColor color) {
-        PlatformText.send(sender, Component.text(text, color));
+        TextUtil.send(sender, Component.text(text, color));
     }
 }

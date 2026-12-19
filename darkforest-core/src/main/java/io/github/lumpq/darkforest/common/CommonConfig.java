@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.common;
 
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -51,10 +51,11 @@ public final class CommonConfig {
 
     /** 아이템 이름. item-hover 가 켜져 있으면 마우스를 올렸을 때 아이템 정보를 보여줌 */
     public static Component itemName(ItemStack item) {
-        Component name = PlatformText.effectiveName(item);
+        Component name = TextUtil.effectiveName(item);
         return itemHover && !item.getType().isAir()
                 ? name.hoverEvent(HoverEvent.showItem(
-                        Key.key(PlatformAdapters.current().materialKey(item.getType()).toString()), item.getAmount()))
+                        Key.key(PaperAdapters.current().registry().materialKey(item.getType()).toString()),
+                        item.getAmount()))
                 : name;
     }
 

@@ -1,6 +1,6 @@
 package io.github.lumpq.darkforest.avatar;
 
-import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.util.ItemUtil;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.UUID;
@@ -23,8 +23,6 @@ public final class AvatarData {
     /** 죽은 채로 나간 경우(옵션): 보여주기만 하고 접속 시 아무것도 적용하지 않음 */
     boolean displayOnly;
     boolean leftHanded;
-    boolean[] skinParts;
-    String textureValue, textureSignature;
     String skinUrl, skinModel, capeUrl;
     /** 디스크 저장용 (Base64) */
     String[] items;
@@ -37,6 +35,6 @@ public final class AvatarData {
 
     ItemStack item(int index) {
         ItemStack item = stacks[index];
-        return PlatformItems.isEmpty(item) ? null : item.clone();
+        return ItemUtil.isEmpty(item) ? null : item.clone();
     }
 }

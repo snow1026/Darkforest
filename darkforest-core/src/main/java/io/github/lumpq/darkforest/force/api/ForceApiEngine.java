@@ -187,8 +187,7 @@ public final class ForceApiEngine {
     }
 
     /** force.yml 의 lore.layout 에 이름을 적어 배치할 수 있는 lore 섹션을 등록 */
-    public static void registerLoreSection(Plugin owner, String name,
-            io.github.lumpq.darkforest.force.api.lore.LoreRenderer.Section section) {
+    public static void registerLoreSection(Plugin owner, String name, io.github.lumpq.darkforest.force.api.lore.LoreRenderer.Section section) {
         LoreRenderer.registerSection(owner, name, section);
     }
 

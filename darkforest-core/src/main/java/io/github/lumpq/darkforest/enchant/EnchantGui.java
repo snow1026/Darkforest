@@ -12,9 +12,9 @@ import io.github.lumpq.darkforest.enchant.api.event.EnchantLockedEvent;
 import io.github.lumpq.darkforest.enchant.api.event.EnchantRollEvent;
 import io.github.lumpq.darkforest.enchant.api.event.EnchantRolledEvent;
 import io.github.lumpq.darkforest.pack.Pack;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -101,7 +101,7 @@ public class EnchantGui implements Listener {
         e.setCancelled(true);
         Sel sel = new Sel();
         sel.block = e.getInventory().getLocation();
-        PlatformScheduler.runEntity(player, () -> openMain(player, sel));
+        Schedular.runEntity(player, () -> openMain(player, sel));
     }
 
     public void open(Player p) { openMain(p, new Sel()); }
@@ -113,7 +113,7 @@ public class EnchantGui implements Listener {
         h.sel.type = sel.type;
         h.sel.snapshot = sel.snapshot;
         h.sel.block = sel.block;
-        h.inv = PlatformText.createInventory(h, g.size(), title(p, g.title(), g.design()));
+        h.inv = TextUtil.createInventory(h, g.size(), title(p, g.title(), g.design()));
 
         TagResolver base = Enchant.placeholders(p, null, null);
         if (g.filler() != null) {
@@ -141,7 +141,7 @@ public class EnchantGui implements Listener {
 
     // ------------------------------------------------------------ 공통
     private static boolean cooling(UUID id, int cd, Map<UUID, Integer> map) {
-        int now = PlatformScheduler.currentTick();
+        int now = Schedular.currentTick();
         if (cd > 0 && now < map.getOrDefault(id, 0)) return true;
         map.put(id, now + cd);
         return false;
@@ -151,8 +151,7 @@ public class EnchantGui implements Listener {
     private ItemStack validSource(Sel sel, Player p) {
         if (sel.slot < 0) return null;
         ItemStack real = p.getInventory().getItem(sel.slot);
-        if (real == null || real.getType().isAir() || real.getType() != sel.type
-                || sel.snapshot == null || !real.isSimilar(sel.snapshot) || !Enchant.isEnchantable(real)) return null;
+        if (real == null || real.getType().isAir() || real.getType() != sel.type || sel.snapshot == null || !real.isSimilar(sel.snapshot) || !Enchant.isEnchantable(real)) return null;
         return real;
     }
 
@@ -171,8 +170,7 @@ public class EnchantGui implements Listener {
         CostContext cctx = ctx(p, item, sel);
         List<CostSpec> missing = CostService.missing(costs, cctx);
         if (!missing.isEmpty()) {
-            Enchant.send(p, "not-enough-cost", Enchant.placeholders(p, item, st,
-                    Placeholder.component("missing", CostService.describe(missing))), 0);
+            Enchant.send(p, "not-enough-cost", Enchant.placeholders(p, item, st, Placeholder.component("missing", CostService.describe(missing))), 0);
             Enchant.play(p, "no-cost");
             return true;
         }
@@ -233,11 +231,10 @@ public class EnchantGui implements Listener {
         EnchantConfig.Gui g = Enchant.config().gui();
         if (g.settings().enabled() && slot == g.settings().slot()) {
             Sel sel = h.sel;
-            PlatformScheduler.runEntity(p, () -> openLock(p, sel));
+            Schedular.runEntity(p, () -> openLock(p, sel));
             return;
         }
-        boolean rollBtn = (slot == g.targetSlot() && g.targetClickRoll())
-                || (g.roll().enabled() && g.roll().click() && slot == g.roll().slot());
+        boolean rollBtn = (slot == g.targetSlot() && g.targetClickRoll()) || (g.roll().enabled() && g.roll().click() && slot == g.roll().slot());
         if (rollBtn) roll(p, h);
     }
 
@@ -262,7 +259,7 @@ public class EnchantGui implements Listener {
         EnchantRollEvent pre = new EnchantRollEvent(p, real, st.capacity(), st.rolls());
         Bukkit.getPluginManager().callEvent(pre);
         if (pre.isCancelled()) {
-            if (pre.getCancelMessage() != null) PlatformText.send(p, pre.getCancelMessage());
+            if (pre.getCancelMessage() != null) TextUtil.send(p, pre.getCancelMessage());
             return;
         }
 
@@ -294,8 +291,7 @@ public class EnchantGui implements Listener {
         Enchant.effect(p, "roll", h.sel.block);
 
         for (Enchant.Applied c : result.curses()) {
-            Enchant.send(p, "roll-curse", Enchant.placeholders(p, work, after,
-                    Placeholder.component("curse", Enchant.enchantLine(c.enchantment(), c.level()))), c.level());
+            Enchant.send(p, "roll-curse", Enchant.placeholders(p, work, after, Placeholder.component("curse", Enchant.enchantLine(c.enchantment(), c.level()))), c.level());
             Enchant.play(p, "curse");
             Enchant.effect(p, "curse", h.sel.block);
         }
@@ -305,8 +301,7 @@ public class EnchantGui implements Listener {
             Enchant.effect(p, "grow", h.sel.block);
         }
 
-        Common.debug(p.getName() + " " + work.getType() + " roll -> " + result.added().size() + " enchants, "
-                + result.curses().size() + " curses, capacity " + result.capacityBefore() + " -> " + result.capacityAfter());
+        Common.debug(p.getName() + " " + work.getType() + " roll -> " + result.added().size() + " enchants, " + result.curses().size() + " curses, capacity " + result.capacityBefore() + " -> " + result.capacityAfter());
         Bukkit.getPluginManager().callEvent(new EnchantRolledEvent(p, work, apiResult(result)));
         refreshMain(h, p);
     }
@@ -351,8 +346,7 @@ public class EnchantGui implements Listener {
         ItemStack display = real.clone();
         EnchantConfig.TargetInfo ti = g.targetInfo();
         if (ti.enabled()) {
-            appendInfo(display, ConfigItem.expand(Enchant.slotLines(blocked && !ti.blockedLines().isEmpty() ? ti.blockedLines() : ti.lines()),
-                    res, blocks, MAIN_TOKENS), ti);
+            appendInfo(display, ConfigItem.expand(Enchant.slotLines(blocked && !ti.blockedLines().isEmpty() ? ti.blockedLines() : ti.lines()), res, blocks, MAIN_TOKENS), ti);
         }
         h.inv.setItem(g.targetSlot(), display);
 
@@ -361,16 +355,15 @@ public class EnchantGui implements Listener {
         panel(h, g.settings(), lockOk ? g.settings().ready() : g.settings().blocked(), res, blocks);
     }
 
-    private void panel(MainHolder h, EnchantConfig.Panel pn, ConfigItem gi, TagResolver res,
-                       Map<String, List<Component>> blocks) {
+    private void panel(MainHolder h, EnchantConfig.Panel pn, ConfigItem gi, TagResolver res, Map<String, List<Component>> blocks) {
         if (!pn.enabled()) return;
         h.inv.setItem(pn.slot(), gi != null ? gi.build(res, blocks, MAIN_TOKENS) : h.base[pn.slot()]);
     }
 
     private static void appendInfo(ItemStack item, List<Component> info, EnchantConfig.TargetInfo ti) {
         if (info.isEmpty()) return;
-        PlatformItems.editMeta(item, meta -> {
-            List<Component> lore = meta.hasLore() ? new ArrayList<>(PlatformText.lore(meta)) : new ArrayList<>();
+        ItemUtil.editMeta(item, meta -> {
+            List<Component> lore = meta.hasLore() ? new ArrayList<>(TextUtil.lore(meta)) : new ArrayList<>();
             boolean sep = !ti.separator().isEmpty() && !lore.isEmpty();
             if (ti.top()) {
                 List<Component> block = new ArrayList<>(info);
@@ -380,7 +373,7 @@ public class EnchantGui implements Listener {
                 if (sep) lore.add(Common.mm(ti.separator()));
                 lore.addAll(info);
             }
-            PlatformText.lore(meta, lore);
+            TextUtil.lore(meta, lore);
         });
     }
 
@@ -388,8 +381,7 @@ public class EnchantGui implements Listener {
     /** 인챈트를 종류 순서(일반 → 저주, 이름순)로 정렬한 목록 */
     private static List<Map.Entry<Enchantment, Integer>> sortedEnchants(ItemStack item) {
         List<Map.Entry<Enchantment, Integer>> list = new ArrayList<>(item.getEnchantments().entrySet());
-        list.sort(Comparator.comparing((Map.Entry<Enchantment, Integer> en) -> Enchant.isCurse(Enchant.keyOf(en.getKey())))
-                .thenComparing(en -> Enchant.keyOf(en.getKey())));
+        list.sort(Comparator.comparing((Map.Entry<Enchantment, Integer> en) -> Enchant.isCurse(Enchant.keyOf(en.getKey()))).thenComparing(en -> Enchant.keyOf(en.getKey())));
         return list;
     }
 
@@ -421,8 +413,7 @@ public class EnchantGui implements Listener {
         EnchantConfig.LockGui lg = Enchant.config().lockGui();
         LockHolder h = new LockHolder();
         h.sel = sel;
-        h.inv = PlatformText.createInventory(h, lockRows(real.getEnchantments().size()) * 9,
-                title(p, lg.title(), lg.design()));
+        h.inv = TextUtil.createInventory(h, lockRows(real.getEnchantments().size()) * 9, title(p, lg.title(), lg.design()));
         fillLock(h, p);
         p.openInventory(h.inv);
         Enchant.play(p, "select");
@@ -432,13 +423,13 @@ public class EnchantGui implements Listener {
     private void fillLock(LockHolder h, Player p) {
         ItemStack real = validSource(h.sel, p);
         if (real == null) {
-            PlatformScheduler.runEntity(p, () -> openMain(p, h.sel));
+            Schedular.runEntity(p, () -> openMain(p, h.sel));
             return;
         }
         List<Map.Entry<Enchantment, Integer>> list = sortedEnchants(real);
         if (list.isEmpty() || lockRows(list.size()) * 9 != h.inv.getSize()) {
             Sel sel = h.sel;
-            PlatformScheduler.runEntity(p, () -> {
+            Schedular.runEntity(p, () -> {
                 if (list.isEmpty()) openMain(p, sel); else openLock(p, sel);
             });
             return;
@@ -493,8 +484,7 @@ public class EnchantGui implements Listener {
         }
     }
 
-    private ItemStack book(Player p, ItemStack real, Enchant.State st, Enchantment e, int level, String key,
-                           int userLocks, Sel sel) {
+    private ItemStack book(Player p, ItemStack real, Enchant.State st, Enchantment e, int level, String key, int userLocks, Sel sel) {
         EnchantConfig c = Enchant.config();
         EnchantConfig.LockGui lg = c.lockGui();
         Enchant.Lock lock = st.locks().get(key);
@@ -522,7 +512,7 @@ public class EnchantGui implements Listener {
                 CostService.lines(costs, ctx(p, real, sel), Enchant.costs().lines()));
         ItemStack item = ci.build(res, blocks, BOOK_TOKENS);
         if (item.getType() == Material.ENCHANTED_BOOK) {
-            PlatformItems.editMeta(item, EnchantmentStorageMeta.class, m -> m.addStoredEnchant(e, level, true));
+            ItemUtil.editMeta(item, EnchantmentStorageMeta.class, m -> m.addStoredEnchant(e, level, true));
         }
         return item;
     }
@@ -530,7 +520,7 @@ public class EnchantGui implements Listener {
     private void lockTopClick(Player p, LockHolder h, int slot) {
         if (slot == h.backSlot) {
             Sel sel = h.sel;
-            PlatformScheduler.runEntity(p, () -> openMain(p, sel));
+            Schedular.runEntity(p, () -> openMain(p, sel));
             Enchant.play(p, "select");
             return;
         }
@@ -576,7 +566,7 @@ public class EnchantGui implements Listener {
         EnchantLockEvent pre = new EnchantLockEvent(p, real, e, level, unlock);
         Bukkit.getPluginManager().callEvent(pre);
         if (pre.isCancelled()) {
-            if (pre.getCancelMessage() != null) PlatformText.send(p, pre.getCancelMessage());
+            if (pre.getCancelMessage() != null) TextUtil.send(p, pre.getCancelMessage());
             return;
         }
 

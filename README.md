@@ -1,6 +1,6 @@
 # Darkforest
 
-Spigot·Paper·Folia 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스팩·디스코드 인증·접속 종료 아바타 플러그인입니다. 강화·인챈트 확률과 비용, 능력치·특수 능력, GUI와 메시지, 엔드 일정과 드래곤, 리소스팩을 YAML로 조정할 수 있으며 애드온용 API도 제공합니다.
+Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스팩·디스코드 인증·접속 종료 아바타 플러그인입니다. Paper 1.21.9–1.21.11 및 26.1.1, 26.1.2, 26.2–26.4를 단일 JAR로 지원하며, 강화·인챈트 설정과 애드온용 API도 제공합니다.
 
 ## 목차
 - [요구 사항 및 설치](#요구-사항-및-설치)
@@ -11,17 +11,17 @@ Spigot·Paper·Folia 서버용 장비 강화·랜덤 인챈트·엔드/네더 �
 - [랜덤 인챈트 시스템](#랜덤-인챈트-시스템)
 - [명령어와 권한](#명령어와-권한)
 - [확장 API](#확장-api)
-- [모듈 및 플랫폼 설계](#모듈-및-플랫폼-설계)
+- [모듈 및 Paper 버전 설계](#모듈-및-paper-버전-설계)
 - [코드 구성](#코드-구성)
 - [개발 및 검증](#개발-및-검증)
 
 ## 요구 사항 및 설치
 
-- 통합 플러그인 JAR 하나에 Paper·Spigot·Folia의 1.21.11 및 26.1–26.4 매핑 provider가 포함됩니다. 플랫폼과 Minecraft 버전은 서버에서 자동 감지됩니다.
-- Java: 빌드 및 서버 실행에 Java 25가 필요합니다.
+- Paper 전용 통합 JAR 하나가 1.21.9, 1.21.10, 1.21.11, 26.1.1, 26.1.2, 26.2, 26.3, 26.4를 지원합니다. 실행 중 Minecraft 버전은 Paper API로 확인하고 해당 버전의 기능별 adapter와 NMS name-tag provider를 선택합니다.
+- Java: 빌드에는 JDK 24와 JDK 25가 필요합니다(1.21.x Paperweight mappings는 24, core/26.x는 25 toolchain 사용). 1.21.x Paper 서버는 Java 21 이상, 26.x Paper 서버는 Java 25 이상으로 실행하세요.
 - 빌드: 저장소 루트에서 `:darkforest-plugin:build` Gradle task를 실행합니다.
 - 설치: `darkforest-plugin/build/libs/Darkforest-1.0.0-SNAPSHOT.jar` 하나를 `plugins/`에 복사하고 서버를 재시작합니다.
-- 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. 이름표 매핑 provider는 통합 JAR의 API 모듈에 포함됩니다.
+- 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. 버전별 NMS 이름표 provider는 통합 JAR에 포함됩니다.
 - 첫 실행: JDA와 필요한 Adventure 라이브러리는 통합 플러그인 JAR에 포함됩니다. 디스코드 인증을 사용할 때는 서버의 Discord 네트워크 연결이 필요합니다.
 
 플러그인이 처음 실행되면 기본 설정을 `plugins/Darkforest/`에 생성합니다. 운영 서버의 설정과 데이터 폴더를 백업한 뒤 파일을 수정하고 해당 reload 명령을 실행하세요. 설정 파일은 업데이트 시 기존 파일을 덮어쓰지 않으므로 새 옵션이 자동으로 추가되지 않을 수 있습니다. `plugin.yml`은 명령어·권한 등 빌드에 포함되는 메타데이터이며 서버 설정 파일이 아닙니다.
@@ -73,7 +73,7 @@ Spigot·Paper·Folia 서버용 장비 강화·랜덤 인챈트·엔드/네더 �
 ### 이름 표시 및 데이터
 
 - 기본 설정의 `auth.rename.minecraft: true`는 등록된 `userName`을 채팅 표시명·탭 목록·접속 메시지와 Bukkit 엔티티 표시 이름에 적용합니다. 마인크래프트 계정/프로필 이름 자체를 바꾸지는 않습니다. 현재 `username-pattern` 기본값은 영문·숫자·`_`·한글 2~16자이며, 표시명 변경은 해당 플레이어의 다음 접속 때 적용됩니다.
-- `auth.rename.nametag: true`는 통합 JAR의 플랫폼·버전 provider를 사용합니다. 시작할 때 감지한 서버와 버전에 맞는 provider를 선택하며, 선택할 수 없으면 시작 로그에 경고가 남지만 나머지 인증 기능은 작동합니다. Spigot/Folia의 Bukkit 표시명 동작은 Paper 패킷 변환과 완전히 같지 않습니다.
+- `auth.rename.nametag: true`는 지원 Paper 버전별 NMS provider를 사용합니다. 시작할 때 Paper API에서 Minecraft 버전을 가져와 일치하는 provider를 선택하며, 지원 버전이 아니면 매핑 기능만 시작하지 못합니다.
 - `plugins/Darkforest/info/users/<userName>.json`에는 계정 연결 정보가, `info/state.json`에는 차단 목록과 등록 정지 상태가 저장됩니다. 직접 수정한 뒤 `/darkforest reload auth`로 다시 읽습니다.
 
 ## 접속 종료 아바타
@@ -277,7 +277,7 @@ Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`, `/game`, `/gm`은
 
 ## 확장 API
 
-애드온은 core/common/mappings 모듈 없이 `darkforest-api` 하나만 컴파일 의존성으로 사용합니다. API 계약은 core 엔진과 독립적이며, 엔진 구현은 플러그인 시작 시 Bukkit `ServicesManager`에 등록됩니다. 이름표 매핑 SPI와 Paper·Spigot·Folia 버전 provider도 API artifact 안에 포함됩니다.
+애드온은 `darkforest-api` 하나만 컴파일 의존성으로 사용합니다. API 계약은 core 엔진과 독립적이며, 엔진 구현은 플러그인 시작 시 Bukkit `ServicesManager`에 등록됩니다. Paper 기능 adapter의 계약은 API의 `enchant`, `item`, `avatar`, `text`, `registry`, `attribute`, `pack`, `nametag` 패키지에 있고, 구현은 통합 플러그인 JAR의 `mappings` 코드에 포함됩니다.
 
 `io.github.lumpq.darkforest.api.DarkforestApi.find()`는 `Optional<DarkforestApi>`를 반환합니다. `force()`와 `enchant()`를 통해 아이템 강화/인챈트 상태 조회 및 조작을 할 수 있습니다. API 및 core 클래스를 애드온 JAR에 포함하지 말고, `plugin.yml`에 `depend: [Darkforest]`를 선언하세요.
 
@@ -474,20 +474,21 @@ public final class ExampleSkill extends ForceSkill implements Listener {
 - 강화 시도 전에는 `ForceEnhanceEvent`에서 `getPlayer()`, `getItem()`, `getRule()`, `getLevel()`, `getTarget()`, `getChance()`를 읽고 `setCancelled(...)`, `setCancelMessage(...)`, `setChance(...)`를 사용할 수 있습니다. 아이템은 복사본으로 제공됩니다.
 - 강화 직후 `ForceEnhancedEvent`는 `getFromLevel()`, `getToLevel()`, `getResult()`, `isProtectedUsed()`를 제공합니다. 결과 종류는 `Force.Result`의 `SUCCESS`, `FAIL`, `DOWN`, `DESTROY`입니다.
 
-## 모듈 및 플랫폼 설계
+## 모듈 및 Paper 버전 설계
 
-모듈 의존 방향은 `darkforest-api`를 독립 계약으로 두고, 엔진·배포 모듈이 이를 참조하도록 구성했습니다. 매핑 SPI와 Paper·Spigot·Folia 버전별 provider도 API 모듈에 포함됩니다.
+모듈 의존 방향은 `darkforest-api`를 독립 계약으로 두고 core, mappings, plugin이 이를 참조합니다. Paper만 지원하며, 각 버전 mappings는 자체 `paperDevBundle`로 NMS를 컴파일합니다.
 
 | 모듈 | 역할 |
 |---|---|
-| `darkforest-api` | 독립 API 계약과 Paper·Spigot·Folia × 7개 Minecraft 버전의 이름표 매핑 provider를 포함합니다. core나 common에 의존하지 않습니다. |
-| `darkforest-common` | 서버 독립 수식·비용 스케일링·인챈트 확률 계산과 테스트. API 모듈을 기반 의존성으로 사용합니다. |
-| `darkforest-core` | 게임 기능 및 Force/Enchant 엔진 구현. API 계약을 구현하며 API와 common에 의존합니다. |
-| `darkforest-plugin` | bootstrap과 기본 리소스를 제공하고 API·core·common 및 필요한 라이브러리를 통합 JAR 하나로 조립합니다. |
+| `darkforest-api` | core에 의존하지 않는 공개 계약 및 도메인별 adapter SPI, 버전 descriptor 기반 `PaperAdapterRegistry`를 제공합니다. |
+| `darkforest-core` | 게임 기능 및 Force/Enchant 엔진 구현. 수식·비용 계산도 core 안에 포함하며, Paper API 접근은 API adapter facade를 사용합니다. 기본 컴파일 API는 Paper 26.3입니다. |
+| `mappings` | `enchant`, `registry`, `item`, `avatar`, `text`, `attribute`, `pack`, `nametag`별 Paper 구현과 공통 패킷 처리 코드를 보관합니다. |
+| `mappings:v1_21_9` … `mappings:v26_4` | Paper 개발 번들별 NMS adapter와 `META-INF/darkforest/adapters/<version>.properties` descriptor를 제공합니다. 각 버전 패키지 안의 이름표 구현은 `PaperNameTagAdapter`로 통일했습니다. |
+| `darkforest-plugin` | bootstrap·기본 리소스·필요한 라이브러리와 8개 mappings output을 단일 JAR로 조립합니다. 기본 개발 서버 버전은 Paper 26.3입니다. |
 
-이름표 사용자명 치환은 `darkforest-api`의 공통 SPI, 플랫폼/버전 provider, registry 및 리플렉션 bridge를 사용합니다. 실서버 smoke workflow는 Paper 26.4, Spigot 1.21.11, Folia 1.21.11에서 서버 시작, 플러그인 enable, API service 등록 및 정확한 provider 선택을 확인합니다. 실제 플레이어 접속 후 패킷 변경 결과는 별도 클라이언트 통합 테스트 범위입니다.
+Paper는 `26.1` 개발 번들을 게시하지 않아 `mappings:v26_1`은 게시된 `26.1.1` Paper 개발 번들을 사용합니다. 시작할 때 `Bukkit.getMinecraftVersion()`으로 descriptor를 고르고 모든 도메인 adapter의 버전 일치를 검사합니다. 각 버전 모듈의 `PaperNameTagAdapter`가 NMS channel과 패킷 타입을 처리하며, 패킷 내부 필드/복사본 재구성 reflection은 API가 아닌 `mappings`의 nametag 구현에 격리되어 있습니다. Smoke workflow는 8개 Paper 버전에서 서버 시작, 플러그인 enable, API 서비스 등록 및 provider 선택을 확인합니다.
 
-모든 서버 플랫폼은 같은 통합 JAR을 사용하며 아바타는 네이티브 Mannequin 엔티티를 사용합니다. 스킨 프로필 setter는 Spigot과 Paper API 차이를 런타임에서 처리하고, `avatar.pose` 값이 마네킹 자세에 적용됩니다. Folia 스케줄링은 전역·지역·엔티티·비동기 scheduler 어댑터를 사용하며 공유 아바타 GUI는 동시 편집을 방지하기 위해 한 명만 열 수 있습니다.
+모든 지원 Paper 버전은 같은 통합 JAR을 사용하며 아바타는 네이티브 Mannequin 엔티티를 사용합니다. `avatar.pose` 값은 마네킹 자세에 적용됩니다. 스케줄링은 Paper의 Bukkit scheduler를 사용하며 공유 아바타 GUI는 동시 편집을 방지하기 위해 한 명만 열 수 있습니다.
 
 Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며, 로그인·전투·GUI 및 실제 패킷 렌더링은 검증하지 않습니다. 운영 배포 전에는 대상 서버에서 애드온 및 Adventure 런타임 동작을 추가 확인하세요.
 
@@ -496,7 +497,9 @@ Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며,
 | 소스 경로 | 책임 |
 |---|---|
 | `darkforest-core/src/main/java/io/github/lumpq/darkforest/Darkforest.java` | 플러그인 시작/종료, 내장 효과 등록, 리스너·반복 작업·명령어 초기화 |
-| `darkforest-api/src/main/java/io/github/lumpq/darkforest/mappings/` | 이름표 mapping SPI, 서버/버전 판별, 패킷 bridge 및 Paper·Spigot·Folia provider |
+| `darkforest-api/src/main/java/io/github/lumpq/darkforest/<domain>/adapter/` | 인챈트·registry·아이템·아바타·텍스트·attribute·pack·nametag의 공개 adapter 계약 |
+| `mappings/src/main/java/io/github/lumpq/darkforest/mappings/<domain>/` | Paper 공통 구현과 도메인별 변환/호환 코드 |
+| `mappings/v*/src/main/java/io/github/lumpq/darkforest/mappings/v*/` | Paper 개발 번들에 맞춘 버전별 NMS 이름표 adapter (`PaperNameTagAdapter`) |
 | `auth/` | Discord 봇(JDA), 계정 등록·저장, 접속 차단, 게임 내 이름 변경 및 매핑 어댑터 이름표 연결 |
 | `avatar/` | 접속 종료 플레이어의 인벤토리·체력 저장, 마네킹 복구와 상호작용 GUI |
 | `command/` | `/darkforest` 라우팅, 리로드 및 탭 완성 |
@@ -517,8 +520,10 @@ Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며,
 
 ## 개발 및 검증
 
-- Java toolchain은 API/core/plugin에서 25로 지정됩니다. 서버 API와 Netty는 compile-only로 사용하며 서버가 런타임에 제공합니다.
+- Java toolchain은 API/core/plugin과 26.x mappings에서 25, 1.21.x mappings에서 24로 지정됩니다. 서버 API와 Netty는 compile-only로 사용하며 서버가 런타임에 제공합니다.
+- Java compile release는 21로 맞춰 1.21.x 서버에서 class-file 버전을 읽을 수 있게 합니다. Paper 26.x 실행에는 Java 25가 필요합니다.
 - 테스트는 JUnit 5이며 `.\gradlew.bat test`로 실행합니다. 패키징은 `.\gradlew.bat build`이며, 서버 실행은 `.\gradlew.bat :darkforest-plugin:runServer`입니다.
-- `.github/workflows/server-smoke.yml`은 Paper·Spigot·Folia 실제 서버를 matrix로 기동해 통합 JAR을 검증합니다.
+- `.github/workflows/server-smoke.yml`은 요청된 8개 Paper 버전의 실제 서버를 matrix로 기동해 통합 JAR을 검증합니다.
 - `.github/workflows/publish-api.yml`은 독립 `darkforest-api` artifact만 GPG 서명해 Maven Central에 공개합니다. Release 태그의 `v` 접두사는 제거되어 Maven 버전이 되며, 수동 실행은 `version` 입력을 받습니다.
+- 남은 Paper API 직접 사용과 adapter 적용 범위는 `darkforest-core/VERSIONED_API_AUDIT.md`에 구분해 기록했습니다. adapter 계약은 API에, Paper 구현은 기능별 mappings 디렉터리에 둡니다.
 - 변경 후 YAML 들여쓰기와 재료/그룹 ID를 확인하고 서버 로그에서 설정 파싱 경고를 살펴보세요. 운영 서버 설정을 바꾸기 전에 백업하고, 게임 내 `/darkforest force info`, `/darkforest end status`, `/darkforest pack info`로 반영 여부를 확인하세요.

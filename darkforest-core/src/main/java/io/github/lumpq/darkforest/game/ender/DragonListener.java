@@ -2,7 +2,7 @@ package io.github.lumpq.darkforest.game.ender;
 
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.game.nether.Durations;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -79,8 +79,8 @@ public final class DragonListener implements Listener {
         access.scheduleDragonClose(delay);
         var time = Placeholder.unparsed("time", Durations.format(delay));
         World world = dragon.getWorld();
-        PlatformScheduler.runGlobal(plugin, () -> Bukkit.getOnlinePlayers().forEach(player ->
-                PlatformScheduler.runEntity(player, () -> {
+        Schedular.runGlobal(plugin, () -> Bukkit.getOnlinePlayers().forEach(player ->
+                Schedular.runEntity(player, () -> {
                     if (player.getWorld() == world) plugin.send(player, "dragon-killed-closing", time);
                 })));
     }

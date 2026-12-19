@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.auth;
 
-import io.github.lumpq.darkforest.mappings.NameTagMapping;
-import io.github.lumpq.darkforest.mappings.NameTagMappingBootstrap;
-import io.github.lumpq.darkforest.mappings.NameTagMappingResolver;
+import io.github.lumpq.darkforest.nametag.NameTagAdapterBootstrap;
+import io.github.lumpq.darkforest.nametag.NameTagMapping;
+import io.github.lumpq.darkforest.nametag.NameTagMappingResolver;
 import org.bukkit.plugin.Plugin;
 
 import java.util.UUID;
@@ -26,7 +26,7 @@ public final class NameTagPackets {
                 return mapping(auth.store().byMinecraftName(minecraftName), auth.settings());
             }
         };
-        registration = NameTagMappingBootstrap.install(plugin, resolver);
+        registration = NameTagAdapterBootstrap.install(plugin, resolver);
     }
 
     private static NameTagMapping mapping(AuthUser user, AuthSettings settings) {

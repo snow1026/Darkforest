@@ -29,8 +29,7 @@ public final class CostParser {
     }
 
     /** s 의 key 항목(목록 또는 단일 섹션)을 비용 목록으로 읽기 */
-    public static List<CostSpec> entries(ConfigurationSection s, String key, Logger log, CustomItems items,
-                                         boolean warn, String where) {
+    public static List<CostSpec> entries(ConfigurationSection s, String key, Logger log, CustomItems items, boolean warn, String where) {
         List<ConfigurationSection> raw = new ArrayList<>();
         if (s.isList(key)) {
             for (Map<?, ?> m : s.getMapList(key)) raw.add(toSection(m));

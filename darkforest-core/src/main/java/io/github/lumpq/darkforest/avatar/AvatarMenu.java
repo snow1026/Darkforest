@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.avatar;
 
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -31,7 +31,7 @@ public final class AvatarMenu implements InventoryHolder {
     AvatarMenu(AvatarData data, AvatarSettings settings, UUID viewer) {
         this.owner = data.owner();
         this.viewer = viewer;
-        this.inventory = PlatformText.createInventory(this, SIZE, Component.text(data.name + " 의 인벤토리"));
+        this.inventory = TextUtil.createInventory(this, SIZE, Component.text(data.name + " 의 인벤토리"));
         if (settings.filler()) {
             ItemStack pane = named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE));
             for (int slot : new int[]{0, 1, 2, 7}) inventory.setItem(slot, pane);
@@ -40,7 +40,7 @@ public final class AvatarMenu implements InventoryHolder {
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             if (head.getItemMeta() instanceof SkullMeta meta) {
                 meta.setOwningPlayer(Bukkit.getOfflinePlayer(data.owner()));
-                PlatformText.displayName(meta, Component.text(data.name));
+                TextUtil.displayName(meta, Component.text(data.name));
                 head.setItemMeta(meta);
             }
             inventory.setItem(1, head);
@@ -57,7 +57,7 @@ public final class AvatarMenu implements InventoryHolder {
             int index = dataIndex(slot);
             if (index < 0) continue;
             ItemStack item = inventory.getItem(slot);
-            data.stacks[index] = PlatformItems.isEmpty(item) ? null : item.clone();
+            data.stacks[index] = ItemUtil.isEmpty(item) ? null : item.clone();
         }
     }
 
@@ -85,7 +85,7 @@ public final class AvatarMenu implements InventoryHolder {
 
     private static ItemStack named(ItemStack item) {
         ItemMeta meta = item.getItemMeta();
-        PlatformText.displayName(meta, Component.text(" "));
+        TextUtil.displayName(meta, Component.text(" "));
         item.setItemMeta(meta);
         return item;
     }

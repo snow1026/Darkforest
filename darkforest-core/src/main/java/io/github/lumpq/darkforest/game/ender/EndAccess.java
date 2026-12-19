@@ -2,7 +2,7 @@ package io.github.lumpq.darkforest.game.ender;
 
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.game.nether.Schedule;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -108,7 +108,7 @@ public final class EndAccess {
             data.set("dragon-closed", true);
             save();
             for (org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
-                PlatformScheduler.runEntity(player, () -> {
+                Schedular.runEntity(player, () -> {
                     if (player.getWorld().getEnvironment() == World.Environment.THE_END) {
                         plugin.send(player, "end-closed-now");
                     }

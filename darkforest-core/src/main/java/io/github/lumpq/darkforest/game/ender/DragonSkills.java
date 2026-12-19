@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.game.ender;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.ConfigurationSection;
@@ -38,7 +38,7 @@ public final class DragonSkills {
         }
         for (World w : Bukkit.getWorlds()) {
             if (w.getEnvironment() != World.Environment.THE_END) continue;
-            PlatformScheduler.runRegion(plugin, w.getSpawnLocation(), () -> tickWorld(w, onlinePlayers, ready));
+            Schedular.runGlobal(plugin, () -> tickWorld(w, onlinePlayers, ready));
         }
     }
 
@@ -47,7 +47,7 @@ public final class DragonSkills {
         if (battle == null) return;
         EnderDragon dragon = battle.getEnderDragon();
         if (dragon == null) return;
-        PlatformScheduler.runEntity(dragon, () -> {
+        Schedular.runEntity(dragon, () -> {
             if (dragon.isDead()) return;
             applyHealth(dragon);
             Location dragonLocation = dragon.getLocation().clone();
@@ -78,7 +78,7 @@ public final class DragonSkills {
         var s = plugin.getConfig().getConfigurationSection("dragon.skills." + skill);
         if (s == null || !s.getBoolean("enabled", false)) return null;
         long interval = Math.max(1L, (long) s.getDouble("interval-seconds", 30));
-        long due = nextRun.computeIfAbsent(skill, _ -> seconds + interval);
+        long due = nextRun.computeIfAbsent(skill, ignored -> seconds + interval);
         if (seconds < due) return null;
         nextRun.put(skill, seconds + interval);
         return s;
@@ -88,7 +88,7 @@ public final class DragonSkills {
         if (s == null) return;
         int targets = Math.max(0, s.getInt("targets", 1));
         java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger(targets);
-        for (Player player : players) PlatformScheduler.runEntity(player, () -> {
+        for (Player player : players) Schedular.runEntity(player, () -> {
             if (player.getWorld() != w || player.isDead()
                     || (player.getGameMode() != GameMode.SURVIVAL && player.getGameMode() != GameMode.ADVENTURE)
                     || remaining.getAndDecrement() <= 0) return;
@@ -111,7 +111,7 @@ public final class DragonSkills {
         final EntityType spawnType = type;
         int count = Math.clamp(s.getInt("max-alive", 12), 0, s.getInt("count", 3));
         java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger(1);
-        for (Player target : players) PlatformScheduler.runEntity(target, () -> {
+        for (Player target : players) Schedular.runEntity(target, () -> {
             if (target.getWorld() != w || target.isDead()
                     || (target.getGameMode() != GameMode.SURVIVAL && target.getGameMode() != GameMode.ADVENTURE)
                     || remaining.getAndDecrement() <= 0) return;
@@ -129,11 +129,12 @@ public final class DragonSkills {
         double kb = s.getDouble("knockback", 1.5);
         int blind = s.getInt("blindness-seconds", 3);
         World world = dragonLocation.getWorld();
-        if (world != null) PlatformScheduler.runRegion(plugin, dragonLocation,
+        if (world != null) Schedular.runGlobal(plugin,
                 () -> world.playSound(dragonLocation,
-                        PlatformAdapters.current().soundKey(Sound.ENTITY_ENDER_DRAGON_GROWL).toString(), 4f, 0.8f));
+                        PaperAdapters.current().registry().soundKey(Sound.ENTITY_ENDER_DRAGON_GROWL).toString(),
+                        4f, 0.8f));
         for (Player p : players) {
-            PlatformScheduler.runEntity(p, () -> {
+            Schedular.runEntity(p, () -> {
                 if (p.getWorld() != w || p.isDead() || p.getLocation().distanceSquared(dragonLocation) > r * r) return;
                 Vector dir = p.getLocation().toVector().subtract(dragonLocation.toVector());
                 dir.setY(0);
@@ -151,7 +152,7 @@ public final class DragonSkills {
         double height = s.getDouble("spawn-height", 20);
         float power = (float) s.getDouble("power", 1.0);
         java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger(targets);
-        for (Player player : players) PlatformScheduler.runEntity(player, () -> {
+        for (Player player : players) Schedular.runEntity(player, () -> {
             if (player.getWorld() != w || player.isDead()
                     || (player.getGameMode() != GameMode.SURVIVAL && player.getGameMode() != GameMode.ADVENTURE)
                     || remaining.getAndDecrement() <= 0) return;

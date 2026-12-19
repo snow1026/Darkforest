@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.avatar;
 
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -29,7 +29,7 @@ public final class AvatarListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         if (avatars.isBroken(event.getUniqueId())) {
-            PlatformText.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("아바타 데이터가 손상되었습니다. 관리자에게 문의하세요."));
+            TextUtil.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("아바타 데이터가 손상되었습니다. 관리자에게 문의하세요."));
         }
     }
 
@@ -108,7 +108,7 @@ public final class AvatarListener implements Listener {
         Mannequin body = avatars.body(owner);
         if (body == null) return;
         Location damageSource = source.clone();
-        PlatformScheduler.runEntity(body, () -> {
+        Schedular.runEntity(body, () -> {
             if (body.isValid()) {
                 Location bodyLocation = body.getLocation();
                 body.playHurtAnimation(AvatarHurtAnimation.yaw(

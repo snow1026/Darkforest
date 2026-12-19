@@ -4,7 +4,7 @@ import com.google.common.collect.Multimap;
 import io.github.lumpq.darkforest.force.Force;
 import io.github.lumpq.darkforest.force.ForceConfig;
 import io.github.lumpq.darkforest.force.api.*;
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -16,7 +16,6 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.ItemType;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
@@ -83,19 +82,16 @@ public final class VanillaRenderer {
             // 아이템에 직접 지정된 modifier 가 있으면 바닐라와 마찬가지로 기본 속성을 대체함
             for (Map.Entry<Attribute, AttributeModifier> e : custom.entries()) {
                 AttributeModifier m = e.getValue();
-                out.computeIfAbsent(groupName(m.getSlotGroup()), _ -> new ArrayList<>())
+                out.computeIfAbsent(groupName(m.getSlotGroup()), ignored -> new ArrayList<>())
                         .add(new Mod(e.getKey(), m.getOperation(), m.getAmount(), isBase(m)));
             }
             return;
         }
-        ItemType type = item.getType().asItemType();
-        if (type == null) return;
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            Multimap<Attribute, AttributeModifier> defs = type.getDefaultAttributeModifiers(slot);
-            for (Map.Entry<Attribute, AttributeModifier> e : defs.entries()) {
-                AttributeModifier m = e.getValue();
-                out.computeIfAbsent(slotName(slot), _ -> new ArrayList<>())
-                        .add(new Mod(e.getKey(), m.getOperation(), m.getAmount(), isBase(m)));
+            for (var entry : PaperAdapters.current().attribute().defaultModifiers(item, slot)) {
+                AttributeModifier m = entry.modifier();
+                out.computeIfAbsent(slotName(slot), ignored -> new ArrayList<>())
+                        .add(new Mod(entry.attribute(), m.getOperation(), m.getAmount(), isBase(m)));
             }
         }
     }
@@ -132,7 +128,7 @@ public final class VanillaRenderer {
             else for (EquipmentSlot s : b.slots()) groups.add(slotName(s));
             for (String g : groups) {
                 for (AttributeMod m : mods) {
-                    out.computeIfAbsent(g, _ -> new ArrayList<>())
+                    out.computeIfAbsent(g, ignored -> new ArrayList<>())
                             .add(new Mod(m.attribute(), m.operation(), m.amount(), false));
                 }
             }
@@ -149,7 +145,7 @@ public final class VanillaRenderer {
     private static List<Component> groupLines(List<Mod> mods, TextColor baseColor, TextColor plus, TextColor minus) {
         Map<Attribute, Acc> acc = new LinkedHashMap<>();
         for (Mod m : mods) {
-            Acc a = acc.computeIfAbsent(m.attribute(), _ -> new Acc());
+            Acc a = acc.computeIfAbsent(m.attribute(), ignored -> new Acc());
             if (m.base()) a.base = true;
             switch (m.op()) {
                 case ADD_NUMBER -> a.add += m.amount();
@@ -196,7 +192,7 @@ public final class VanillaRenderer {
         return Component.translatable("attribute.modifier." + kind + "." + op,
                 Component.text(LoreParser.number(value, 2, false, false)),
                 Component.translatable("attribute.name."
-                        + PlatformAdapters.current().attributeKey(attr).toString().replace(':', '.')));
+                        + PaperAdapters.current().registry().attributeKey(attr).toString().replace(':', '.')));
     }
 
     // ------------------------------------------------------------ 슬롯 이름

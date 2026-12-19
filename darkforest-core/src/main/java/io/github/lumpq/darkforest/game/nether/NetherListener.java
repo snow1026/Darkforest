@@ -1,9 +1,9 @@
 package io.github.lumpq.darkforest.game.nether;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.*;
 import org.bukkit.entity.EntityType;
@@ -39,7 +39,7 @@ public final class NetherListener implements Listener {
         boolean skipWater = cfg.getBoolean("nether-fire.skip-in-water", true);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
-            PlatformScheduler.runEntity(player, () -> {
+            Schedular.runEntity(player, () -> {
                 if (player.getWorld().getEnvironment() != World.Environment.NETHER) return;
                 if (player.getGameMode() != GameMode.SURVIVAL && player.getGameMode() != GameMode.ADVENTURE) return;
                 if (player.hasPotionEffect(PotionEffectType.FIRE_RESISTANCE)) {
@@ -83,10 +83,10 @@ public final class NetherListener implements Listener {
         int ticks = (int) Math.min(Integer.MAX_VALUE, dur.toSeconds() * 20L);
 
         var item = new ItemStack(mat, Math.max(1, s.getInt("amount", 1)));
-        PlatformItems.editMeta(item, PotionMeta.class, meta -> {
+        ItemUtil.editMeta(item, PotionMeta.class, meta -> {
             meta.addCustomEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, ticks, 0), true);
             meta.setColor(Color.ORANGE);
-            PlatformText.displayName(meta, MiniMessage.miniMessage().deserialize(
+            TextUtil.displayName(meta, MiniMessage.miniMessage().deserialize(
                     s.getString("name", "<!i><gold>워든의 화염 저항 포션")));
         });
         e.getDrops().add(item);

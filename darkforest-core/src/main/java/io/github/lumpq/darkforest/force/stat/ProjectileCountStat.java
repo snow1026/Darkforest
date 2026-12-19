@@ -4,7 +4,7 @@ import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.Binding;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceStat;
-import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.util.ItemUtil;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.*;
@@ -56,7 +56,7 @@ public final class ProjectileCountStat extends ForceStat {
             extra.setCritical(orig.isCritical());
             extra.setFireTicks(orig.getFireTicks());
             if (extra instanceof Trident et) {
-                PlatformItems.setTridentItem(et, new ItemStack(Material.TRIDENT));   // 충성 등으로 되돌아와 복제되는 것 방지
+                ItemUtil.setTridentItem(et, new ItemStack(Material.TRIDENT));   // 충성 등으로 되돌아와 복제되는 것 방지
             }
             ForceApiEngine.tagLaunch(extra, weapon, true);
         }

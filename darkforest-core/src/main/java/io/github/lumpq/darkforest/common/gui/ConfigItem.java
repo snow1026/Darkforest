@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.common.gui;
 
 import io.github.lumpq.darkforest.common.Common;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Material;
@@ -45,9 +45,9 @@ public record ConfigItem(Material material, String name, List<String> lore, bool
     /** 아이템 생성. blocks 는 lore 의 토큰 줄(<costs> 등)을 대체할 여러 줄, tokens 는 허용되는 토큰 이름들 */
     public ItemStack build(TagResolver res, Map<String, List<Component>> blocks, Set<String> tokens) {
         ItemStack it = new ItemStack(material);
-        PlatformItems.editMeta(it, meta -> {
-            if (name != null) PlatformText.displayName(meta, Common.mm(name, res));
-            if (!lore.isEmpty()) PlatformText.lore(meta, expand(lore, res, blocks, tokens));
+        ItemUtil.editMeta(it, meta -> {
+            if (name != null) TextUtil.displayName(meta, Common.mm(name, res));
+            if (!lore.isEmpty()) TextUtil.lore(meta, expand(lore, res, blocks, tokens));
             if (hideTooltip) hideTooltip(meta);
         });
         return it;
@@ -57,8 +57,7 @@ public record ConfigItem(Material material, String name, List<String> lore, bool
      * 일반 줄은 템플릿으로 파싱하고, 토큰 줄(<costs> 등)은 블록으로 확장 (내용이 없으면 그 줄을 지움).
      * 줄 전체가 &lt;이름&gt; 형태일 때만 토큰으로 취급합니다.
      */
-    public static List<Component> expand(List<String> lines, TagResolver res, Map<String, List<Component>> blocks,
-                                         Set<String> tokens) {
+    public static List<Component> expand(List<String> lines, TagResolver res, Map<String, List<Component>> blocks, Set<String> tokens) {
         List<Component> out = new ArrayList<>();
         for (String l : lines) {
             String t = l.trim();

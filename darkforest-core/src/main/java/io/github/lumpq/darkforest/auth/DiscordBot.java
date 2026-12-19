@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.auth;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
@@ -100,7 +100,7 @@ public final class DiscordBot extends ListenerAdapter {
             }
             // "!" 방식이면 빈 목록을 보내 이전에 만든 / 명령어를 지움
             guild.updateCommands().addCommands(commands).queue(
-                    _ -> plugin.getLogger().info("디스코드 봇 준비 완료 (" + guild.getName() + ")"),
+                    ignored -> plugin.getLogger().info("디스코드 봇 준비 완료 (" + guild.getName() + ")"),
                     error -> plugin.getLogger().severe("디스코드 명령어 등록 실패: " + error.getMessage()));
         } catch (IllegalArgumentException e) {
             plugin.getLogger().severe("auth.commands 의 명령어 이름이 잘못되었습니다: " + e.getMessage());
@@ -217,7 +217,7 @@ public final class DiscordBot extends ListenerAdapter {
     }
 
     private void async(Runnable task) {
-        if (plugin.isEnabled()) PlatformScheduler.runAsync(plugin, task);
+        if (plugin.isEnabled()) Schedular.runAsync(plugin, task);
     }
 
     private static String description(AuthSettings.Action action) {

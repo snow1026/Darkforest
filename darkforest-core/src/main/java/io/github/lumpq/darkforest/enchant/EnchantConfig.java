@@ -121,15 +121,13 @@ public final class EnchantConfig {
         // items
         ConfigurationSection is = sec(cfg, "items");
         List<String> inc = is.isList("include") ? is.getStringList("include") : List.of("*");
-        Items items = new Items(inc.stream().map(Patterns::glob).toList(),
-                is.getStringList("exclude").stream().map(Patterns::glob).toList());
+        Items items = new Items(inc.stream().map(Patterns::glob).toList(), is.getStringList("exclude").stream().map(Patterns::glob).toList());
 
         // count
         ConfigurationSection cs = sec(cfg, "count");
         int max = Math.max(1, cs.getInt("max", 5));
         int initial = Math.clamp(cs.getInt("initial", 1), 1, max);
-        Count count = new Count(initial, max, cs.getBoolean("fill-new-slot-immediately", false),
-                curve(sec(cs, "growth"), log));
+        Count count = new Count(initial, max, cs.getBoolean("fill-new-slot-immediately", false), curve(sec(cs, "growth"), log));
 
         // enchants
         ConfigurationSection es = sec(cfg, "enchants");
@@ -293,8 +291,7 @@ public final class EnchantConfig {
         return new LockGui(g.getString("title", "인챈트 고정"), Math.clamp(g.getInt("item-column", 4), 0, 8),
                 Math.clamp(g.getInt("books-per-row", 9), 1, 9), Math.clamp(g.getInt("max-rows", 6), 2, 6),
                 Math.max(0, g.getInt("click-cooldown-ticks", 4)), design(sec(g, "design"), "lock"), filler,
-                new Back(b.getBoolean("enabled", true), Math.clamp(b.getInt("column", 0), 0, 8),
-                        item(b, Material.ARROW, log, false)),
+                new Back(b.getBoolean("enabled", true), Math.clamp(b.getInt("column", 0), 0, 8), item(b, Material.ARROW, log, false)),
                 info(sec(g, "item-info"), List.of()),
                 item(bk.getConfigurationSection("free"), Material.ENCHANTED_BOOK, log, false),
                 item(bk.getConfigurationSection("locked"), Material.ENCHANTED_BOOK, log, false),

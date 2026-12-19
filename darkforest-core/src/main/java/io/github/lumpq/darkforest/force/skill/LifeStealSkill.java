@@ -4,7 +4,7 @@ import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
 import io.github.lumpq.darkforest.force.api.LaunchInfo;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.SoundCategory;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -64,7 +64,7 @@ public final class LifeStealSkill extends ForceSkill implements Listener {
         if (s.victim() == Victim.MOB && victim instanceof Player) return;
         if (s.requireOther() && !hasOtherSkill(e.getDamager(), attacker)) return;
 
-        int now = PlatformScheduler.currentTick();
+        int now = Schedular.currentTick();
         if (now < lastHeal.getOrDefault(attacker.getUniqueId(), 0)) return;
 
         double dealt = e.getFinalDamage();

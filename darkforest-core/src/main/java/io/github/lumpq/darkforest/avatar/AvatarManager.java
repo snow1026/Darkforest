@@ -1,13 +1,13 @@
 package io.github.lumpq.darkforest.avatar;
 
+import com.destroystokyo.paper.profile.PlayerProfile;
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import io.github.lumpq.darkforest.auth.AuthService;
 import io.github.lumpq.darkforest.auth.AuthUser;
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformMannequins;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.*;
@@ -17,7 +17,6 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.profile.PlayerProfile;
 import org.bukkit.profile.PlayerTextures;
 
 import java.net.URI;
@@ -54,7 +53,7 @@ public final class AvatarManager {
     /** 퇴장 시 다른 처리가 체력 보정을 없애기 전에 기록: {health, maxHealth} */
     private final Map<UUID, double[]> quitHealth = new java.util.concurrent.ConcurrentHashMap<>();
     private AvatarSettings settings;
-    private PlatformScheduler.TaskHandle task;
+    private Schedular.TaskHandle task;
 
     public AvatarManager(Darkforest plugin, AuthService auth) {
         this.plugin = plugin;
@@ -94,11 +93,11 @@ public final class AvatarManager {
         stopTask();
         despawnAll();
         // 서버 종료 시에는 플러그인이 먼저 꺼지므로 접속 중인 사람을 여기서 저장
-        for (Player player : Bukkit.getOnlinePlayers()) PlatformScheduler.runEntity(player, () -> recordQuit(player));
+        for (Player player : Bukkit.getOnlinePlayers()) Schedular.runEntity(player, () -> recordQuit(player));
     }
 
     private void startTask() {
-        task = PlatformScheduler.runGlobalTimer(plugin, this::watch, 1L, 10L);
+        task = Schedular.runGlobalTimer(plugin, this::watch, 1L, 10L);
     }
 
     private void stopTask() {
@@ -168,7 +167,7 @@ public final class AvatarManager {
     private void returnLooseItems(Player player) {
         List<ItemStack> loose = new ArrayList<>();
         ItemStack cursor = player.getItemOnCursor();
-        if (!PlatformItems.isEmpty(cursor)) {
+        if (!ItemUtil.isEmpty(cursor)) {
             loose.add(cursor.clone());
             player.setItemOnCursor(null);
         }
@@ -176,7 +175,7 @@ public final class AvatarManager {
         if (top instanceof org.bukkit.inventory.CraftingInventory crafting
                 && top.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
             ItemStack[] matrix = crafting.getMatrix();
-            for (ItemStack item : matrix) if (!PlatformItems.isEmpty(item)) loose.add(item.clone());
+            for (ItemStack item : matrix) if (!ItemUtil.isEmpty(item)) loose.add(item.clone());
             crafting.setMatrix(new ItemStack[matrix.length]);
         }
         for (ItemStack item : loose) {
@@ -202,13 +201,13 @@ public final class AvatarManager {
 
         World world = Bukkit.getWorld(data.world);
         if (settings.teleportToAvatar() && world != null && data.y >= world.getMinHeight()) {
-            PlatformText.teleport(player, new Location(world, data.x, data.y, data.z, data.yaw, 0));
+            TextUtil.teleport(player, new Location(world, data.x, data.y, data.z, data.yaw, 0));
         }
 
         if (data.dead && settings.killOnJoin()) {
             pendingKill.add(owner);
             player.saveData();
-            PlatformScheduler.runEntity(player, () -> {
+            Schedular.runEntity(player, () -> {
                 Player online = Bukkit.getPlayer(owner);
                 if (online == null || !pendingKill.remove(owner)) return;
                 // REJOIN 모드 + keepInventory 무시: 바닐라는 보관하므로 직접 드롭
@@ -227,7 +226,7 @@ public final class AvatarManager {
     }
 
     private static boolean keepInventoryRule(World world) {
-        GameRule<Boolean> keepInventory = PlatformAdapters.current().gameRule(
+        GameRule<Boolean> keepInventory = PaperAdapters.current().registry().gameRule(
                 "minecraft:keep_inventory", "KEEP_INVENTORY", "KEEP_INVENTORY", Boolean.class);
         return keepInventory != null && Boolean.TRUE.equals(world.getGameRuleValue(keepInventory));
     }
@@ -241,7 +240,7 @@ public final class AvatarManager {
     private void dropAll(Player player) {
         List<ItemStack> drops = new ArrayList<>();
         for (ItemStack item : player.getInventory().getContents()) {
-            if (!PlatformItems.isEmpty(item) && !item.containsEnchantment(Enchantment.VANISHING_CURSE)) {
+            if (!ItemUtil.isEmpty(item) && !item.containsEnchantment(Enchantment.VANISHING_CURSE)) {
                 drops.add(item.clone());
             }
         }
@@ -273,7 +272,7 @@ public final class AvatarManager {
         player.setHealth(first);
         if (first >= stored) return;
         // 장비/강화의 최대 체력 보정이 늦게 적용되는 경우 한 번 더
-        PlatformScheduler.runEntityLater(plugin, player, () -> {
+        Schedular.runEntityLater(plugin, player, () -> {
             if (player.isOnline() && !player.isDead() && player.getHealth() == first) {
                 player.setHealth(Math.min(stored, maxHealth(player)));
             }
@@ -285,7 +284,6 @@ public final class AvatarManager {
         for (AvatarData data : new ArrayList<>(records.values())) {
             World world = Bukkit.getWorld(data.world);
             if (world == null) continue;
-            Location location = new Location(world, data.x, data.y, data.z);
             Live entry = live.get(data.owner());
             Runnable update = () -> {
                 try {
@@ -298,9 +296,9 @@ public final class AvatarManager {
                 }
             };
             if (entry != null && entry.body != null) {
-                PlatformScheduler.runEntity(entry.body, update,
-                        () -> PlatformScheduler.runRegion(plugin, location, update));
-            } else PlatformScheduler.runRegion(plugin, location, update);
+                Schedular.runEntity(entry.body, update,
+                        () -> Schedular.runGlobal(plugin, update));
+            } else Schedular.runGlobal(plugin, update);
         }
     }
 
@@ -383,7 +381,7 @@ public final class AvatarManager {
     }
 
     private CompletableFuture<PlayerProfile> skinProfile(AvatarData data) {
-        return skinProfiles.computeIfAbsent(data.owner(), _ -> {
+        return skinProfiles.computeIfAbsent(data.owner(), ignored -> {
             PlayerProfile stored = savedSkinProfile(data);
             if (stored != null) return CompletableFuture.completedFuture(stored);
 
@@ -392,7 +390,7 @@ public final class AvatarManager {
             return profile.update().thenCompose(updated -> {
                 if (hasSkin(updated)) return CompletableFuture.completedFuture(updated);
                 String name = data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName;
-                return Bukkit.createPlayerProfile(name).update();
+                return Bukkit.createProfile(name).update().thenApply(playerProfile -> playerProfile);
             }).thenApply(updated -> hasSkin(updated) ? updated : null);
         });
     }
@@ -400,8 +398,7 @@ public final class AvatarManager {
     private static PlayerProfile savedSkinProfile(AvatarData data) {
         if (data.skinUrl == null || data.skinUrl.isBlank()) return null;
         try {
-            PlayerProfile profile = Bukkit.createPlayerProfile(data.owner(),
-                    data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName);
+            PlayerProfile profile = Bukkit.createProfile(data.owner(), data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName);
             PlayerTextures textures = profile.getTextures();
             PlayerTextures.SkinModel model;
             try {
@@ -426,11 +423,11 @@ public final class AvatarManager {
 
     private void configure(Mannequin body, AvatarData data, PlayerProfile profile) {
         mark(body, data.owner());
-        PlatformMannequins.setProfile(body, profile);
-        body.setPose(settings.pose());
+        PaperAdapters.current().avatar().setProfile(body, profile);
+        PaperAdapters.current().avatar().setPose(body, settings.pose().name());
         body.setImmovable(settings.immovable());
         body.setMainHand(data.leftHanded ? MainHand.LEFT : MainHand.RIGHT);
-        PlatformText.customName(body, Component.text(data.name));
+        TextUtil.customName(body, Component.text(data.name));
         body.setCustomNameVisible(settings.showName());
         body.setGravity(settings.gravity());
         body.setRotation(data.yaw, 0);
@@ -471,8 +468,8 @@ public final class AvatarManager {
         Live entry = live.remove(owner);
         if (entry == null) return;
         releaseTicket(entry);
-        entry.hitboxes.forEach(entity -> PlatformScheduler.runEntity(entity, entity::remove));
-        if (entry.body != null) PlatformScheduler.runEntity(entry.body, () -> {
+        entry.hitboxes.forEach(entity -> Schedular.runEntity(entity, entity::remove));
+        if (entry.body != null) Schedular.runEntity(entry.body, () -> {
             if (!entry.body.isDead()) entry.body.remove();
         });
     }
@@ -497,9 +494,7 @@ public final class AvatarManager {
         boolean shared = live.values().stream().anyMatch(o -> o != entry && o.ticketWorld == world
                 && o.chunkX == entry.chunkX && o.chunkZ == entry.chunkZ);
         if (!shared) {
-            Location location = new Location(world, entry.chunkX * 16 + 8, 0, entry.chunkZ * 16 + 8);
-            PlatformScheduler.runRegion(plugin, location,
-                    () -> world.removePluginChunkTicket(entry.chunkX, entry.chunkZ, plugin));
+            Schedular.runGlobal(plugin, () -> world.removePluginChunkTicket(entry.chunkX, entry.chunkZ, plugin));
         }
     }
 
@@ -528,7 +523,7 @@ public final class AvatarManager {
         if (skipsHitbox()) return;
         for (Location loc : hitboxLocations(data)) {
             World world = loc.getWorld();
-            PlatformScheduler.runRegion(plugin, loc, () -> {
+            Schedular.runGlobal(plugin, () -> {
                 if (!Objects.requireNonNull(world).isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
                 Entity box;
                 if (settings.slimeHitbox() && world.getDifficulty() != Difficulty.PEACEFUL) {
@@ -558,7 +553,7 @@ public final class AvatarManager {
         if (skipsHitbox()) return;
         List<Location> targets = hitboxLocations(data);
         if (entry.hitboxes.size() != targets.size() || entry.hitboxes.stream().anyMatch(e -> !e.isValid())) {
-            entry.hitboxes.forEach(entity -> PlatformScheduler.runEntity(entity, entity::remove));
+            entry.hitboxes.forEach(entity -> Schedular.runEntity(entity, entity::remove));
             entry.hitboxes.clear();
             spawnHitboxes(data, entry);
             return;
@@ -566,9 +561,9 @@ public final class AvatarManager {
         for (int i = 0; i < targets.size(); i++) {
             Entity hitbox = entry.hitboxes.get(i);
             Location target = targets.get(i);
-            PlatformScheduler.runEntity(hitbox, () -> {
+            Schedular.runEntity(hitbox, () -> {
                 if (hitbox.isValid() && hitbox.getLocation().distanceSquared(target) > 0.01) {
-                    PlatformText.teleport(hitbox, target);
+                    TextUtil.teleport(hitbox, target);
                 }
             });
         }
@@ -625,13 +620,13 @@ public final class AvatarManager {
         drops.forEach(item -> Objects.requireNonNull(loc.getWorld()).dropItemNaturally(loc, item));
 
         if (settings.deathBroadcast() != null && !settings.deathBroadcast().isEmpty()) {
-            PlatformText.broadcast(MiniMessage.miniMessage().deserialize(
+            TextUtil.broadcast(MiniMessage.miniMessage().deserialize(
                     settings.deathBroadcast().replace("{name}", data.name)));
         }
         Live entry = live.remove(owner);
         if (entry != null) {
             releaseTicket(entry);
-            entry.hitboxes.forEach(entity -> PlatformScheduler.runEntity(entity, entity::remove));
+            entry.hitboxes.forEach(entity -> Schedular.runEntity(entity, entity::remove));
         }
     }
 
@@ -644,12 +639,12 @@ public final class AvatarManager {
         ItemStack item = data.item(index);
         if (item == null) return;
         item.setAmount(item.getAmount() - 1);
-        data.stacks[index] = PlatformItems.isEmpty(item) ? null : item;
+        data.stacks[index] = ItemUtil.isEmpty(item) ? null : item;
         store.save(data);
         // 토템 처리가 끝난 다음 틱에 장비를 다시 맞춤
         Mannequin body = body(owner);
         if (body == null) return;
-        PlatformScheduler.runEntity(body, () -> {
+        Schedular.runEntity(body, () -> {
             if (body.isValid()) equip(body, data);
         });
     }
@@ -663,7 +658,7 @@ public final class AvatarManager {
         if (viewer.getOpenInventory().getTopInventory().getHolder() instanceof AvatarMenu) return;
         synchronized (entry) {
             if (entry.menu != null && !entry.menu.viewer.equals(viewer.getUniqueId())) {
-                PlatformText.actionBar(viewer, Component.text("다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
+                TextUtil.actionBar(viewer, Component.text("다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
                 return;
             }
             if (entry.menu == null) entry.menu = new AvatarMenu(data, settings, viewer.getUniqueId());
@@ -674,7 +669,7 @@ public final class AvatarManager {
     /** GUI 변경을 다음 틱에 저장하고 아바타 장비에 반영 */
     void scheduleSync(UUID owner, Player viewer) {
         if (!pendingSync.add(owner)) return;
-        PlatformScheduler.runEntityLater(plugin, viewer, () -> {
+        Schedular.runEntityLater(plugin, viewer, () -> {
             pendingSync.remove(owner);
             sync(owner, viewer);
         }, 1L);
@@ -688,7 +683,7 @@ public final class AvatarManager {
         entry.menu.copyTo(data);
         store.save(data);
         Mannequin body = entry.body;
-        if (body != null) PlatformScheduler.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
+        if (body != null) Schedular.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
     }
 
     void closeViewer(UUID owner, AvatarMenu menu, Player viewer) {
@@ -701,7 +696,7 @@ public final class AvatarManager {
             menu.closed = true;
             entry.menu = null;
             Mannequin body = entry.body;
-            if (body != null) PlatformScheduler.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
+            if (body != null) Schedular.runEntity(body, () -> { if (body.isValid()) equip(body, data); });
         }
         viewer.saveData();
     }
@@ -713,7 +708,7 @@ public final class AvatarManager {
         menu.closed = true;
         entry.menu = null;
         Player player = Bukkit.getPlayer(menu.viewer);
-        if (player != null) PlatformScheduler.runEntity(player, () -> {
+        if (player != null) Schedular.runEntity(player, () -> {
             AvatarData data = records.get(owner);
             if (data != null && player.getOpenInventory().getTopInventory().getHolder() == menu) {
                 menu.copyTo(data);
@@ -726,7 +721,7 @@ public final class AvatarManager {
 
     void saveViewer(Player viewer) {
         if (!plugin.isEnabled()) return;
-        PlatformScheduler.runEntity(viewer, () -> { if (viewer.isOnline()) viewer.saveData(); });
+        Schedular.runEntity(viewer, () -> { if (viewer.isOnline()) viewer.saveData(); });
     }
 
     private void closeFarViewers(Live entry) {
@@ -735,7 +730,7 @@ public final class AvatarManager {
         double limit = settings.maxDistance() * settings.maxDistance();
         AvatarMenu menu = entry.menu;
         Player viewer = Bukkit.getPlayer(menu.viewer);
-        if (viewer != null) PlatformScheduler.runEntity(viewer, () -> {
+        if (viewer != null) Schedular.runEntity(viewer, () -> {
             if (viewer.getOpenInventory().getTopInventory().getHolder() == menu
                     && (!Objects.equals(viewer.getWorld(), at.getWorld())
                     || viewer.getLocation().distanceSquared(at) > limit)) viewer.closeInventory();
@@ -743,7 +738,7 @@ public final class AvatarManager {
     }
 
     private static ItemStack copy(ItemStack item) {
-        return PlatformItems.isEmpty(item) ? null : item.clone();
+        return ItemUtil.isEmpty(item) ? null : item.clone();
     }
 
     private static double maxHealth(org.bukkit.entity.LivingEntity entity) {

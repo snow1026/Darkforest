@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.common;
 
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -83,28 +83,28 @@ public final class Feedback {
     // ------------------------------------------------------------ 재생
     public static void send(Player p, Msg m, TagResolver res, int level) {
         if (m == null) return;
-        if (m.chat() != null) PlatformText.send(p, Common.mm(m.chat(), res));
-        if (m.actionbar() != null) PlatformText.actionBar(p, Common.mm(m.actionbar(), res));
+        if (m.chat() != null) TextUtil.send(p, Common.mm(m.chat(), res));
+        if (m.actionbar() != null) TextUtil.actionBar(p, Common.mm(m.actionbar(), res));
         if (m.title() != null || m.subtitle() != null) {
-            PlatformText.showTitle(p,
+            TextUtil.showTitle(p,
                     m.title() != null ? Common.mm(m.title(), res) : Component.empty(),
                     m.subtitle() != null ? Common.mm(m.subtitle(), res) : Component.empty(), 10, 70, 20);
         }
         if (m.broadcast() != null && level >= m.broadcastMinLevel()) {
-            PlatformText.broadcast(Common.mm(m.broadcast(), res));
+            TextUtil.broadcast(Common.mm(m.broadcast(), res));
         }
     }
 
     public static void play(Player p, SoundCfg s) {
         if (s == null) return;
-        PlatformText.playSound(p, s.key(), s.volume(), s.pitch());
+        TextUtil.playSound(p, s.key(), s.volume(), s.pitch());
     }
 
     /** 파티클 표시 (위치는 common.yml effects.origin, 잘못된 이름이면 무시) */
     public static void effect(Player p, ParticleCfg pc, Location block) {
         if (pc == null || !CommonConfig.effectsEnabled()) return;
         try {
-            Particle particle = PlatformAdapters.current().particle(NamespacedKey.minecraft(pc.name()));
+            Particle particle = PaperAdapters.current().registry().particle(NamespacedKey.minecraft(pc.name()));
             if (particle == null) return;
             Location loc = CommonConfig.effectLocation(p, block);
             p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());

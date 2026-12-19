@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.game.ender;
 
 import io.github.lumpq.darkforest.Darkforest;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -90,14 +90,14 @@ public final class EndListener implements Listener {
         var cfg = plugin.getConfig();
         if (!cfg.getBoolean("end-fall.enabled", true)) return;
 
-        PlatformScheduler.runEntity(p, () -> {
+        Schedular.runEntity(p, () -> {
             if (!p.isOnline() || isNotEnd(p.getWorld())) return;
             double max = p.getWorld().getMaxHeight() - 1;
             double y = Math.min(cfg.getDouble("end-fall.height", 200), max);
             Location loc = p.getLocation();
             if (y <= loc.getY()) return;
             loc.setY(y);
-            PlatformText.teleport(p, loc);
+            TextUtil.teleport(p, loc);
             p.setFallDistance(0f);
             falling.put(p.getUniqueId(), System.currentTimeMillis() + 60_000L);
         });
@@ -148,20 +148,20 @@ public final class EndListener implements Listener {
         Location fallbackSpawn = Bukkit.getWorlds().getFirst().getSpawnLocation();
 
         for (Player player : Bukkit.getOnlinePlayers()) {
-            PlatformScheduler.runEntity(player, () -> {
+            Schedular.runEntity(player, () -> {
                 World world = player.getWorld();
                 if (isNotEnd(world) || player.hasPermission("enderedit.bypass")) return;
                 if (!open && kick) {
                     Location destination = player.getRespawnLocation();
                     if (destination == null) destination = fallbackSpawn;
-                    PlatformText.teleport(player, destination);
+                    TextUtil.teleport(player, destination);
                     plugin.send(player, "kicked-out");
                     return;
                 }
                 if (!cityAllowed) {
                     Location location = player.getLocation();
                     if (Math.hypot(location.getX(), location.getZ()) > radius) {
-                        PlatformText.teleport(player, world.getSpawnLocation());
+                        TextUtil.teleport(player, world.getSpawnLocation());
                         plugin.send(player, "outer-island-denied");
                     }
                 }

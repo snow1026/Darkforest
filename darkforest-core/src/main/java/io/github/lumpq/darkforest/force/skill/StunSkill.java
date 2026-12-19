@@ -3,7 +3,7 @@ package io.github.lumpq.darkforest.force.skill;
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.AttributeStat;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
@@ -64,17 +64,17 @@ public final class StunSkill extends ForceSkill implements Listener {
     }
 
     private void stun(LivingEntity victim, int ticks) {
-        int end = PlatformScheduler.currentTick() + ticks;
+        int end = Schedular.currentTick() + ticks;
         until.merge(victim.getUniqueId(), end, Math::max);
         modify(victim, -1.0);
-        PlatformScheduler.runEntityLater(owner(), victim, () -> release(victim, false), ticks + 1L);
+        Schedular.runEntityLater(owner(), victim, () -> release(victim, false), ticks + 1L);
     }
 
     private void release(LivingEntity victim, boolean force) {
         UUID id = victim.getUniqueId();
         Integer end = until.get(id);
         if (end == null) return;
-        if (!force && PlatformScheduler.currentTick() < end) return;   // 더 늦게 끝나는 기절이 있으면 그 쪽에서 해제
+        if (!force && Schedular.currentTick() < end) return;   // 더 늦게 끝나는 기절이 있으면 그 쪽에서 해제
         until.remove(id);
         modify(victim, 0);
     }

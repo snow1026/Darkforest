@@ -1,11 +1,9 @@
 package io.github.lumpq.darkforest.common.cost;
 
 import io.github.lumpq.darkforest.common.Common;
-import io.github.lumpq.darkforest.common.cost.CostItems.Def;
-import io.github.lumpq.darkforest.common.cost.CostItems.MatchPart;
 import io.github.lumpq.darkforest.pack.Pack;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -111,15 +109,15 @@ public final class CustomItems implements CostItems {
                 }
                 case CUSTOM_MODEL_DATA -> {
                     if (!def.modelData().isEmpty() || !def.modelStrings().isEmpty()) {
-                        if (meta == null || !(PlatformItems.matchesCustomModelData(meta, def.modelData(), def.modelStrings())
-                                || (!PlatformItems.supportsCustomModelDataComponent() && marked(def, meta)))) return false;
+                        if (meta == null || !(ItemUtil.matchesCustomModelData(meta, def.modelData(), def.modelStrings())
+                                || (!ItemUtil.supportsCustomModelDataComponent() && marked(def, meta)))) return false;
                     }
                 }
                 case ITEM_MODEL -> {
                     if (def.itemModel() != null) {
-                        if (meta == null || !((PlatformItems.supportsItemModel()
-                                && PlatformItems.hasItemModel(meta) && def.itemModel().equals(PlatformItems.itemModel(meta)))
-                                || (!PlatformItems.supportsItemModel() && marked(def, meta)))) return false;
+                        if (meta == null || !((ItemUtil.supportsItemModel()
+                                && ItemUtil.hasItemModel(meta) && def.itemModel().equals(ItemUtil.itemModel(meta)))
+                                || (!ItemUtil.supportsItemModel() && marked(def, meta)))) return false;
                     }
                 }
                 case MARKER -> {
@@ -131,7 +129,7 @@ public final class CustomItems implements CostItems {
                     if (def.name() == null) break;
                     if (meta == null || !meta.hasDisplayName()) return false;
                     String want = PLAIN.serialize(Common.mm(def.name()));
-                    Component name = PlatformText.displayName(meta);
+                    Component name = TextUtil.displayName(meta);
                     if (name != null && !want.equals(PLAIN.serialize(name))) return false;
                 }
                 case PDC -> {
@@ -198,14 +196,14 @@ public final class CustomItems implements CostItems {
     // ------------------------------------------------------------ 생성
     public static ItemStack create(Def def, int amount) {
         ItemStack it = new ItemStack(def.material(), Math.max(1, amount));
-        PlatformItems.editMeta(it, meta -> {
-            if (def.name() != null) PlatformText.displayName(meta, Common.mm(def.name()));
-            if (!def.lore().isEmpty()) PlatformText.lore(meta, def.lore().stream().map(Common::mm).toList());
+        ItemUtil.editMeta(it, meta -> {
+            if (def.name() != null) TextUtil.displayName(meta, Common.mm(def.name()));
+            if (!def.lore().isEmpty()) TextUtil.lore(meta, def.lore().stream().map(Common::mm).toList());
             if (!def.modelData().isEmpty() || !def.modelStrings().isEmpty()) {
-                PlatformItems.setCustomModelData(meta, def.modelData(), def.modelStrings());
+                ItemUtil.setCustomModelData(meta, def.modelData(), def.modelStrings());
             }
-            if (def.itemModel() != null) PlatformItems.setItemModel(meta, def.itemModel());
-            if (def.glow()) PlatformItems.setGlintOverride(meta, true);
+            if (def.itemModel() != null) ItemUtil.setItemModel(meta, def.itemModel());
+            if (def.glow()) ItemUtil.setGlintOverride(meta, true);
             PersistentDataContainer pdc = meta.getPersistentDataContainer();
             pdc.set(Common.key("custom_item"), PersistentDataType.STRING, def.id());
             for (Map.Entry<NamespacedKey, String> en : def.pdc().entrySet()) {

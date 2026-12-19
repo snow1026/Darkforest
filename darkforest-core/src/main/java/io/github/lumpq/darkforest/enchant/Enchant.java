@@ -3,10 +3,10 @@ package io.github.lumpq.darkforest.enchant;
 import io.github.lumpq.darkforest.common.Common;
 import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.Feedback;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import io.github.lumpq.darkforest.enchant.cost.EnchantCostConfig;
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -77,17 +77,17 @@ public final class Enchant {
 
     // ------------------------------------------------------------ 인챈트 조회
     private static Iterable<Enchantment> enchantments() {
-        return PlatformAdapters.current().enchantments();
+        return PaperAdapters.current().enchant().enchantments();
     }
 
     public static String keyOf(Enchantment e) {
-        NamespacedKey k = PlatformAdapters.current().enchantmentKey(e);
+        NamespacedKey k = PaperAdapters.current().enchant().key(e);
         return k.toString();
     }
 
     public static Enchantment enchantmentOf(String key) {
         NamespacedKey k = NamespacedKey.fromString(EnchantConfig.normalizeKey(key));
-        return k == null ? null : PlatformAdapters.current().enchantment(k);
+        return k == null ? null : PaperAdapters.current().enchant().enchantment(k);
     }
 
     public static boolean isCurse(String key) { return cfg.curses().isCurse(key); }
@@ -97,7 +97,7 @@ public final class Enchant {
         if (item == null || item.getType().isAir() || !cfg.items().matches(item.getType())) return false;
         for (Enchantment e : enchantments()) {
             String k = keyOf(e);
-            if (cfg.rule(k).enabled() && e.canEnchantItem(item)) return true;
+            if (cfg.rule(k).enabled() && PaperAdapters.current().enchant().canEnchantItem(e, item)) return true;
         }
         return false;
     }
@@ -135,7 +135,7 @@ public final class Enchant {
             sb.append(l.key()).append('|').append(l.level()).append('|').append(l.permanent() ? 'P' : 'U');
         }
         List<Component> block = loreBlock(item, st);
-        PlatformItems.editMeta(item, meta -> {
+        ItemUtil.editMeta(item, meta -> {
             var pdc = meta.getPersistentDataContainer();
             pdc.set(CAP_KEY, PersistentDataType.INTEGER, st.capacity());
             pdc.set(ROLLS_KEY, PersistentDataType.INTEGER, st.rolls());
@@ -143,7 +143,7 @@ public final class Enchant {
             else pdc.set(LOCKS_KEY, PersistentDataType.STRING, sb.toString());
 
             String old = pdc.get(LINE_KEY, PersistentDataType.STRING);
-            List<Component> lore = meta.hasLore() ? new ArrayList<>(PlatformText.lore(meta)) : new ArrayList<>();
+            List<Component> lore = meta.hasLore() ? new ArrayList<>(TextUtil.lore(meta)) : new ArrayList<>();
             if (old != null && !old.isEmpty()) removeBlock(lore, old);
             if (block.isEmpty()) {
                 pdc.remove(LINE_KEY);
@@ -151,20 +151,20 @@ public final class Enchant {
                 pdc.set(LINE_KEY, PersistentDataType.STRING, joinPlain(block));
                 if (cfg.itemLore().top()) lore.addAll(0, block); else lore.addAll(block);
             }
-            PlatformText.lore(meta, lore.isEmpty() ? null : lore);
+            TextUtil.lore(meta, lore.isEmpty() ? null : lore);
         });
     }
 
     /** 상태/lore 를 모두 지우고 인챈트도 제거 (관리자용 초기화) */
     public static void clear(ItemStack item) {
         for (Enchantment e : new ArrayList<>(item.getEnchantments().keySet())) item.removeEnchantment(e);
-        PlatformItems.editMeta(item, meta -> {
+        ItemUtil.editMeta(item, meta -> {
             var pdc = meta.getPersistentDataContainer();
             String old = pdc.get(LINE_KEY, PersistentDataType.STRING);
             if (old != null && !old.isEmpty() && meta.hasLore()) {
-                List<Component> lore = new ArrayList<>(PlatformText.lore(meta));
+                List<Component> lore = new ArrayList<>(TextUtil.lore(meta));
                 removeBlock(lore, old);
-                PlatformText.lore(meta, lore.isEmpty() ? null : lore);
+                TextUtil.lore(meta, lore.isEmpty() ? null : lore);
             }
             pdc.remove(CAP_KEY);
             pdc.remove(ROLLS_KEY);
@@ -238,8 +238,7 @@ public final class Enchant {
             List<Enchantment> pool = new ArrayList<>();
             for (Enchantment e : enchantments()) {
                 String k = keyOf(e);
-                if (c.curses().isCurse(k) && c.rule(k).enabled() && e.canEnchantItem(item)
-                        && item.getEnchantmentLevel(e) == 0) pool.add(e);
+                if (c.curses().isCurse(k) && c.rule(k).enabled() && e.canEnchantItem(item) && item.getEnchantmentLevel(e) == 0) pool.add(e);
             }
             Collections.shuffle(pool, rnd);
             for (Enchantment e : pool) {
@@ -391,8 +390,7 @@ public final class Enchant {
     public static List<Component> enchantLines(ItemStack item, State st) {
         List<Component> out = new ArrayList<>();
         List<Map.Entry<Enchantment, Integer>> list = new ArrayList<>(item.getEnchantments().entrySet());
-        list.sort(Comparator.comparing((Map.Entry<Enchantment, Integer> en) -> isCurse(keyOf(en.getKey())))
-                .thenComparing(en -> keyOf(en.getKey())));
+        list.sort(Comparator.comparing((Map.Entry<Enchantment, Integer> en) -> isCurse(keyOf(en.getKey()))).thenComparing(en -> keyOf(en.getKey())));
         for (Map.Entry<Enchantment, Integer> en : list) {
             Lock l = st.locks().get(keyOf(en.getKey()));
             Component line = enchantLine(en.getKey(), en.getValue());
@@ -464,7 +462,7 @@ public final class Enchant {
     public static TagResolver placeholders(Player p, ItemStack item, State st, TagResolver... extra) {
         List<TagResolver> l = new ArrayList<>();
         l.add(Placeholder.unparsed("player", p.getName()));
-        l.add(item != null ? Placeholder.component("item", PlatformText.effectiveName(item)) : Placeholder.unparsed("item", ""));
+        l.add(item != null ? Placeholder.component("item", TextUtil.effectiveName(item)) : Placeholder.unparsed("item", ""));
         l.add(Placeholder.unparsed("capacity", String.valueOf(st == null ? cfg.count().initial() : st.capacity())));
         l.add(Placeholder.unparsed("max", String.valueOf(cfg.count().max())));
         l.add(Placeholder.unparsed("rolls", String.valueOf(st == null ? 0 : st.rolls())));

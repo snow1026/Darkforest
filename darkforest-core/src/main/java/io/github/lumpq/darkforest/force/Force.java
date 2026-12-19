@@ -4,10 +4,10 @@ import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.Feedback;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
 import io.github.lumpq.darkforest.force.lore.LoreRenderer;
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -151,11 +151,11 @@ public final class Force {
                 : List.of(levelLine(lv, max));
         final boolean hide = lv > 0 && hideVanillaAttributes();
 
-        PlatformItems.editMeta(item, meta -> {
+        ItemUtil.editMeta(item, meta -> {
             var pdc = meta.getPersistentDataContainer();
             String old = pdc.get(LINE_KEY, PersistentDataType.STRING);
 
-            List<Component> lore = meta.hasLore() ? new ArrayList<>(PlatformText.lore(meta)) : new ArrayList<>();
+            List<Component> lore = meta.hasLore() ? new ArrayList<>(TextUtil.lore(meta)) : new ArrayList<>();
             if (old != null && !old.isEmpty()) removeBlock(lore, old);
 
             if (lv <= 0) {
@@ -168,7 +168,7 @@ public final class Force {
                 pdc.set(HASH_KEY, PersistentDataType.INTEGER, fingerprint(block, hide));
                 if (cfg.lore().top()) lore.addAll(0, block); else lore.addAll(block);
             }
-            PlatformText.lore(meta, lore.isEmpty() ? null : lore);
+            TextUtil.lore(meta, lore.isEmpty() ? null : lore);
 
             // minecraft 표시 모드: 바닐라 속성 툴팁은 우리가 대신 그리므로 숨김 (우리가 붙인 플래그만 되돌림)
             if (hide) {
@@ -269,15 +269,15 @@ public final class Force {
         Component baseName = CommonConfig.itemName(item);
         if (lg.renameOn()) {
             TagResolver res = placeholders(p, item, level, level - 1, max, null);
-            PlatformItems.editMeta(item, m -> PlatformText.displayName(m, mm(lg.renameText(), res)));
+            ItemUtil.editMeta(item, m -> TextUtil.displayName(m, mm(lg.renameText(), res)));
         }
         if (lg.broadcastOn()) {
             TagResolver res = TagResolver.resolver(placeholders(p, item, level, level - 1, max, null),
                     Placeholder.component("base", baseName));
-            PlatformText.broadcast(mm(lg.broadcastText(), res));
+            TextUtil.broadcast(mm(lg.broadcastText(), res));
             ForceConfig.SoundCfg s = lg.broadcastSound();
             if (s != null) {
-                PlatformText.broadcastSound(s.key(), s.volume(), s.pitch());
+                TextUtil.broadcastSound(s.key(), s.volume(), s.pitch());
             }
         }
         if (lg.lightning() && CommonConfig.effectsEnabled()) {
@@ -349,10 +349,10 @@ public final class Force {
     public static void send(Player p, String key, TagResolver res, int level) {
         ForceConfig.Msg m = cfg.messages().get(key);
         if (m == null) return;
-        if (m.chat() != null) PlatformText.send(p, mm(m.chat(), res));
-        if (m.actionbar() != null) PlatformText.actionBar(p, mm(m.actionbar(), res));
+        if (m.chat() != null) TextUtil.send(p, mm(m.chat(), res));
+        if (m.actionbar() != null) TextUtil.actionBar(p, mm(m.actionbar(), res));
         if (m.title() != null || m.subtitle() != null) {
-            PlatformText.showTitle(p,
+            TextUtil.showTitle(p,
                     m.title() != null ? mm(m.title(), res) : Component.empty(),
                     m.subtitle() != null ? mm(m.subtitle(), res) : Component.empty(), 10, 70, 20);
         }
@@ -360,7 +360,7 @@ public final class Force {
         ForceConfig.Msg b = m;
         if (m.broadcast() == null && key.equals("destroy-guaranteed")) b = cfg.messages().get("destroy");
         if (b != null && b.broadcast() != null && level >= b.broadcastMinLevel()) {
-            PlatformText.broadcast(mm(b.broadcast(), res));
+            TextUtil.broadcast(mm(b.broadcast(), res));
         }
     }
 
@@ -371,7 +371,7 @@ public final class Force {
         }
         ForceConfig.SoundCfg s = cfg.sounds().get(key);
         if (s == null) return;
-        PlatformText.playSound(p, s.key(), s.volume(), s.pitch());
+        TextUtil.playSound(p, s.key(), s.volume(), s.pitch());
     }
 
     /** force.yml effects 의 파티클을 표시 (위치는 common.yml effects.origin, 잘못된 이름이면 무시) */
@@ -380,7 +380,7 @@ public final class Force {
         ForceConfig.ParticleCfg pc = cfg.effects().get(key);
         if (pc == null) return;
         try {
-            Particle particle = PlatformAdapters.current().particle(NamespacedKey.minecraft(pc.name()));
+            Particle particle = PaperAdapters.current().registry().particle(NamespacedKey.minecraft(pc.name()));
             if (particle == null) return;
             Location loc = CommonConfig.effectLocation(p, block);
             p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());
@@ -397,7 +397,7 @@ public final class Force {
 
         File file = new File(plugin.getDataFolder(), LOG_FILE);
 
-        PlatformScheduler.runAsync(plugin, () -> {
+        Schedular.runAsync(plugin, () -> {
             try {
                 File parent = file.getParentFile();
                 if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {

@@ -11,7 +11,7 @@ import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.game.ender.EndCommand;
 import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.pack.PackCommand;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
@@ -36,8 +36,7 @@ import java.util.Locale;
  */
 public final class DarkforestCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("reload", "force", "enchant", "pack", "end", "auth");
-    private static final List<String> RELOAD_TARGETS =
-            List.of("all", "force", "enchant", "pack", "end", "auth", "avatar", "gamerule");
+    private static final List<String> RELOAD_TARGETS = List.of("all", "force", "enchant", "pack", "end", "auth", "avatar", "gamerule");
 
     private final Darkforest plugin;
     private final ForceCommand force;
@@ -57,8 +56,7 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
     }
 
     @Override
-    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label,
-                             @NotNull String @NotNull [] args) {
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label, @NotNull String @NotNull [] args) {
         String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
         String[] rest = args.length > 0 ? Arrays.copyOfRange(args, 1, args.length) : args;
 
@@ -69,7 +67,7 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
             case "pack" -> pack.handle(sender, label, rest);
             case "end" -> end.handle(sender, label, rest);
             case "auth" -> auth.handle(sender, label + " auth", rest);
-            default -> PlatformText.send(sender, Component.text(
+            default -> TextUtil.send(sender, Component.text(
                     "사용법: /" + label + " <" + String.join("|", SUBS) + ">", NamedTextColor.GRAY));
         }
         return true;
@@ -77,12 +75,12 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
 
     private void reload(CommandSender sender, String label, String[] args) {
         if (!sender.hasPermission("darkforest.admin")) {
-            PlatformText.send(sender, Component.text("권한이 없습니다.", NamedTextColor.RED));
+            TextUtil.send(sender, Component.text("권한이 없습니다.", NamedTextColor.RED));
             return;
         }
         String target = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "all";
         if (!RELOAD_TARGETS.contains(target)) {
-            PlatformText.send(sender, Component.text("사용법: /" + label + " reload [" + String.join("|", RELOAD_TARGETS) + "]",
+            TextUtil.send(sender, Component.text("사용법: /" + label + " reload [" + String.join("|", RELOAD_TARGETS) + "]",
                     NamedTextColor.GRAY));
             return;
         }
@@ -116,15 +114,14 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
             if (all || target.equals("gamerule")) {
                 plugin.gameRules.reload(); // 게임룰 다시 적용
             }
-            PlatformText.send(sender, Component.text("설정을 다시 불러왔습니다. (" + target + ")", NamedTextColor.GREEN));
+            TextUtil.send(sender, Component.text("설정을 다시 불러왔습니다. (" + target + ")", NamedTextColor.GREEN));
         } catch (Exception e) {
-            PlatformText.send(sender, Component.text("설정 로드 실패: " + e.getMessage(), NamedTextColor.RED));
+            TextUtil.send(sender, Component.text("설정 로드 실패: " + e.getMessage(), NamedTextColor.RED));
         }
     }
 
     @Override
-    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command cmd,
-                                      @NotNull String alias, @NotNull String @NotNull [] args) {
+    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String alias, @NotNull String @NotNull [] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 0) return out;
         String first = args[0].toLowerCase(Locale.ROOT);

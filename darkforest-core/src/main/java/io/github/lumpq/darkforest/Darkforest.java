@@ -29,11 +29,12 @@ import io.github.lumpq.darkforest.force.stat.ProjectileCountStat;
 import io.github.lumpq.darkforest.game.GameRuleModule;
 import io.github.lumpq.darkforest.game.ender.*;
 import io.github.lumpq.darkforest.game.nether.NetherListener;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import io.github.lumpq.darkforest.pack.Pack;
 import io.github.lumpq.darkforest.pack.PackCommand;
 import io.github.lumpq.darkforest.pack.PackListener;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
@@ -42,9 +43,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public class Darkforest extends JavaPlugin {
     private StatTicker ticker;
-    private PlatformScheduler.TaskHandle endTask;
-    private PlatformScheduler.TaskHandle netherTask;
-    private PlatformScheduler.TaskHandle onlineNamesTask;
+    private Schedular.TaskHandle endTask;
+    private Schedular.TaskHandle netherTask;
+    private Schedular.TaskHandle onlineNamesTask;
 
     public EndAccess access;
     public EndListener endListener;
@@ -57,9 +58,10 @@ public class Darkforest extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        PlatformScheduler.initialize(this);
-        PlatformScheduler.refreshOnlineNames();
-        onlineNamesTask = PlatformScheduler.runGlobalTimer(this, PlatformScheduler::refreshOnlineNames, 1L, 20L);
+        PaperAdapters.initialize(getClass().getClassLoader());
+        Schedular.initialize(this);
+        Schedular.refreshOnlineNames();
+        onlineNamesTask = Schedular.runGlobalTimer(this, Schedular::refreshOnlineNames, 1L, 20L);
         darkforest = this;
         Common.init(this);     // 강화/랜덤 인챈트 공용 도구
 
@@ -93,7 +95,7 @@ public class Darkforest extends JavaPlugin {
         pm.registerEvents(new JoinListener(this), this);
         ticker = new StatTicker();
         pm.registerEvents(ticker, this);
-        PlatformScheduler.runGlobalTimer(this, ticker, 1L, Force.config().statTickInterval());
+        Schedular.runGlobalTimer(this, ticker, 1L, Force.config().statTickInterval());
 
         access = new EndAccess(this);
         endListener = new EndListener(this, access);
@@ -130,12 +132,12 @@ public class Darkforest extends JavaPlugin {
             df.setTabCompleter(root);
         }
 
-        PlatformScheduler.runGlobal(this, () -> Force.reloadCosts(true));
+        Schedular.runGlobal(this, () -> Force.reloadCosts(true));
 
         startTasks();
 
         // 외부 플러그인이 비용 종류/효과를 등록한 뒤(서버 시작 완료 후) costs.yml 을 한 번 더 읽어 경고를 확인
-        PlatformScheduler.runGlobal(this, () -> Force.reloadCosts(true));
+        Schedular.runGlobal(this, () -> Force.reloadCosts(true));
 
         getLogger().info("능력치 " + ForceApiEngine.stats().size() + "개, 특수 능력 " + ForceApiEngine.skills().size() + "개, 비용 종류 " + ForceApiEngine.costTypes().size() + "개 등록");
     }
@@ -191,13 +193,13 @@ public class Darkforest extends JavaPlugin {
     public void startTasks() {
         stopTasks();
         // 1초마다: 엔드 폐쇄 판정 / 플레이어 퇴장·구역 제한 / 드래곤 스킬
-        endTask = PlatformScheduler.runGlobalTimer(this, () -> {
+        endTask = Schedular.runGlobalTimer(this, () -> {
             access.tick();
             endListener.tick();
             skills.tick();
         }, 20L, 20L);
         long n = Math.max(1L, getConfig().getLong("nether-fire.check-interval-ticks", 20L));
-        netherTask = PlatformScheduler.runGlobalTimer(this, netherListener::tick, n, n);
+        netherTask = Schedular.runGlobalTimer(this, netherListener::tick, n, n);
     }
 
     private void stopTasks() {
@@ -209,6 +211,6 @@ public class Darkforest extends JavaPlugin {
         String body = getConfig().getString("messages." + key, "");
         if (body.isBlank()) return;
         String prefix = getConfig().getString("messages.prefix", "");
-        PlatformText.send(to, MiniMessage.miniMessage().deserialize(prefix + body, resolvers));
+        TextUtil.send(to, MiniMessage.miniMessage().deserialize(prefix + body, resolvers));
     }
 }

@@ -1,7 +1,10 @@
 package io.github.lumpq.darkforest.pack;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import io.github.lumpq.darkforest.pack.adapter.PackFormatAdapter;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -11,10 +14,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 import java.util.zip.Deflater;
@@ -100,23 +100,31 @@ public final class PackBuilder {
     private static JsonObject mcmeta(PackConfig cfg) {
         JsonObject pack = new JsonObject();
         pack.addProperty("description", cfg.description);
-        boolean range = cfg.minFormat > 0 && cfg.maxFormat > 0;
-        if (cfg.mcmetaLegacy) {
-            pack.addProperty("pack_format", cfg.packFormat);
+        boolean range = cfg.minFormat != null && cfg.maxFormat != null;
+        if (cfg.mcmetaLegacy && !cfg.modernMetadata) {
+            pack.addProperty("pack_format", Objects.requireNonNull(cfg.minFormat).major());
             if (range) {
                 JsonObject supported = new JsonObject();
-                supported.addProperty("min_inclusive", cfg.minFormat);
-                supported.addProperty("max_inclusive", cfg.maxFormat);
+                supported.add("min_inclusive", formatJson(cfg.minFormat));
+                supported.add("max_inclusive", formatJson(cfg.maxFormat));
                 pack.add("supported_formats", supported);
             }
         }
         if (cfg.mcmetaModern && range) {
-            pack.addProperty("min_format", cfg.minFormat);
-            pack.addProperty("max_format", cfg.maxFormat);
+            pack.add("min_format", formatJson(cfg.minFormat));
+            pack.add("max_format", formatJson(cfg.maxFormat));
         }
         JsonObject root = new JsonObject();
         root.add("pack", pack);
         return root;
+    }
+
+    static JsonElement formatJson(PackFormatAdapter.Format format) {
+        if (format.minor() == null) return new JsonPrimitive(format.major());
+        JsonArray value = new JsonArray();
+        value.add(format.major());
+        value.add(format.minor());
+        return value;
     }
 
     /** 폴더 안의 모든 파일 (숨김 파일 제외). rel = 확장자를 뺀 상대 경로 */

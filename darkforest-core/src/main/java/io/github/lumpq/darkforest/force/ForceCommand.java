@@ -8,8 +8,8 @@ import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
 import io.github.lumpq.darkforest.force.api.ForceStat;
 import io.github.lumpq.darkforest.force.lore.LoreParser;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -46,9 +46,9 @@ public final class ForceCommand {
             case "settings" -> SettingsCommand.handle(sender, "force", Arrays.copyOfRange(args, 1, args.length));
             case "open" -> {
                 if (!(sender instanceof Player p)) {
-                    PlatformText.send(sender, Component.text("플레이어만 사용할 수 있습니다.", NamedTextColor.RED));
+                    TextUtil.send(sender, Component.text("플레이어만 사용할 수 있습니다.", NamedTextColor.RED));
                 } else if (!p.hasPermission("darkforest.use")) {
-                    PlatformText.send(p, Component.text("권한이 없습니다.", NamedTextColor.RED));
+                    TextUtil.send(p, Component.text("권한이 없습니다.", NamedTextColor.RED));
                 } else {
                     gui.tryOpen(p);
                 }
@@ -64,7 +64,7 @@ public final class ForceCommand {
                 ItemStack hand = p.getInventory().getItemInMainHand();
                 boolean changed = Force.refresh(hand);
                 if (changed) p.getInventory().setItemInMainHand(hand);
-                PlatformText.send(sender, Component.text(changed ? "lore 를 갱신했습니다." : "갱신할 내용이 없습니다.", NamedTextColor.GRAY));
+                TextUtil.send(sender, Component.text(changed ? "lore 를 갱신했습니다." : "갱신할 내용이 없습니다.", NamedTextColor.GRAY));
             }
             case "setlevel" -> {
                 if (denied(sender)) return;
@@ -72,26 +72,26 @@ public final class ForceCommand {
                 if (p == null) return;
                 ItemStack hand = p.getInventory().getItemInMainHand();
                 if (!Force.isEnhanceable(hand)) {
-                    PlatformText.send(sender, Component.text("강화할 수 없는 아이템입니다.", NamedTextColor.RED));
+                    TextUtil.send(sender, Component.text("강화할 수 없는 아이템입니다.", NamedTextColor.RED));
                     return;
                 }
                 int level;
                 try {
                     level = Integer.parseInt(args.length > 1 ? args[1] : "");
                 } catch (NumberFormatException e) {
-                    PlatformText.send(sender, Component.text(usage(label, "setlevel <단계>"), NamedTextColor.GRAY));
+                    TextUtil.send(sender, Component.text(usage(label, "setlevel <단계>"), NamedTextColor.GRAY));
                     return;
                 }
                 Force.setLevel(hand, level);
                 p.getInventory().setItemInMainHand(hand);
-                PlatformText.send(sender, Component.text("강화 단계를 " + Force.getLevel(hand) + "(으)로 설정했습니다.", NamedTextColor.GREEN));
+                TextUtil.send(sender, Component.text("강화 단계를 " + Force.getLevel(hand) + "(으)로 설정했습니다.", NamedTextColor.GREEN));
             }
             case "info" -> {
                 if (denied(sender)) return;
                 Player p = player(sender);
                 if (p != null) info(p);
             }
-            default -> PlatformText.send(sender, Component.text(
+            default -> TextUtil.send(sender, Component.text(
                     usage(label, "<" + String.join("|", SUBS) + ">"), NamedTextColor.GRAY));
         }
     }
@@ -100,11 +100,11 @@ public final class ForceCommand {
         ItemStack hand = p.getInventory().getItemInMainHand();
         ForceConfig.Rule rule = Force.ruleOf(hand);
         if (rule == null) {
-            PlatformText.send(p, Component.text("강화할 수 없는 아이템입니다.", NamedTextColor.RED));
+            TextUtil.send(p, Component.text("강화할 수 없는 아이템입니다.", NamedTextColor.RED));
             return;
         }
         int lv = Force.getLevel(hand);
-        PlatformText.send(p, Component.text("[" + hand.getType() + "] 그룹 " + rule.name() + " · " + lv + "/" + rule.maxLevel() + "강",
+        TextUtil.send(p, Component.text("[" + hand.getType() + "] 그룹 " + rule.name() + " · " + lv + "/" + rule.maxLevel() + "강",
                 NamedTextColor.YELLOW));
 
         List<String> stats = new ArrayList<>();
@@ -116,12 +116,12 @@ public final class ForceCommand {
         for (ForceSkill s : ForceApiEngine.skills()) {
             if (s.active(ForceApiEngine.toApiRule(rule), lv) != null) skills.add(s.id());
         }
-        PlatformText.send(p, Component.text("능력치: " + (stats.isEmpty() ? "-" : String.join(", ", stats)), NamedTextColor.GRAY));
-        PlatformText.send(p, Component.text("특수 능력: " + (skills.isEmpty() ? "-" : String.join(", ", skills)), NamedTextColor.GRAY));
+        TextUtil.send(p, Component.text("능력치: " + (stats.isEmpty() ? "-" : String.join(", ", stats)), NamedTextColor.GRAY));
+        TextUtil.send(p, Component.text("특수 능력: " + (skills.isEmpty() ? "-" : String.join(", ", skills)), NamedTextColor.GRAY));
 
         if (lv < rule.maxLevel()) {
             ForceConfig.Chance c = Force.chance(rule, lv + 1);
-            PlatformText.send(p, Component.text(String.format(Locale.ROOT, "다음 강화(%d강): 성공 %s%% / 실패 %s%% / 하락 %s%% / 파괴 %s%%",
+            TextUtil.send(p, Component.text(String.format(Locale.ROOT, "다음 강화(%d강): 성공 %s%% / 실패 %s%% / 하락 %s%% / 파괴 %s%%",
                             lv + 1, LoreParser.number(c.success(), 2, false, false), LoreParser.number(c.fail(), 2, false, false),
                             LoreParser.number(c.down(), 2, false, false), LoreParser.number(c.destroy(), 2, false, false)),
                     NamedTextColor.GRAY));
@@ -130,17 +130,17 @@ public final class ForceCommand {
 
     private void give(CommandSender sender, String label, String[] args) {
         if (args.length < 3) {
-            PlatformText.send(sender, Component.text(usage(label, "give <플레이어> <아이템id> [수량]"), NamedTextColor.GRAY));
+            TextUtil.send(sender, Component.text(usage(label, "give <플레이어> <아이템id> [수량]"), NamedTextColor.GRAY));
             return;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
         if (target == null) {
-            PlatformText.send(sender, Component.text("플레이어를 찾을 수 없습니다: " + args[1], NamedTextColor.RED));
+            TextUtil.send(sender, Component.text("플레이어를 찾을 수 없습니다: " + args[1], NamedTextColor.RED));
             return;
         }
         CostItems.Def def = Force.costs().items().get(args[2]);
         if (def == null) {
-            PlatformText.send(sender, Component.text("정의되지 않은 커스텀 아이템: " + args[2], NamedTextColor.RED));
+            TextUtil.send(sender, Component.text("정의되지 않은 커스텀 아이템: " + args[2], NamedTextColor.RED));
             return;
         }
         int amount;
@@ -150,19 +150,19 @@ public final class ForceCommand {
             amount = 1;
         }
         CustomItems.give(target, def, amount);
-        PlatformText.send(sender, Component.text(target.getName() + " 에게 " + def.id() + " x" + amount + " 지급", NamedTextColor.GREEN));
+        TextUtil.send(sender, Component.text(target.getName() + " 에게 " + def.id() + " x" + amount + " 지급", NamedTextColor.GREEN));
     }
 
     /** 권한이 없으면 메시지를 보내고 true */
     private boolean denied(CommandSender sender) {
         if (sender.hasPermission("darkforest.admin")) return false;
-        PlatformText.send(sender, Component.text("권한이 없습니다.", NamedTextColor.RED));
+        TextUtil.send(sender, Component.text("권한이 없습니다.", NamedTextColor.RED));
         return true;
     }
 
     private Player player(CommandSender sender) {
         if (sender instanceof Player p) return p;
-        PlatformText.send(sender, Component.text("플레이어만 사용할 수 있습니다.", NamedTextColor.RED));
+        TextUtil.send(sender, Component.text("플레이어만 사용할 수 있습니다.", NamedTextColor.RED));
         return null;
     }
 
@@ -176,7 +176,7 @@ public final class ForceCommand {
                 if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
-            for (String playerName : PlatformScheduler.onlinePlayerNames()) {
+            for (String playerName : Schedular.onlinePlayerNames()) {
                 if (playerName.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(playerName);
             }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("give")) {

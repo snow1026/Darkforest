@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.force.engine;
 
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
-import io.github.lumpq.darkforest.platform.PlatformItems;
+import io.github.lumpq.darkforest.util.ItemUtil;
 import org.bukkit.Material;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.LivingEntity;
@@ -26,7 +26,7 @@ public final class ProjectileTagListener implements Listener {
     }
 
     private static ItemStack weaponOf(AbstractArrow arrow, LivingEntity shooter) {
-        if (arrow instanceof Trident t) return PlatformItems.tridentItem(t);
+        if (arrow instanceof Trident t) return ItemUtil.tridentItem(t);
         EntityEquipment eq = shooter.getEquipment();
         if (eq == null) return null;
         ItemStack main = eq.getItemInMainHand();

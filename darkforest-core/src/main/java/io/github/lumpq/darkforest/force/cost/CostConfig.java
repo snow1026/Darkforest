@@ -3,7 +3,7 @@ package io.github.lumpq.darkforest.force.cost;
 import io.github.lumpq.darkforest.common.CommonConfig;
 import io.github.lumpq.darkforest.common.cost.*;
 import io.github.lumpq.darkforest.force.ForceConfig;
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 
@@ -17,15 +17,13 @@ import java.util.logging.Logger;
 public final class CostConfig {
 
     /** 강화 창 lore 의 비용/보호 아이템 줄 형식 (비용 줄 형식은 common 의 CostLines 와 같은 키) */
-    public record Lines(String header, String format, String free, String statusOk, String statusNo,
-                        String protection, Map<String, String> protectNames) {
+    public record Lines(String header, String format, String free, String statusOk, String statusNo, String protection, Map<String, String> protectNames) {
         /** 비용 표시에 쓰는 공용 줄 형식 */
         public CostLines base() { return new CostLines(header, format, free, statusOk, statusNo); }
     }
 
     /** 파괴/하락을 막아주는 보호 아이템 */
-    public record Protection(String id, CostItems.Def item, int amount, Set<String> protects,
-                             int min, int max, Set<String> groups, String name) {
+    public record Protection(String id, CostItems.Def item, int amount, Set<String> protects, int min, int max, Set<String> groups, String name) {
         public boolean appliesTo(String group, int target) {
             return target >= min && target <= max && (groups.isEmpty() || groups.contains(group));
         }
@@ -42,8 +40,7 @@ public final class CostConfig {
     private final CustomItems items;
     private final List<Protection> protections;
 
-    private CostConfig(boolean enabled, CostTable defaults, Map<String, CostTable> groups, Map<String, Double> refund,
-                       Lines lines, CustomItems items, List<Protection> protections) {
+    private CostConfig(boolean enabled, CostTable defaults, Map<String, CostTable> groups, Map<String, Double> refund, Lines lines, CustomItems items, List<Protection> protections) {
         this.enabled = enabled;
         this.defaults = defaults;
         this.groups = groups;
@@ -138,7 +135,7 @@ public final class CostConfig {
                 int[] r = e.contains("levels") ? CostParser.range(e.getString("levels", "")) : new int[]{1, Integer.MAX_VALUE};
                 if (r == null) throw new IllegalArgumentException("levels 형식이 올바르지 않습니다: " + e.getString("levels"));
                 String name = e.getString("name", def.name() != null ? def.name()
-                        : "<lang:item." + PlatformAdapters.current().materialKey(def.material())
+                        : "<lang:item." + PaperAdapters.current().registry().materialKey(def.material())
                         .toString().replace(':', '.') + ">");
                 out.add(new Protection(id, def, Math.max(1, e.getInt("amount", 1)), protects, r[0], r[1],
                         new HashSet<>(e.getStringList("groups")), name));

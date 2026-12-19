@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.pack;
 
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
+
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -55,9 +57,9 @@ public final class PackConfig {
     public final String namespace;
     public final String font;
     public final String description;
-    public final int packFormat;
-    public final int minFormat;
-    public final int maxFormat;
+    public final io.github.lumpq.darkforest.pack.adapter.PackFormatAdapter.Format minFormat;
+    public final io.github.lumpq.darkforest.pack.adapter.PackFormatAdapter.Format maxFormat;
+    public final boolean modernMetadata;
     public final boolean mcmetaLegacy;
     public final boolean mcmetaModern;
     public final int glyphStart;
@@ -81,10 +83,11 @@ public final class PackConfig {
         description = y.getString("description", "Darkforest");
 
         ConfigurationSection mc = sec(y, "mcmeta");
-        packFormat = mc.getInt("pack-format", 75);
-        minFormat = mc.getInt("min-format", 46);
-        maxFormat = mc.getInt("max-format", 9999);
-        mcmetaLegacy = mc.getBoolean("legacy", true);
+        var formatAdapter = PaperAdapters.current().packFormat();
+        minFormat = format(mc, "min-format", formatAdapter.minimumSupportedPackFormat());
+        maxFormat = format(mc, "max-format", formatAdapter.maximumSupportedPackFormat());
+        modernMetadata = formatAdapter.modernMetadata();
+        mcmetaLegacy = mc.getBoolean("legacy", false);
         mcmetaModern = mc.getBoolean("modern", true);
 
         int start = 0xE000;
@@ -124,6 +127,13 @@ public final class PackConfig {
     }
 
     public static PackConfig load(YamlConfiguration y, Logger log) { return new PackConfig(y, log); }
+
+    private static io.github.lumpq.darkforest.pack.adapter.PackFormatAdapter.Format format(
+            ConfigurationSection section, String key,
+            io.github.lumpq.darkforest.pack.adapter.PackFormatAdapter.Format fallback) {
+        if (!section.contains(key)) return fallback;
+        return io.github.lumpq.darkforest.pack.adapter.PackFormatAdapter.Format.fromNumber(section.getDouble(key));
+    }
 
     /** handler: 변환기 id, folder: 폴더 이름, path: 확장자를 뺀 상대 경로 (예: force/classic) */
     public Options options(String handler, String folder, String path) {

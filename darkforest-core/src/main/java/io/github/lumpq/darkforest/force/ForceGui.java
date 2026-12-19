@@ -8,16 +8,15 @@ import io.github.lumpq.darkforest.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.force.api.ForceApiEngine;
 import io.github.lumpq.darkforest.force.api.ForceChance;
 import io.github.lumpq.darkforest.force.api.ForceResult;
-import io.github.lumpq.darkforest.force.api.ForceRule;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhanceEvent;
 import io.github.lumpq.darkforest.force.api.event.ForceEnhancedEvent;
 import io.github.lumpq.darkforest.force.cost.CostConfig;
 import io.github.lumpq.darkforest.force.cost.ProtectionService;
 import io.github.lumpq.darkforest.force.lore.PreviewRenderer;
 import io.github.lumpq.darkforest.pack.Pack;
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -92,7 +91,7 @@ public class ForceGui implements Listener {
         if (!Force.config().gui().openOnAnvil() || isDenied(player)) return;
         e.setCancelled(true);
         Location block = e.getInventory().getLocation();
-        PlatformScheduler.runEntity(player, () -> open(player, block));
+        Schedular.runEntity(player, () -> open(player, block));
     }
 
     public void open(Player p) { open(p, null); }
@@ -106,7 +105,7 @@ public class ForceGui implements Listener {
         h.targetSlot = g.targetSlot();
         h.infoSlot = g.info().slot();
         h.anvilSlot = g.anvil().slot();
-        h.inv = PlatformText.createInventory(h, g.size(), title(p, g));
+        h.inv = TextUtil.createInventory(h, g.size(), title(p, g));
 
         TagResolver base = Force.placeholders(p, null, 0, 0, Force.config().maxLevel(), null);
         if (g.filler() != null) {
@@ -182,7 +181,7 @@ public class ForceGui implements Listener {
     private void enhance(Player p, Holder h) {
         // 연타 방지
         int cd = Force.config().gui().clickCooldown();
-        int now = io.github.lumpq.darkforest.platform.PlatformScheduler.currentTick();
+        int now = Schedular.currentTick();
         if (cd > 0 && now < lastClick.getOrDefault(p.getUniqueId(), 0)) return;
         lastClick.put(p.getUniqueId(), now + cd);
 
@@ -210,7 +209,7 @@ public class ForceGui implements Listener {
         ForceEnhanceEvent pre = new ForceEnhanceEvent(p, real, ForceApiEngine.toApiRule(rule), level, target, apiChance(chance));
         Bukkit.getPluginManager().callEvent(pre);
         if (pre.isCancelled()) {
-            if (pre.getCancelMessage() != null) PlatformText.send(p, pre.getCancelMessage());
+            if (pre.getCancelMessage() != null) TextUtil.send(p, pre.getCancelMessage());
             return;
         }
         chance = forceChance(pre.getChance());
@@ -292,29 +291,23 @@ public class ForceGui implements Listener {
         }
 
         Force.logEnhance(p, snapshot, level, resultLevel, result, protection != null);
-        Force.debug(p.getName() + " " + snapshot.getType() + " " + level + " -> " + resultLevel + " " + result
-                + (protection != null ? " (protected by " + protection.id() + ")" : ""));
-        Bukkit.getPluginManager().callEvent(
-                new ForceEnhancedEvent(p, snapshot, ForceApiEngine.toApiRule(rule), level, resultLevel,
-                        ForceResult.valueOf(result.name()), protection != null));
+        Force.debug(p.getName() + " " + snapshot.getType() + " " + level + " -> " + resultLevel + " " + result + (protection != null ? " (protected by " + protection.id() + ")" : ""));
+        Bukkit.getPluginManager().callEvent(new ForceEnhancedEvent(p, snapshot, ForceApiEngine.toApiRule(rule), level, resultLevel, ForceResult.valueOf(result.name()), protection != null));
         refresh(h, p);
     }
 
 
     private static ForceChance apiChance(ForceConfig.Chance chance) {
-        return new ForceChance(chance.success(), chance.down(), chance.destroy(),
-                chance.downOnFail(), chance.destroyOnFail());
+        return new ForceChance(chance.success(), chance.down(), chance.destroy(), chance.downOnFail(), chance.destroyOnFail());
     }
 
     private static ForceConfig.Chance forceChance(ForceChance chance) {
-        return new ForceConfig.Chance(chance.success(), chance.down(), chance.destroy(),
-                chance.downOnFail(), chance.destroyOnFail());
+        return new ForceConfig.Chance(chance.success(), chance.down(), chance.destroy(), chance.downOnFail(), chance.destroyOnFail());
     }
 
     /** 선택한 원본이 아직 같은 아이템인지 (재질, 그룹, 내용) */
     private boolean isSourceInvalid(Holder h, ItemStack real, ForceConfig.Rule rule) {
-        return real == null || rule == null || real.getType() != h.sourceType
-                || h.sourceSnapshot == null || !real.isSimilar(h.sourceSnapshot);
+        return real == null || rule == null || real.getType() != h.sourceType || h.sourceSnapshot == null || !real.isSimilar(h.sourceSnapshot);
     }
 
     // ------------------------------------------------------------ 화면 갱신
@@ -369,8 +362,8 @@ public class ForceGui implements Listener {
 
     private static void appendInfo(ItemStack item, List<Component> info, ForceConfig.TargetInfo ti) {
         if (info.isEmpty()) return;
-        PlatformItems.editMeta(item, meta -> {
-            List<Component> lore = meta.hasLore() ? new ArrayList<>(PlatformText.lore(meta)) : new ArrayList<>();
+        ItemUtil.editMeta(item, meta -> {
+            List<Component> lore = meta.hasLore() ? new ArrayList<>(TextUtil.lore(meta)) : new ArrayList<>();
             boolean sep = !ti.separator().isEmpty() && !lore.isEmpty();
             if (ti.top()) {
                 List<Component> block = new ArrayList<>(info);
@@ -380,7 +373,7 @@ public class ForceGui implements Listener {
                 if (sep) lore.add(Force.mm(ti.separator()));
                 lore.addAll(info);
             }
-            PlatformText.lore(meta, lore);
+            TextUtil.lore(meta, lore);
         });
     }
 
@@ -405,9 +398,9 @@ public class ForceGui implements Listener {
 
     private static ItemStack build(ConfigItem gi, TagResolver res, Map<String, List<Component>> blocks) {
         ItemStack it = new ItemStack(gi.material());
-        PlatformItems.editMeta(it, meta -> {
-            if (gi.name() != null) PlatformText.displayName(meta, Force.mm(gi.name(), res));
-            if (!gi.lore().isEmpty()) PlatformText.lore(meta, expand(gi.lore(), res, blocks));
+        ItemUtil.editMeta(it, meta -> {
+            if (gi.name() != null) TextUtil.displayName(meta, Force.mm(gi.name(), res));
+            if (!gi.lore().isEmpty()) TextUtil.lore(meta, expand(gi.lore(), res, blocks));
             if (gi.hideTooltip()) hideTooltip(meta);
         });
         return it;

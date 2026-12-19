@@ -22,13 +22,12 @@ namespace: darkforest      # assets/<namespace>/... , 아이템 모델/글꼴/�
 font: main                 # 글리프용 글꼴 이름 -> <namespace>:<font>
 description: "Darkforest"  # pack.mcmeta 설명
 
-# 서버(클라이언트) 버전에 맞는 pack_format 으로 바꾸세요. (https://minecraft.wiki/w/Pack_format)
-# 아이템 모델(item-model) 기능은 1.21.4 이상(pack_format 46 이상)이 필요합니다.
+# min-format/max-format 을 생략하면 선택된 Paper 버전만 지원하도록 자동 설정합니다.
+# 아이템 모델(item-model) 기능은 1.21.4 이상에서 사용할 수 있습니다.
 mcmeta:
-  pack-format: 75          # pack_format
-  min-format: 46           # 이 범위의 버전을 모두 지원한다고 표시 (0 이면 생략)
-  max-format: 9999
-  legacy: true             # pack_format + supported_formats 형식 기록
+  # min-format: 46          # 이 범위의 버전을 모두 지원한다고 표시 (0 이면 생략)
+  # max-format: 9999
+  legacy: false            # 1.21.9 이상 Paper에서는 사용되지 않음
   modern: true             # min_format / max_format 형식 기록
 
 glyph-start: "E000"        # 글리프에 배정할 첫 문자 (16진수, 개인 사용 영역 E000~F7FF)

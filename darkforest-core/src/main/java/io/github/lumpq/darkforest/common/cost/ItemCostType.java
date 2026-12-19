@@ -1,6 +1,6 @@
 package io.github.lumpq.darkforest.common.cost;
 
-import io.github.lumpq.darkforest.platform.PlatformAdapters;
+import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 
@@ -39,7 +39,8 @@ public record ItemCostType(Plugin owner) implements CostType {
         @Override
         public String displayName() {
             return def.name() != null ? def.name() : "<lang:item."
-                    + PlatformAdapters.current().materialKey(def.material()).toString().replace(':', '.') + ">";
+                    + PaperAdapters.current().registry().materialKey(def.material())
+                    .toString().replace(':', '.') + ">";
         }
 
         @Override

@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.avatar;
 
-import io.github.lumpq.darkforest.platform.PlatformItems;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.util.ItemUtil;
+import io.github.lumpq.darkforest.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.enchantments.Enchantment;
@@ -76,7 +76,7 @@ public final class AvatarMenuListener implements Listener {
         };
         if (takes && bound(current, slot, s)) {
             event.setCancelled(true);
-            PlatformText.actionBar(viewer, Component.text("귀속 저주 아이템은 뺄 수 없습니다.", NamedTextColor.RED));
+            TextUtil.actionBar(viewer, Component.text("귀속 저주 아이템은 뺄 수 없습니다.", NamedTextColor.RED));
             return;
         }
         if (!empty(incoming)) {
@@ -87,7 +87,7 @@ public final class AvatarMenuListener implements Listener {
             };
             if (unfits(slot, incoming, result, s)) {
                 event.setCancelled(true);
-                PlatformText.actionBar(viewer, Component.text("이 칸에는 넣을 수 없습니다.", NamedTextColor.RED));
+                TextUtil.actionBar(viewer, Component.text("이 칸에는 넣을 수 없습니다.", NamedTextColor.RED));
                 return;
             }
         }
@@ -126,8 +126,7 @@ public final class AvatarMenuListener implements Listener {
     }
 
     private static boolean bound(ItemStack item, int slot, AvatarSettings s) {
-        return s.bindingLock() && item.containsEnchantment(Enchantment.BINDING_CURSE)
-                && (s.bindingEverywhere() || AvatarMenu.isArmorSlot(slot));
+        return s.bindingLock() && item.containsEnchantment(Enchantment.BINDING_CURSE) && (s.bindingEverywhere() || AvatarMenu.isArmorSlot(slot));
     }
 
     private static EquipmentSlot equipmentSlot(ItemStack item) {
@@ -142,7 +141,7 @@ public final class AvatarMenuListener implements Listener {
                 one.setAmount(1);
                 menu.setItem(slot, one);
                 item.setAmount(item.getAmount() - 1);
-                return PlatformItems.isEmpty(item) ? null : item;
+                return ItemUtil.isEmpty(item) ? null : item;
             }
         }
         for (int slot = 9; slot < AvatarMenu.SIZE && item.getAmount() > 0; slot++) {
@@ -163,6 +162,6 @@ public final class AvatarMenuListener implements Listener {
     }
 
     private static boolean empty(ItemStack item) {
-        return PlatformItems.isEmpty(item);
+        return ItemUtil.isEmpty(item);
     }
 }

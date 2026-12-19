@@ -5,8 +5,7 @@ import io.github.lumpq.darkforest.pack.type.GlyphType;
 import io.github.lumpq.darkforest.pack.type.ItemModelType;
 import io.github.lumpq.darkforest.pack.type.RawType;
 import io.github.lumpq.darkforest.pack.type.SoundType;
-import io.github.lumpq.darkforest.platform.PlatformScheduler;
-import io.github.lumpq.darkforest.platform.PlatformText;
+import io.github.lumpq.darkforest.scheduler.Schedular;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -90,15 +89,12 @@ public final class Pack {
     public static synchronized PackBuilder.Result build() {
         if (config == null || !config.enabled) return null;
         try {
-            PackBuilder.Result r = new PackBuilder(TYPES).build(config, dir(), registry, zipPath(),
-                    plugin.getDataFolder().toPath(), plugin.getLogger());
+            PackBuilder.Result r = new PackBuilder(TYPES).build(config, dir(), registry, zipPath(), plugin.getDataFolder().toPath(), plugin.getLogger());
             last = r;
             for (String w : r.warnings()) plugin.getLogger().warning("[pack] " + w);
-            plugin.getLogger().info("[pack] 리소스팩 빌드 완료: 파일 " + r.files() + "개, 글리프 " + r.glyphs()
-                    + "개, " + r.millis() + "ms (sha1 " + r.sha1().substring(0, 8) + ")");
+            plugin.getLogger().info("[pack] 리소스팩 빌드 완료: 파일 " + r.files() + "개, 글리프 " + r.glyphs() + "개, " + r.millis() + "ms (sha1 " + r.sha1().substring(0, 8) + ")");
             if (config.send.enabled() && config.send.resendOnBuild()) {
-                PlatformScheduler.runGlobal(plugin, () -> Bukkit.getOnlinePlayers().forEach(player ->
-                        PlatformScheduler.runEntity(player, () -> send(player))));
+                Schedular.runGlobal(plugin, () -> Bukkit.getOnlinePlayers().forEach(player -> Schedular.runEntity(player, () -> send(player))));
             }
             return r;
         } catch (IOException | RuntimeException e) {
@@ -134,8 +130,7 @@ public final class Pack {
     public static Component glyphText(String type, String path) {
         Glyph g = glyph(type, path);
         if (g == null) {
-            warnOnce("glyph:" + type + "/" + path, "글리프를 찾을 수 없습니다: " + type + "/" + clean(path)
-                    + " (pack/" + type + "/" + clean(path) + ".png 가 있는지, /darkforest pack build 를 했는지 확인하세요)");
+            warnOnce("glyph:" + type + "/" + path, "글리프를 찾을 수 없습니다: " + type + "/" + clean(path) + " (pack/" + type + "/" + clean(path) + ".png 가 있는지, /darkforest pack build 를 했는지 확인하세요)");
             return null;
         }
         return Component.text(g.text()).font(font()).color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false);
@@ -149,8 +144,7 @@ public final class Pack {
     public static Component background(String type, String path, int xOffset) {
         Glyph g = glyph(type, path);
         if (g == null) {
-            warnOnce("bg:" + type + "/" + path, "GUI 배경을 찾을 수 없어 기본 제목을 사용합니다: " + type + "/" + clean(path)
-                    + " (pack/" + type + "/" + clean(path) + ".png 를 넣고 /darkforest pack build)");
+            warnOnce("bg:" + type + "/" + path, "GUI 배경을 찾을 수 없어 기본 제목을 사용합니다: " + type + "/" + clean(path) + " (pack/" + type + "/" + clean(path) + ".png 를 넣고 /darkforest pack build)");
             return null;
         }
         String text = SpaceFont.shift(xOffset - 8) + g.text() + SpaceFont.shift(8 - xOffset - g.advance());
@@ -204,9 +198,8 @@ public final class Pack {
         if (url == null || url.isBlank() || zip == null || !Files.isRegularFile(zip)) return false;
         try {
             byte[] hash = hexToBytes(PackBuilder.sha1(zip));
-            Component prompt = config.send.prompt().isBlank() ? null
-                    : MiniMessage.miniMessage().deserialize(config.send.prompt());
-            p.setResourcePack(packId(), url, hash, prompt == null ? null : PlatformText.legacy(prompt), config.send.required());
+            Component prompt = config.send.prompt().isBlank() ? null : MiniMessage.miniMessage().deserialize(config.send.prompt());
+            p.setResourcePack(packId(), url, hash, prompt, config.send.required());
             return true;
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().warning("[pack] 리소스팩 전송 실패: " + e);
@@ -220,8 +213,7 @@ public final class Pack {
             String u = config.host.publicUrl();
             if (u == null || u.isBlank()) {
                 String ip = Bukkit.getIp();
-                u = "https://" + (ip.isBlank() ? "localhost" : ip) + ":" + config.host.port()
-                        + "/" + zipPath().getFileName();
+                u = "https://" + (ip.isBlank() ? "localhost" : ip) + ":" + config.host.port() + "/" + zipPath().getFileName();
                 warnOnce("host-url", "host.public-url 이 비어 있어 " + u + " 를 사용합니다. 플레이어가 실제로 접속할 수 있는 주소로 설정하세요.");
             }
             return u;
