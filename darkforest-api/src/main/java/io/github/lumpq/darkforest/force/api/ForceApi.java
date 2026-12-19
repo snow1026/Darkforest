@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /** Convenience facade over the stable, engine-independent force API. */
+@SuppressWarnings("unused")
 public final class ForceApi {
     /** An equipped enhancement item and its public rule summary. */
     public record Equipped(EquipmentSlot slot, ItemStack item, ForceRule rule, int level) {}

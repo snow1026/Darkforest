@@ -13,8 +13,6 @@ public interface AttributeAdapter extends VersionedAdapter {
     record ModifierEntry(Attribute attribute, AttributeModifier modifier) {}
     Attribute lookup(String name);
     NamespacedKey key(Attribute attribute);
-    void setModifier(AttributeInstance instance, NamespacedKey key, AttributeModifier.Operation operation,
-                     double amount, EquipmentSlotGroup slotGroup);
-    List<ModifierEntry> defaultModifiers(org.bukkit.inventory.ItemStack item,
-                                         org.bukkit.inventory.EquipmentSlot slot);
+    void setModifier(AttributeInstance instance, NamespacedKey key, AttributeModifier.Operation operation, double amount, EquipmentSlotGroup slotGroup);
+    List<ModifierEntry> defaultModifiers(org.bukkit.inventory.ItemStack item, org.bukkit.inventory.EquipmentSlot slot);
 }

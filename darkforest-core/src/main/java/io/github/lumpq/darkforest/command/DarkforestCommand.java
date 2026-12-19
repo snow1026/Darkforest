@@ -91,11 +91,12 @@ public final class DarkforestCommand implements CommandExecutor, TabCompleter {
                 Pack.reload(false);
             }
             if (all || target.equals("force") || target.equals("enchant") || target.equals("end") || target.equals("auth") || target.equals("avatar") || target.equals("gamerule")) {
-                plugin.reloadConfig();   // config.yml (registry, enchant, 엔드/네더 설정, auth, avatar, gamerules)
+                plugin.reloadManagedConfig(); // config.yml (기본 키 병합 포함)
             }
             if (all || target.equals("force")) {
                 Force.reload();          // force/force.yml, force/items.yml
                 ForceApiEngine.reloadAll();    // force/attributes/*, force/skills/*, costs.yml
+                plugin.reloadStatTicker();
             }
             if (all || target.equals("enchant")) {
                 EnchantApiEngine.refreshActive();

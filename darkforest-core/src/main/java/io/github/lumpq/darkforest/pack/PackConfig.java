@@ -14,7 +14,7 @@ public final class PackConfig {
 
     public record Send(boolean enabled, boolean required, String prompt, String url, int delayTicks, boolean resendOnBuild) {}
 
-    public record Host(boolean enabled, String bind, int port, String publicUrl) {}
+    public record Host(boolean enabled, String bind, int port, String publicUrl, int maxPackSizeMb) {}
 
     /** 에셋별 옵션(assets."<폴더>/<경로>") 위에 변환기 기본 옵션(defaults.<변환기>)을 겹쳐 읽는 도우미 */
     public static final class Options {
@@ -120,7 +120,8 @@ public final class PackConfig {
                 Math.max(0, s.getInt("delay-ticks", 20)), s.getBoolean("resend-on-build", true));
         ConfigurationSection h = sec(y, "host");
         host = new Host(h.getBoolean("enabled", false), h.getString("bind", "0.0.0.0"),
-                h.getInt("port", 8765), h.getString("public-url", ""));
+                h.getInt("port", 8765), h.getString("public-url", ""),
+                Math.clamp(h.getInt("max-pack-size-mb", 512), 1, 2048));
 
         defaults = sec(y, "defaults");
         assets = sec(y, "assets");

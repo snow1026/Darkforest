@@ -3,19 +3,21 @@
 # 지원 Paper 버전별 mappings provider와 필요한 라이브러리를 통합 JAR에 포함합니다.
 name: Darkforest
 version: '${version}'
+description: Paper-only equipment enhancement, random enchantment, and server utility plugin.
+website: https://github.com/snow1026/Darkforest
 
 main: io.github.lumpq.darkforest.DarkforestBootstrap
 api-version: '1.21'
 load: POSTWORLD
 
-authors: [ Lumpq ]
+authors: [ snow1026 ]
 softdepend: [ Vault ]
 
 commands:
   darkforest:
     description: 다크포레스트 명령어 (reload, force, enchant, pack, end, auth)
     usage: /<command> <reload|force|enchant|pack|end|auth>
-    aliases: [ df, game, gm ]
+    aliases: [ df ]
 
 permissions:
   darkforest.admin:
@@ -24,8 +26,15 @@ permissions:
   darkforest.use:
     description: /darkforest force open 으로 강화 GUI 열기
     default: true
+  darkforest.end.admin:
+    description: 엔드 폐쇄 해제와 엔드 설정 관리
+    default: op
+  darkforest.end.bypass:
+    description: 엔드 개방 시간/폐쇄/엔드시티 제한 무시
+    default: op
   enderedit.admin:
+    description: Deprecated legacy permission; use darkforest.end.admin
     default: op
   enderedit.bypass:
-    description: 엔드 개방 시간/폐쇄/엔드시티 제한 무시
+    description: Deprecated legacy permission; use darkforest.end.bypass
     default: op

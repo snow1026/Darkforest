@@ -120,6 +120,7 @@ class PaperAdapterRegistryTest {
         @Override public Object itemModel(ItemMeta meta) { return null; }
         @Override public void setItemModel(ItemMeta meta, Object model) {}
         @Override public void setGlintOverride(ItemMeta meta, Boolean glint) {}
+        @Override public boolean setHideTooltip(ItemMeta meta, boolean hide) { return false; }
         @Override public ItemStack tridentItem(Trident trident) { return null; }
         @Override public void setTridentItem(Trident trident, ItemStack item) {}
         @Override public void setProfile(Mannequin mannequin, PlayerProfile profile) {}

@@ -30,8 +30,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -396,14 +394,13 @@ public final class Force {
                 result, protectedUsed ? " (protected)" : "");
 
         File file = new File(plugin.getDataFolder(), LOG_FILE);
+        long maxBytes = Math.clamp(plugin.getConfig().getLong("logging.max-size-mb", 10L), 1L, 1024L)
+                * 1024L * 1024L;
+        int maxFiles = Math.clamp(plugin.getConfig().getInt("logging.max-files", 5), 0, 100);
 
         Schedular.runAsync(plugin, () -> {
             try {
-                File parent = file.getParentFile();
-                if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {
-                    throw new IOException("디렉터리 생성 실패: " + parent);
-                }
-                Files.writeString(file.toPath(), line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                EnhanceLogWriter.append(file.toPath(), line, maxBytes, maxFiles);
             } catch (IOException e) {
                 plugin.getLogger().warning("강화 기록을 저장하지 못했습니다: " + e.getMessage());
             }

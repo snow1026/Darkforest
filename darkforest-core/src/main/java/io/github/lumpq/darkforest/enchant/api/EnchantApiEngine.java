@@ -17,6 +17,7 @@ import java.util.List;
  * 비용 종류는 강화(ForceApi.registerCostType)와 같은 등록소를 사용합니다.
  * (plugin.yml 에 depend: [Darkforest] 필요)
  */
+@SuppressWarnings("unused")
 public final class EnchantApiEngine {
     private static Plugin plugin;
     private static volatile boolean active = true;

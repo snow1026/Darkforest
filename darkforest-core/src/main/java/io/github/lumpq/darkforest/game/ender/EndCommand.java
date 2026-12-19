@@ -32,7 +32,8 @@ public final class EndCommand {
             case "settings" -> SettingsCommand.handle(sender, "end", Arrays.copyOfRange(args, 1, args.length));
             case "status" -> status(sender);
             case "reopen" -> {
-                if (!sender.hasPermission("darkforest.admin") && !sender.hasPermission("enderedit.admin")) {
+                if (!sender.hasPermission("darkforest.admin") && !sender.hasPermission("darkforest.end.admin")
+                        && !sender.hasPermission("enderedit.admin")) {
                     msg(sender, "권한이 없습니다.", NamedTextColor.RED);
                     return;
                 }

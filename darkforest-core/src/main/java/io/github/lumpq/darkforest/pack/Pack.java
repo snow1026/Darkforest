@@ -127,6 +127,7 @@ public final class Pack {
     }
 
     /** 글자 속에 넣는 글리프(아이콘 등). 에셋이 없으면 null */
+    @SuppressWarnings("unused")
     public static Component glyphText(String type, String path) {
         Glyph g = glyph(type, path);
         if (g == null) {
@@ -164,6 +165,7 @@ public final class Pack {
         return NamespacedKey.fromString(config.namespace + ":" + clean(path));
     }
 
+    @SuppressWarnings("unused")
     public static NamespacedKey itemModel(String path) { return itemModel("item", path); }
 
     /** "/force\\classic.png" -> "force/classic" */
@@ -224,7 +226,7 @@ public final class Pack {
     private static void startHost() {
         PackConfig.Host h = config.host;
         try {
-            SERVER.start(h.bind(), h.port(), Pack::zipPath);
+            SERVER.start(h.bind(), h.port(), h.maxPackSizeMb() * 1024L * 1024L, Pack::zipPath);
             plugin.getLogger().info("[pack] 리소스팩 호스팅 시작: " + h.bind() + ":" + h.port());
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().warning("[pack] 리소스팩 호스팅을 시작하지 못했습니다: " + e);

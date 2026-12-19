@@ -10,6 +10,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired before an enchantment lock or unlock action. */
+@SuppressWarnings("unused")
 public final class EnchantLockEvent extends PlayerEvent implements Cancellable {
     private static final HandlerList HANDLERS = new HandlerList();
     private final ItemStack item;
@@ -19,8 +20,7 @@ public final class EnchantLockEvent extends PlayerEvent implements Cancellable {
     private boolean cancelled;
     private Component cancelMessage;
 
-    public EnchantLockEvent(@NotNull Player player, @NotNull ItemStack item,
-                            @NotNull Enchantment enchantment, int level, boolean unlock) {
+    public EnchantLockEvent(@NotNull Player player, @NotNull ItemStack item, @NotNull Enchantment enchantment, int level, boolean unlock) {
         super(player);
         this.item = item.clone();
         this.enchantment = enchantment;

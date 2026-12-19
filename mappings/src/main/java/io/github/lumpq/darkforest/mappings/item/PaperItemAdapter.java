@@ -34,7 +34,7 @@ public abstract class PaperItemAdapter implements ItemAdapter {
 
     @Override
     public boolean supportsCustomModelDataComponent() {
-        return hasMethod(ItemMeta.class, "getCustomModelDataComponent");
+        return hasMethod("getCustomModelDataComponent");
     }
 
     @Override
@@ -83,7 +83,7 @@ public abstract class PaperItemAdapter implements ItemAdapter {
 
     @Override
     public boolean supportsItemModel() {
-        return hasMethod(ItemMeta.class, "getItemModel");
+        return hasMethod("getItemModel");
     }
 
     @Override
@@ -117,6 +117,16 @@ public abstract class PaperItemAdapter implements ItemAdapter {
     }
 
     @Override
+    public boolean setHideTooltip(ItemMeta meta, boolean hide) {
+        try {
+            ItemMeta.class.getMethod("setHideTooltip", boolean.class).invoke(meta, hide);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    @Override
     public ItemStack tridentItem(Trident trident) {
         Object value = invoke(trident, "getItemStack");
         return value instanceof ItemStack item ? item : new ItemStack(Material.TRIDENT);
@@ -130,9 +140,9 @@ public abstract class PaperItemAdapter implements ItemAdapter {
         }
     }
 
-    private static boolean hasMethod(Class<?> type, String name) {
+    private static boolean hasMethod(String name) {
         try {
-            type.getMethod(name);
+            ItemMeta.class.getMethod(name);
             return true;
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return false;

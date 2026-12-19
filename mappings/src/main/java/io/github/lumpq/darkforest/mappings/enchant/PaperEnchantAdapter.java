@@ -1,12 +1,13 @@
 package io.github.lumpq.darkforest.mappings.enchant;
 
 import io.github.lumpq.darkforest.enchant.adapter.EnchantAdapter;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 
-import java.lang.reflect.Method;
 import java.util.Objects;
 
 public abstract class PaperEnchantAdapter implements EnchantAdapter {
@@ -23,38 +24,28 @@ public abstract class PaperEnchantAdapter implements EnchantAdapter {
 
     @Override
     public Iterable<Enchantment> enchantments() {
-        return Registry.ENCHANTMENT;
+        return enchantmentRegistry();
     }
 
     @Override
     public Enchantment enchantment(NamespacedKey key) {
-        return Registry.ENCHANTMENT.get(key);
+        return enchantmentRegistry().get(key);
     }
 
     @Override
     public NamespacedKey key(Enchantment enchantment) {
         Objects.requireNonNull(enchantment, "enchantment");
-        try {
-            Method method = Registry.class.getMethod("getKey", Object.class);
-            Object value = method.invoke(Registry.ENCHANTMENT, enchantment);
-            if (value instanceof NamespacedKey key) return key;
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-        }
-        try {
-            Object value = enchantment.getClass().getMethod("key").invoke(enchantment);
-            if (value instanceof NamespacedKey key) return key;
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-        }
-        try {
-            Object value = Class.forName("org.bukkit.Keyed").getMethod("getKey").invoke(enchantment);
-            if (value instanceof NamespacedKey key) return key;
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-        }
-        throw new IllegalArgumentException("Enchantment is not registered: " + enchantment);
+        NamespacedKey key = enchantmentRegistry().getKey(enchantment);
+        if (key == null) throw new IllegalArgumentException("Enchantment is not registered: " + enchantment);
+        return key;
     }
 
     @Override
     public boolean canEnchantItem(Enchantment enchantment, ItemStack item) {
         return enchantment.canEnchantItem(item);
+    }
+
+    private static Registry<Enchantment> enchantmentRegistry() {
+        return RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT);
     }
 }

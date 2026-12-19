@@ -9,6 +9,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired before an enchantment roll and before its cost is charged. */
+@SuppressWarnings("unused")
 public final class EnchantRollEvent extends PlayerEvent implements Cancellable {
     private static final HandlerList HANDLERS = new HandlerList();
     private final ItemStack item;

@@ -87,6 +87,7 @@ public final class GameRuleModule implements Listener {
     }
 
     /** 직접 수정한 다른 설정을 덮어쓰지 않도록 파일을 새로 읽어 한 값만 저장 */
+    @SuppressWarnings("unused")
     private boolean save(String path, boolean value) {
         File file = new File(plugin.getDataFolder(), "config.yml");
         try {

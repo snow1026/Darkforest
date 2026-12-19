@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.mappings.v26_1_2;
 
+@SuppressWarnings("unused")
 public final class PaperVersionAdapters {
     private PaperVersionAdapters() {}
 

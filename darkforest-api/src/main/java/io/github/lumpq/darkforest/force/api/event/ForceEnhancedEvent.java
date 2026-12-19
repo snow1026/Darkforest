@@ -9,6 +9,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired after an enhancement result has been applied. */
+@SuppressWarnings("unused")
 public final class ForceEnhancedEvent extends PlayerEvent {
     private static final HandlerList HANDLERS = new HandlerList();
 

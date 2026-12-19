@@ -11,6 +11,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired before an enhancement attempt and before its cost is charged. */
+@SuppressWarnings("unused")
 public final class ForceEnhanceEvent extends PlayerEvent implements Cancellable {
     private static final HandlerList HANDLERS = new HandlerList();
 

@@ -410,13 +410,10 @@ public class ForceGui implements Listener {
 
     /** 툴팁 숨김 (ItemMeta#setHideTooltip). 서버 버전에 메서드가 없으면 한 번만 경고하고 무시 */
     private static void hideTooltip(ItemMeta meta) {
-        try {
-            ItemMeta.class.getMethod("setHideTooltip", boolean.class).invoke(meta, true);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            if (!hideTooltipWarned) {
-                hideTooltipWarned = true;
-                Darkforest.darkforest.getLogger().warning("[Darkforest] 이 서버 버전에서는 hide-tooltip 을 지원하지 않아 무시합니다.");
-            }
+        if (ItemUtil.setHideTooltip(meta, true)) return;
+        if (!hideTooltipWarned) {
+            hideTooltipWarned = true;
+            Darkforest.darkforest.getLogger().warning("[Darkforest] 이 서버 버전에서는 hide-tooltip 을 지원하지 않아 무시합니다.");
         }
     }
 }

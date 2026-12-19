@@ -6,7 +6,7 @@
 #  특수 능력   : force/skills/*.yml
 # ============================================================
 # [변경 비권장] 설정 구조 버전입니다. 플러그인 내부에서 사용하므로 직접 변경하지 마세요.
-config-version: 2
+config-version: 3
 
 # 강화(Force) 시스템 전체 사용 여부.
 #  false 로 하면 강화 창(모루), 능력치, 특수 능력이 모두 꺼지고 바닐라로 동작합니다.
@@ -26,6 +26,8 @@ debug: false
 logging:
   # true 면 모든 강화 결과를 plugins/Darkforest/force/enhance-log.txt 에 기록합니다.
   enhance-results: false
+  max-size-mb: 10          # 이 크기를 넘기기 전에 로그를 순환합니다 (1~1024 MB)
+  max-files: 5             # 백업 로그 개수. 0이면 현재 파일만 유지합니다 (0~100)
 
 # 능력치(stats) / 특수 능력(skills) / 강화 비용(costs) 등록 목록
 #  - id: true/false 로 해당 효과 전체를 켜고 끕니다. (false 면 모든 장비에서 비활성화)

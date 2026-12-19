@@ -6,7 +6,7 @@ The facades delegate to internal engines in `darkforest-core`; their existing pa
 
 ## Maven Central
 
-The release workflow publishes the standalone API as `io.github.lumpq:darkforest-api`:
+The release workflow publishes the standalone API as `io.github.snow1026:darkforest-api`:
 
 ```kotlin
 repositories {
@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.lumpq:darkforest-api:<version>")
+    compileOnly("io.github.snow1026:darkforest-api:<version>")
 }
 ```
 

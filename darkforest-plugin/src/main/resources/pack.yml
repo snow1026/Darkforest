@@ -79,4 +79,5 @@ host:
   enabled: false
   bind: "0.0.0.0"
   port: 8765               # 방화벽/포트포워딩으로 열어야 합니다
+  max-pack-size-mb: 512    # 다운로드할 zip 최대 크기 (1~2048 MB)
   public-url: ""           # 플레이어가 접속할 주소. 예) "http://내서버주소:8765/Darkforest-pack.zip"

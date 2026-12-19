@@ -719,6 +719,7 @@ public final class AvatarManager {
         });
     }
 
+    @SuppressWarnings("unused")
     void saveViewer(Player viewer) {
         if (!plugin.isEnabled()) return;
         Schedular.runEntity(viewer, () -> { if (viewer.isOnline()) viewer.saveData(); });

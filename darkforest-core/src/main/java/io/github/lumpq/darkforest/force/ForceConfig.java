@@ -42,13 +42,7 @@ public final class ForceConfig {
     public record Rule(String name, List<Pattern> patterns, List<Pattern> excludes, int maxLevel, ChanceTable table) {
         public boolean matches(Material m) {
             String n = m.name();
-            boolean hit = false;
-            for (Pattern p : patterns) {
-                if (p.matcher(n).matches()) { hit = true; break; }
-            }
-            if (!hit) return false;
-            for (Pattern p : excludes) if (p.matcher(n).matches()) return false;
-            return true;
+            return Patterns.any(patterns, n) && !Patterns.any(excludes, n);
         }
     }
 
@@ -195,12 +189,12 @@ public final class ForceConfig {
             for (String name : groups.getKeys(false)) {
                 ConfigurationSection g = groups.getConfigurationSection(name);
                 if (g == null || !g.getBoolean("enabled", true)) continue;
-                List<Pattern> patterns = g.getStringList("match").stream().map(ForceConfig::glob).toList();
+                List<Pattern> patterns = g.getStringList("match").stream().map(Patterns::glob).toList();
                 if (patterns.isEmpty()) {
                     log.warning("[items.yml] '" + name + "' 그룹에 match 가 없습니다.");
                     continue;
                 }
-                List<Pattern> excludes = g.getStringList("exclude").stream().map(ForceConfig::glob).toList();
+                List<Pattern> excludes = g.getStringList("exclude").stream().map(Patterns::glob).toList();
                 rules.add(new Rule(name, patterns, excludes, Math.max(1, g.getInt("max-level", max)),
                         parseChances(g.getConfigurationSection("chances"), log, "items.yml " + name,
                                 isOnFail(g.getString("chance-mode", chanceMode)))));
@@ -389,10 +383,6 @@ public final class ForceConfig {
     }
 
     private static String nz(String s) { return s == null || s.isBlank() ? null : s; }
-
-    private static Pattern glob(String s) {
-        return Patterns.glob(s);
-    }
 
     private static int slot(int v, int size, int fallback, Logger log, String path) {
         if (v >= 0 && v < size) return v;

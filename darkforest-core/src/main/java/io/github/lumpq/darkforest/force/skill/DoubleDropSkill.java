@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.force.skill;
 
+import io.github.lumpq.darkforest.common.Patterns;
 import io.github.lumpq.darkforest.force.api.Active;
 import io.github.lumpq.darkforest.force.api.ForceSkill;
-import io.github.lumpq.darkforest.force.api.Globs;
 import org.bukkit.Material;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.configuration.ConfigurationSection;
@@ -27,7 +27,7 @@ public final class DoubleDropSkill extends ForceSkill implements Listener {
 
     @Override
     protected Object parseSettings(ConfigurationSection e) {
-        List<Pattern> blocks = e.getStringList("blocks").stream().map(Globs::compile).toList();
+        List<Pattern> blocks = e.getStringList("blocks").stream().map(Patterns::glob).toList();
         return new Settings(blocks, e.getDouble("chance", 100), Math.max(1, e.getInt("multiplier", 2)));
     }
 
@@ -38,7 +38,7 @@ public final class DoubleDropSkill extends ForceSkill implements Listener {
         Settings s = a.settings(Settings.class);
 
         Material block = e.getBlockState().getType();
-        if (!s.blocks().isEmpty() && !Globs.matches(s.blocks(), block.name())) return;
+        if (!s.blocks().isEmpty() && !Patterns.any(s.blocks(), block.name())) return;
 
         // 상자 등 보관 블록은 내용물까지 복사되므로 제외
         if (e.getBlockState() instanceof InventoryHolder) return;

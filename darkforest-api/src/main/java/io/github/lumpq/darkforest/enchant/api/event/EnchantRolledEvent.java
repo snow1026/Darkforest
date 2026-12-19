@@ -8,13 +8,13 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired after an enchantment roll has been applied. */
+@SuppressWarnings("unused")
 public final class EnchantRolledEvent extends PlayerEvent {
     private static final HandlerList HANDLERS = new HandlerList();
     private final ItemStack item;
     private final DarkforestApi.RollResult result;
 
-    public EnchantRolledEvent(@NotNull Player player, @NotNull ItemStack item,
-                              @NotNull DarkforestApi.RollResult result) {
+    public EnchantRolledEvent(@NotNull Player player, @NotNull ItemStack item, @NotNull DarkforestApi.RollResult result) {
         super(player);
         this.item = item.clone();
         this.result = result;

@@ -38,29 +38,15 @@ public abstract class PaperAttributeAdapter implements AttributeAdapter {
         NamespacedKey key = normalized.contains(":")
                 ? NamespacedKey.fromString(normalized) : NamespacedKey.minecraft(normalized);
         if (key == null) return null;
-        try {
-            Method get = Registry.class.getMethod("get", NamespacedKey.class);
-            return (Attribute) get.invoke(Registry.ATTRIBUTE, key);
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            return null;
-        }
+        return Registry.ATTRIBUTE.get(key);
     }
 
     @Override
     public NamespacedKey key(Attribute attribute) {
         Objects.requireNonNull(attribute, "attribute");
-        try {
-            Method getKey = Registry.class.getMethod("getKey", Object.class);
-            Object value = getKey.invoke(Registry.ATTRIBUTE, attribute);
-            if (value instanceof NamespacedKey key) return key;
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-        }
-        try {
-            Object value = attribute.getClass().getMethod("key").invoke(attribute);
-            if (value instanceof NamespacedKey key) return key;
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-        }
-        throw new IllegalArgumentException("Attribute is not registered: " + attribute);
+        NamespacedKey key = Registry.ATTRIBUTE.getKey(attribute);
+        if (key == null) throw new IllegalArgumentException("Attribute is not registered: " + attribute);
+        return key;
     }
 
     @Override

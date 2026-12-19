@@ -343,7 +343,8 @@ public final class SettingsCommand {
     /** args 는 "settings" 뒤부터 */
     public static void handle(CommandSender sender, String category, String[] args) {
         if (!sender.hasPermission("darkforest.admin")
-                && !(category.equals("end") && sender.hasPermission("enderedit.admin"))) {
+                && !(category.equals("end") && (sender.hasPermission("darkforest.end.admin")
+                || sender.hasPermission("enderedit.admin")))) {
             msg(sender, "권한이 없습니다.", NamedTextColor.RED);
             return;
         }
@@ -404,17 +405,18 @@ public final class SettingsCommand {
         Darkforest plugin = Darkforest.darkforest;
         switch (category) {
             case "force" -> {
-                plugin.reloadConfig();
+                plugin.reloadManagedConfig();
                 Force.reload();
                 ForceApiEngine.reloadAll();
+                plugin.reloadStatTicker();
             }
             case "enchant" -> {
-                plugin.reloadConfig();
+                plugin.reloadManagedConfig();
                 EnchantApiEngine.refreshActive();
                 Enchant.reload();
             }
             case "end" -> {
-                plugin.reloadConfig();
+                plugin.reloadManagedConfig();
                 plugin.access.reload();
                 plugin.startTasks();
             }

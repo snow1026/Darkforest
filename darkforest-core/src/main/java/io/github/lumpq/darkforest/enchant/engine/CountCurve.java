@@ -36,6 +36,8 @@ public final class CountCurve {
     }
 
     public Mode mode() { return mode; }
+
+    @SuppressWarnings("unused")
     public String formula() { return formula; }
 
     /**

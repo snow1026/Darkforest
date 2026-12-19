@@ -40,6 +40,10 @@ public final class EndListener implements Listener {
         return w.getEnvironment() != World.Environment.THE_END;
     }
 
+    private static boolean canBypassEndLimits(Player player) {
+        return player.hasPermission("darkforest.end.bypass") || player.hasPermission("enderedit.bypass");
+    }
+
     private boolean throttled(Player p) {
         long now = System.currentTimeMillis();
         Long last = lastMsg.get(p.getUniqueId());
@@ -55,7 +59,7 @@ public final class EndListener implements Listener {
         Location to = e.getTo();
         if (isNotEnd(to.getWorld())) return;
         Player p = e.getPlayer();
-        if (p.hasPermission("enderedit.bypass")) return;
+        if (canBypassEndLimits(p)) return;
 
         var state = access.state();
         if (state == EndAccess.State.OPEN) return;
@@ -76,7 +80,7 @@ public final class EndListener implements Listener {
         if (e.getCause() != TeleportCause.END_GATEWAY) return;
         if (plugin.getConfig().getBoolean("end-city.allow-access", true)) return;
         Player p = e.getPlayer();
-        if (p.hasPermission("enderedit.bypass")) return;
+        if (canBypassEndLimits(p)) return;
         e.setCancelled(true);
         if (!throttled(p)) plugin.send(p, "end-city-denied");
     }
@@ -150,7 +154,7 @@ public final class EndListener implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             Schedular.runEntity(player, () -> {
                 World world = player.getWorld();
-                if (isNotEnd(world) || player.hasPermission("enderedit.bypass")) return;
+                if (isNotEnd(world) || canBypassEndLimits(player)) return;
                 if (!open && kick) {
                     Location destination = player.getRespawnLocation();
                     if (destination == null) destination = fallbackSpawn;

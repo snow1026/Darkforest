@@ -16,7 +16,8 @@ public final class Patterns {
     }
 
     public static boolean any(List<Pattern> patterns, String name) {
-        for (Pattern p : patterns) if (p.matcher(name).matches()) return true;
+        String normalizedName = name.toUpperCase(Locale.ROOT);
+        for (Pattern p : patterns) if (p.matcher(normalizedName).matches()) return true;
         return false;
     }
 }

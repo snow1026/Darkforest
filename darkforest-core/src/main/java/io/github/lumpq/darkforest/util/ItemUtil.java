@@ -3,11 +3,7 @@ package io.github.lumpq.darkforest.util;
 import io.github.lumpq.darkforest.adapter.PaperAdapters;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.util.io.BukkitObjectInputStream;
-import org.bukkit.util.io.BukkitObjectOutputStream;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.function.Consumer;
 
@@ -32,18 +28,12 @@ public final class ItemUtil {
         item.setItemMeta(meta);
     }
 
-    public static byte[] serialize(ItemStack item) throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (BukkitObjectOutputStream output = new BukkitObjectOutputStream(bytes)) {
-            output.writeObject(item);
-        }
-        return bytes.toByteArray();
+    public static byte[] serialize(ItemStack item) {
+        return item.serializeAsBytes();
     }
 
     public static ItemStack deserialize(byte[] bytes) throws IOException, ClassNotFoundException {
-        try (BukkitObjectInputStream input = new BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
-            return (ItemStack) input.readObject();
-        }
+        return ItemStack.deserializeBytes(bytes);
     }
 
     public static boolean supportsCustomModelDataComponent() {
@@ -78,6 +68,10 @@ public final class ItemUtil {
 
     public static void setGlintOverride(ItemMeta meta, Boolean glint) {
         PaperAdapters.current().item().setGlintOverride(meta, glint);
+    }
+
+    public static boolean setHideTooltip(ItemMeta meta, boolean hide) {
+        return PaperAdapters.current().item().setHideTooltip(meta, hide);
     }
 
     public static ItemStack tridentItem(org.bukkit.entity.Trident trident) {

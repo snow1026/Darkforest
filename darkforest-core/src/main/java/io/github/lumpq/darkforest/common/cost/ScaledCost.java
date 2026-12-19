@@ -34,6 +34,7 @@ public final class ScaledCost {
         this.scaling = scaling;
     }
 
+    @SuppressWarnings("unused")
     public CostScaling scaling() { return scaling; }
 
     public boolean isEmpty() { return raw.isEmpty(); }

@@ -1,3 +1,5 @@
+import com.vanniktech.maven.publish.Checksum
+
 plugins {
     id("java-library")
     id("com.vanniktech.maven.publish") version "0.37.0"
@@ -22,6 +24,8 @@ mavenPublishing {
     publishToMavenCentral(automaticRelease = true)
     signAllPublications()
     coordinates(project.group.toString(), "darkforest-api", project.version.toString())
+    checksums(Checksum.MD5, Checksum.SHA1, Checksum.SHA256, Checksum.SHA512)
+    excludeSignatureChecksums(false)
     pom {
         name = "Darkforest API"
         description = "Public API for Darkforest Minecraft server add-ons"
@@ -34,8 +38,8 @@ mavenPublishing {
         }
         developers {
             developer {
-                id = "lumpq"
-                name = "lumpq"
+                id = "snow1026"
+                name = "snow1026"
             }
         }
         scm {

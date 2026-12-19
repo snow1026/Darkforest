@@ -7,6 +7,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.List;
 
 /** Convenience facade over the stable, engine-independent enchantment API. */
+@SuppressWarnings("unused")
 public final class EnchantApi {
     private EnchantApi() {}
 

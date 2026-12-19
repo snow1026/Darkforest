@@ -8,6 +8,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Fired after an enchantment has been locked or unlocked. */
+@SuppressWarnings("unused")
 public final class EnchantLockedEvent extends PlayerEvent {
     private static final HandlerList HANDLERS = new HandlerList();
     private final ItemStack item;
@@ -15,8 +16,7 @@ public final class EnchantLockedEvent extends PlayerEvent {
     private final int level;
     private final boolean locked;
 
-    public EnchantLockedEvent(@NotNull Player player, @NotNull ItemStack item,
-                              @NotNull Enchantment enchantment, int level, boolean locked) {
+    public EnchantLockedEvent(@NotNull Player player, @NotNull ItemStack item, @NotNull Enchantment enchantment, int level, boolean locked) {
         super(player);
         this.item = item.clone();
         this.enchantment = enchantment;
