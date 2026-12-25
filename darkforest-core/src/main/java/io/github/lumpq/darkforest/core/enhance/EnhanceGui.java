@@ -103,7 +103,7 @@ public final class EnhanceGui {
         GuiTexture texture = g.design().enable() && g.rows() == g.design().rows()
                 ? darkforest.textures().gui(p, g.design().name()) : null;
         View view = new View(block, texture != null);
-        SnowGui gui = SnowGui.of(plugin, texture != null && !g.design().showTitle() ? "" : g.title())
+        SnowGui gui = SnowGui.of(plugin, texture == null ? g.title() : g.design().showTitle() ? darkforest.textures().heading(g.design().name(), g.title()) : "")
                 .id(ID).rows(g.rows()).lockPlayerInventory().clickCooldown(g.clickCooldown())
                 .onOpen(session -> session.data().put(VIEW, view));
         if (texture != null) {

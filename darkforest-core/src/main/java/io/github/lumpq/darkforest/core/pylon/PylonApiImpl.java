@@ -89,6 +89,12 @@ public final class PylonApiImpl implements PylonApi {
 
     @Override public int lost(String family) { return darkforest.pylonService() == null ? 0 : darkforest.pylonService().lost(family); }
 
+    @Override
+    public Map<String, Integer> upgrades(Pylon pylon) {
+        PylonData data = data(pylon);
+        return data == null ? Map.of() : darkforest.pylonService().upgrades().owned(data);
+    }
+
     private PylonData data(Pylon pylon) { return darkforest.pylonService() == null ? null : darkforest.pylonService().byId(pylon.id().toString()); }
     private static String key(PylonButton button) { return button.owner().getName() + ":" + button.id(); }
     Collection<PylonButton> buttons() { return buttons.values(); }

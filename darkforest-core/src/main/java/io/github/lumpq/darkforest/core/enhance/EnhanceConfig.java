@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.enhance;
 
+import io.github.lumpq.darkforest.core.config.Configs;
 import io.github.lumpq.darkforest.core.common.Patterns;
 import io.github.lumpq.darkforest.core.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.enhance.EnhanceChance;
@@ -332,7 +333,7 @@ public final class EnhanceConfig {
 
         // sounds
         Map<String, SoundCfg> sounds = new HashMap<>();
-        ConfigurationSection ss = sec(cfg, "sounds");
+        ConfigurationSection ss = Configs.filled(sec(cfg, "sounds"));
         for (String key : ss.getKeys(false)) {
             SoundCfg s = parseSound(ss.getConfigurationSection(key), log, key);
             sounds.put(key, s);   // none 도 기록해야 공용 config.yml 값으로 대체되지 않음

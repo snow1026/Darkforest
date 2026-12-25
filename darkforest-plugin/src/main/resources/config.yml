@@ -18,10 +18,99 @@ enchant:
 
 debug: false
 
+# 서버를 켤 때 GitHub 릴리스에 더 높은 정식 버전이 있으면 콘솔과 관리자에게 알립니다.
+# 베타 같은 시험판은 알리지 않으며, 자동으로 내려받지도 않습니다.
+update-check:
+  enabled: true
+
 # 강화·인챈트 창과 강화석, 마법가루 등의 전용 텍스처.
 # SnowLibrary가 서버 리소스팩을 만들고 보내므로 plugins/SnowLibrary/config.yml 의 pack 설정이 켜져 있어야 합니다.
 textures:
   enabled: true
+  title-color: "#2e1e0c"       # 전용 배경 위의 창 제목 색. "" 이면 각 창의 title 에 적은 색을 그대로 사용
+
+# 게임, 가문, 파일런, 운영 시간 알림을 보내는 방식. 각 알림의 문구는 team.yml, pylon.yml, world.yml 의 messages 에 있습니다.
+# 꺼진 방식으로만 문구가 적혀 있는 알림은 채팅으로 대신 보냅니다.
+notice:
+  chat: true
+  actionbar: false                # 화면 아래쪽 한 줄
+  title: false                    # 화면 가운데 큰 글씨
+  sound: true
+  discord: true                   # 가문의 Discord 채널
+
+# 데이터 자동 백업. plugins/Darkforest/backups 에 압축 파일로 저장합니다.
+# 가문, 파일런과 창고, 게임 상태, 인증 정보와 모든 yml 이 들어 있습니다. 월드와 플레이어 인벤토리는 포함하지 않습니다.
+# players.yml 의 Discord 봇 토큰도 들어 있으므로 백업 파일을 공개하지 마세요.
+# 복원: /darkforest backup restore <파일> 또는 /darkforest admin 에서 고른 뒤 서버를 껐다 켭니다.
+backup:
+  enabled: true
+  interval: 1h                    # 0: 자동으로 만들지 않음
+  keep: 48                        # 보관할 자동 백업 수. 오래된 것부터 지움
+  on-game-change: true            # 팀 게임을 시작하기 직전과 끝낸 뒤에도 만듦(시작 전 백업에 실패하면 게임을 시작하지 않음). 자동 백업과 따로 보관
+
+# 서버 관리: 관리자 기록, Discord 관리자 채널, 점검 모드, 부정행위 의심, 오류와 렉 알림
+admin:
+  # 누가 어떤 명령어를 쓰고 관리자 화면에서 무엇을 바꿨는지 plugins/Darkforest/logs 에 남깁니다. 보기: /darkforest log [검색]
+  log:
+    enabled: true
+    keep-days: 180                # 이보다 오래된 달의 파일은 서버를 켤 때 지움. 0: 지우지 않음
+    commands: [give, gamemode, tp, teleport, op, deop, ban, pardon, ban-ip, kick, whitelist, effect, enchant, xp, experience, gamerule, time, summon, setblock, fill, clear]  # 함께 기록할 다른 명령어
+    # Darkforest 명령어는 보기만 하는 것을 빼고 모두 기록합니다.
+
+  # 관리자만 보는 Discord 채널. 인증과 Discord 봇을 켰을 때만 동작합니다.
+  discord:
+    enabled: true
+    channel-id: ""                # 비우면 아래 이름의 비공개 채널을 사용
+    channel-name: "관리자-알림"
+    create-channel: true          # 없으면 만듦. auth.discord.admin-role-ids 의 역할과 서버 관리자만 볼 수 있음
+    log: true                     # 관리자 기록
+    suspicion: true               # 부정행위 의심
+    errors: true                  # 플러그인 오류
+    lag: true                     # 서버 렉
+
+  # 점검 모드. /darkforest maintenance <on|off> 또는 관리자 화면. 서버를 껐다 켜도 이어집니다.
+  # OP와, 마지막 접속 때 darkforest.admin.view 권한이 있던 사람은 접속할 수 있습니다.
+  maintenance:
+    default-reason: "서버 점검 중입니다."
+    kick-delay: 10s               # 켠 뒤 접속 중인 사람을 내보내기까지의 시간
+    pause-game: true              # 진행 중인 팀 게임을 함께 멈추고, 끝나면 다시 시작
+    allow-players: []             # 점검 중에도 접속할 수 있는 마인크래프트 이름
+    motd: "<yellow>⚒ 점검 중 <gray><reason>"   # 서버 목록에 보일 문구. 비우면 바꾸지 않음
+    messages:
+      kick: "<yellow>⚒ 서버 점검 중입니다.\n<gray><reason>"
+      started:
+        chat: "<yellow>⚒ 서버 점검을 시작합니다. <white><time></white> 뒤에 접속이 끊깁니다. <gray>(<reason>)"
+        sound: "block.note_block.bell"
+        discord: "⚒️ 서버 점검을 시작합니다. (<reason>)"   # auth.discord.log-channel-id 채널로 보냄
+      ended:
+        chat: "<green>서버 점검이 끝났습니다."
+        discord: "✅ 서버 점검이 끝났습니다. 다시 접속할 수 있습니다."
+
+  # 부정행위 의심. 관리자에게 알리기만 하고 처벌하지 않습니다. 자세히: /darkforest inspect <플레이어>
+  suspicion:
+    cooldown: 30m                 # 같은 사람을 같은 이유로 다시 알리기까지의 시간
+    # window 동안 캔 블록이 minimum-blocks 이상이고, 그중 광물이 amount 개 이상이면서 percent(%) 이상이면 알립니다.
+    # 보통 굴을 파면 다이아몬드는 1~2% 정도입니다. 직접 놓은 광물은 세지 않습니다.
+    mining:
+      enabled: true
+      window: 15m
+      minimum-blocks: 120
+      rules:
+        diamond: { name: "다이아몬드 광석", blocks: [DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE], amount: 32, percent: 8 }
+        ancient-debris: { name: "고대 잔해", blocks: [ANCIENT_DEBRIS], amount: 14, percent: 4 }
+        emerald: { name: "에메랄드 광석", blocks: [EMERALD_ORE, DEEPSLATE_EMERALD_ORE], amount: 24, percent: 8 }
+
+  # Darkforest 에서 난 오류를 관리자 채널로 보냄
+  errors:
+    enabled: true
+    repeat-after: 10m             # 같은 오류를 다시 알리기까지의 시간
+
+  # 서버 속도. duration 동안의 평균 TPS가 tps 보다 낮으면 알립니다. Folia에서는 전역 구역의 속도만 잽니다.
+  lag:
+    enabled: true
+    tps: 15
+    duration: 30s
+    freeze: 10s                   # 서버가 이만큼 멈췄다 돌아오면 알림. 0: 알리지 않음
 
 # 강화·인챈트 공용 이펙트, 소리, 채팅 속 아이템 정보 표시
 feedback:

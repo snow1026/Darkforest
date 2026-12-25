@@ -46,6 +46,109 @@ family:
       description: 소개
       max-members: 최대인원
 
+  # 가문 현황판. 가문의 Discord 채널에 글 하나를 고정해 두고 봇이 계속 고칩니다. 내용이 바뀌었을 때만 고칩니다.
+  # 인증과 Discord 봇, 위의 discord.enabled 가 켜져 있어야 합니다. 파일런의 좌표는 적지 않습니다.
+  board:
+    enabled: true
+    interval: 30s                 # 바뀐 것이 있는지 확인하는 간격. 최소 10초
+    pin: true                     # 글을 채널에 고정. 봇에게 메시지 관리 권한이 필요
+    title: "📋 <family> 가문 현황"
+    color: "#7fe0c8"
+    # 보일 순서. 빼면 보이지 않습니다. game(게임 상태), members(구성원), pylons(파일런), storage(선물보관함), cooldowns(대기 시간), votes(진행 중인 투표)
+    sections: [game, members, pylons, storage, cooldowns, votes]
+    texts:                        # 비우면 그 줄을 적지 않음. <time> 은 Discord가 "3시간 후"처럼 스스로 바꿔 보여 줌
+      empty: "아직 보여 줄 내용이 없습니다."
+      game-running: "🟢 **게임 진행 중**"
+      game-paused: "⏸️ **게임 일시정지**"
+      game-waiting: "⚪ 게임 대기 중"
+      members: "👥 **구성원** 접속 <online>/<members>명"
+      role-leader: " 👑"
+      role-member: ""
+      member-online: "🟢 <player><role>"
+      member-offline: "⚫ <player><role>"
+      member-dead: "💀 <player><role> — <time> 접속 가능"
+      member-waiting: "⛓️ <player><role> — 파일런이 설치될 때까지 접속 불가"
+      pylons: "🗼 **파일런** <pylons>개"
+      pylons-none: "🗼 **파일런이 없습니다!** 빨리 설치하세요."
+      pylons-inactive: "⚠️ 꺼진 파일런 <inactive>개"
+      pylons-lost: "💔 적에게 잃고 되찾지 않은 파일런 <lost>개"
+      decoys: "🎭 미끼 <decoys>개"
+      last-stand: "🔥 **마지막 저항 발동 중** — <time> 끝"
+      gifts: "🎁 **선물보관함** <items>"
+      scout: "🪽 정찰 — <time> 사용 가능"
+      last-stand-cooldown: "🔥 마지막 저항 — <time> 사용 가능"
+      last-stand-ready: "🔥 마지막 저항 준비됨"
+      vote: "🗳️ **<question>** — <turnout>, <time> 마감"
+
+  # 가문 투표. 접속하지 않은 사람은 가문의 Discord 채널에 올라오는 버튼으로, 접속한 사람은 /darkforest vote 로 참여합니다.
+  # 아래의 공통 값은 types 의 종류마다 따로 적어 바꿀 수 있습니다.
+  vote:
+    enabled: true
+    starter: member               # 시작할 수 있는 사람. leader: 리더만 | member: 구성원 누구나
+    duration: 12h                 # 투표 시간. 최소 1분
+    quorum: 50                    # 투표할 수 있는 사람 중 참여해야 하는 비율(%). 모자라면 부결
+    pass: 0                       # 찬성이 받아야 하는 비율(%). 0: 가장 많은 표를 받은 선택지로 결정
+    leader-approval: false        # true: 통과한 뒤 리더가 승인해야 실행. 리더 교체와 의견 묻기에는 적용하지 않음
+    approval-duration: 12h        # 리더가 승인하지 않으면 이 시간 뒤에 부결
+    cooldown: 0                   # 같은 종류를 다시 시작할 수 있을 때까지의 시간
+    max-open: 3                   # 한 가문이 동시에 진행할 수 있는 투표 수
+    end-when-all-voted: true      # 모두 투표하면 바로 마감
+    allow-change: true            # 투표한 뒤 바꿀 수 있음
+    show-counts: true             # 진행 중에 표의 수를 보여 줌
+    show-voters: false            # 누가 어디에 투표했는지 보여 줌
+    tie: leader                   # 표가 같을 때. leader: 리더가 고른 쪽 | fail: 부결
+    types:
+      leader: { enabled: true, quorum: 75, pass: 60, cooldown: 1d }                          # 리더 교체
+      kick: { enabled: true, pass: 60, leader-approval: true, target-can-vote: false, cooldown: 6h }   # 구성원 추방
+      redeem: { enabled: true, starter: leader, duration: 6h }                               # 파일런을 다시 얻으려고 추방할 사람 (pylon.yml 의 redeem)
+      question: { enabled: true, quorum: 0 }                                                 # 의견 묻기. 실행되는 일은 없음
+    discord:
+      enabled: true
+      command: "투표"             # Discord 명령어 이름. 바꾼 뒤 /darkforest reload auth
+      names: { leader: "리더", kick: "추방", redeem: "재획득", question: "질문" }
+      color: "#7fb8f0"
+      footer: "시작: <player>, 마감 <time>"
+      ended: "이미 끝난 투표입니다."
+      not-member: "이 가문의 구성원만 투표할 수 있습니다."
+    messages:
+      agree: "찬성"
+      disagree: "반대"
+      approve: "승인"
+      refuse: "거부"
+      question-leader: "<player>님을 새로운 리더로 바꿀까요?"
+      question-kick: "<player>님을 가문에서 추방할까요?"
+      question-redeem: "파일런을 다시 얻으려고 추방할 사람은? (<count>명)"
+      approval-title: "리더 승인: <question> → <result>"
+      turnout: "<voters>명 중 <voted>명 참여"
+      started:
+        chat: "<#7fb8f0>🗳 가문 투표: <white><question> <gray>(<player> 시작, <time>) <click:run_command:'/darkforest vote'><yellow>[투표하기]</yellow></click>"
+        sound: "block.note_block.bell"
+      started-self: "투표를 시작했습니다: <question>"
+      approval:
+        chat: "<#7fb8f0>🗳 투표가 통과되어 리더의 승인을 기다립니다: <white><question> → <result>"
+      cast: "투표했습니다: <option>"
+      passed:
+        chat: "<green>🗳 투표 통과: <white><question> → <result>"
+        sound: "ui.toast.challenge_complete"
+      failed: "<yellow>🗳 투표 부결: <white><question> <gray>(<reason>)"
+      not-applied: "<red>🗳 투표는 통과했지만 실행하지 못했습니다: <white><question> <gray>(<reason>)"
+      cancelled: "<gray>🗳 투표가 취소되었습니다: <question>"
+      reason-quorum: "참여한 사람이 부족함"
+      reason-rejected: "찬성이 부족함"
+      reason-tie: "표가 같음"
+      reason-refused: "리더가 승인하지 않음"
+      disabled: "이 투표는 사용할 수 없습니다."
+      no-family: "가문에 속해 있어야 합니다."
+      no-member: "가문에서 구성원을 찾을 수 없습니다: <player>"
+      leader-only: "가문의 리더만 할 수 있습니다."
+      cannot-vote: "이 투표에는 참여할 수 없습니다."
+      no-change: "이미 투표했습니다."
+      not-found: "진행 중인 투표를 찾을 수 없습니다."
+      already: "같은 종류의 투표가 이미 진행 중입니다."
+      too-many: "투표를 더 시작할 수 없습니다. 진행 중인 투표나 선택지가 너무 많습니다."
+      cooldown: "<time> 뒤에 다시 시작할 수 있습니다."
+      question-usage: "질문은 200자, 선택지는 2~10개까지입니다. 예) 어디로 갈까? | 북쪽, 남쪽"
+
 # ============================== 팀 게임 ==============================
 # 팀 게임 설정. /darkforest start 로 시작하고 /darkforest stop 으로 끝냅니다.
 # 진행 상태는 plugins/Darkforest/game/state.json 에 저장되어 서버를 껐다 켜도 이어집니다.
@@ -65,6 +168,31 @@ game:
   stop:
     clear-death-bans: true        # 게임이 끝나면 사망 접속 제한을 모두 풂
 
+  # 일시정지. /darkforest pause [이유], /darkforest resume 또는 관리자 화면
+  # 사망 제한, 게임 제한 시간, 정찰과 토템 대기 시간이 함께 멈추고, 다시 시작하면 멈춰 있던 만큼 뒤로 미뤄집니다.
+  # 엔드 개방과 서버 운영 시간처럼 실제 시각을 따르는 것은 멈추지 않습니다.
+  pause:
+    block:                        # 멈춘 동안 막을 것. 크리에이티브 모드의 관리자는 막지 않음
+      damage: true                # 플레이어와 접속 종료 아바타가 받는 피해, 배고픔
+      build: true                 # 블록 설치와 파괴, 폭발로 부서지는 블록
+      interact: true              # 상자, 문, 파일런 메뉴, 엔티티 사용
+      move: false                 # 걸어서 움직이기
+
+  # 승리 조건. 한 가문만 남으면 승리하고 게임이 끝납니다. 결과는 game/history 에 저장되며 /darkforest result 로 다시 볼 수 있습니다.
+  victory:
+    enabled: true
+    min-families: 2               # 이보다 적은 가문으로 시작한 게임은 승패를 정하지 않음
+    eliminate-without-pylon: false  # true: 파일런을 모두 잃은 가문은 합병되지 않아도 탈락
+    time-limit: 0                 # 제한 시간. 예) 14d. 지나면 순위로 승자를 정함. 0: 없음
+    time-limit-ranking: [pylons, destroyed, kills, members]   # 앞에서부터 비교. deaths(적을수록 위)도 사용 가능
+    time-limit-warnings: [1d, 1h, 10m, 1m]
+    auto-stop: true               # 승패가 정해지면 게임을 자동으로 끝냄
+    stop-delay: 30s               # 결과를 알린 뒤 끝내기까지의 시간
+    show-result: true             # 접속한 모두에게 결과 창을 보여 줌
+    fireworks: true
+    discord-log: true             # auth.discord.log-channel-id 채널에도 순위를 보냄
+    commands: []                  # 승리했을 때 콘솔이 실행할 명령어. <family>, <player>(승리한 가문 구성원마다 실행)
+
   # 가문마다 서로 가장 먼 곳을 골라 구성원을 함께 이동시킵니다. 위치는 가문 json 파일의 spawn 에 저장됩니다.
   # 시작할 때 없던 구성원은 다음에 접속할 때 가문 위치로 이동합니다.
   spread:
@@ -76,7 +204,9 @@ game:
     avoid-blocks: [WATER, LAVA, ICE, PACKED_ICE, BLUE_ICE, MAGMA_BLOCK, CACTUS, POWDER_SNOW, SWEET_BERRY_BUSH]
 
   respawn:
-    at-family-spawn: true         # 게임 중에는 가문 위치에서 부활
+    at-first-pylon: true          # 게임 중에는 메인 파일런(남은 것 중 가장 먼저 설치한 것) 근처의 지상에서 부활. 부활시켜 준 사람과 제한이 끝난 사람도 이곳에서 시작
+    pylon-radius: 8               # 파일런에서 이 거리 안의 가장 가까운 안전한 땅 위를 찾음 (1~32). 없으면 가문 위치
+    at-family-spawn: true         # 파일런에서 부활할 수 없으면 가문 위치에서 부활
     block-bed: true               # 침대와 리스폰 정박기로 부활 위치를 바꾸지 못하게 함
 
   # 죽으면 일정 시간 동안 접속할 수 없습니다. 파일런의 부활 메뉴로 바로 풀 수 있습니다.
@@ -84,11 +214,26 @@ game:
     enabled: true
     only-during-game: true        # false: 게임을 시작하지 않아도 적용
     include-avatar: true          # 접속 종료 아바타가 죽어도 적용
-    kick-delay-ticks: 60          # 죽은 뒤 내보내기까지의 시간
+    wait-for-pylon: true          # 가문에 파일런이 없을 때 죽은 구성원은 위의 시간과 별개로 파일런이 다시 설치될 때까지 접속할 수 없음. 리더는 해당하지 않음
+    instant: true                 # 죽으면 바로 내보냄. false: 아래 시간이 지난 뒤 내보냄
+    kick-delay-ticks: 60
     duration:
       leader: 1h
       member: 1d
       no-family: 0                # 0: 제한 없음
+
+  # 가문의 파멸. 파일런을 아직 설치하지 않았거나 실수로 부숴 하나도 없는 동안 리더가 죽으면 가문이 삭제되고 리더 자격도 사라집니다.
+  # 구성원 모두 가문이 없어지므로, 다시 참여하려면 다른 가문의 팀원 뽑기에서 뽑혀야 합니다.
+  # 끄면 리더는 death-ban.duration.leader 가 지난 뒤 돌아와 파일런을 다시 설치할 수 있습니다.
+  # 적이 마지막 파일런을 부쉈을 때는 파멸이 아니라 합병됩니다(pylon.yml 의 break.merge-on-last).
+  ruin:
+    enabled: true
+    only-after-first-pylon: false # true: 게임을 시작하고 아직 파일런을 설치하지 않은 가문에는 적용하지 않음
+    # 아무도 죽지 않아도 파일런 없이 이 시간을 보내면 파멸합니다. 파일런을 설치하면 처음부터 다시 셉니다.
+    without-pylon:
+      limit: 1h                   # 0: 시간으로는 파멸하지 않음
+      count-offline: false        # false: 구성원이 한 명이라도 접속해 있는 시간만 셈 | true: 아무도 없어도 셈
+      warnings: [30m, 10m, 5m, 1m]   # 남은 시간이 이만큼일 때 가문에 알림
 
   chat:
     mode: blocked                 # blocked: 채팅 불가 | family: 가문에게만 보임 | all: 제한 없음
@@ -103,9 +248,33 @@ game:
       title: "<#7fe0c8>게임 시작"
       subtitle: "<gray>파일런을 세우고 살아남으세요"
       sound: "event.raid.horn"
+    victory:
+      chat: "<#ffd86b>🏆 <white><family></white> 가문이 승리했습니다! <gray>(<members>)"
+      title: "<#ffd86b><family>"
+      subtitle: "<white>최후의 가문"
+      sound: "ui.toast.challenge_complete"
+      discord: "🏆 <family> 가문이 승리했습니다! (<members>, 진행 시간 <time>)"
+    draw:
+      chat: "<yellow>승패를 가리지 못하고 게임이 끝났습니다."
+      title: "<yellow>무승부"
+      discord: "🤝 팀 게임이 무승부로 끝났습니다. (진행 시간 <time>)"
+    eliminated: "<red><family> 가문이 모든 파일런을 잃고 탈락했습니다."
+    time-left:
+      chat: "<yellow>팀 게임이 끝나기까지 <white><time></white> 남았습니다."
+      sound: "block.note_block.bell"
+    no-result: "<yellow>아직 끝난 게임이 없습니다."
     stopped:
       chat: "<yellow>팀 게임이 끝났습니다."
       title: "<yellow>게임 종료"
+    paused:
+      chat: "<yellow>⏸ 게임이 일시정지되었습니다. <gray>(<reason>)"
+      sound: "block.note_block.bell"
+      discord: "⏸️ 게임이 일시정지되었습니다. (<reason>)"
+    resumed:
+      chat: "<green>▶ 게임을 다시 시작합니다! <gray>(멈춰 있던 시간: <time>)"
+      sound: "block.note_block.pling"
+      discord: "▶️ 게임을 다시 시작합니다. (멈춰 있던 시간: <time>)"
+    paused-action: "<yellow>게임이 일시정지되어 지금은 할 수 없습니다."
     placed: "<gray><white><family></white> 가문의 시작 위치로 이동했습니다."
     leader-died:
       chat: "<red>리더 <white><player></white>이(가) 죽었습니다. <time> 동안 접속할 수 없습니다."
@@ -113,8 +282,71 @@ game:
     member-died:
       chat: "<red><white><player></white>이(가) 죽었습니다. <time> 동안 접속할 수 없습니다."
       discord: "💀 <player>이(가) 죽었습니다. <time> 동안 접속할 수 없습니다."
+    member-died-no-pylon:
+      chat: "<red><white><player></white>이(가) 죽었습니다. 가문에 파일런이 없어 다시 설치할 때까지 접속할 수 없습니다."
+      discord: "💀 <player>이(가) 죽었습니다. 가문에 파일런이 없어 다시 설치할 때까지 접속할 수 없습니다."
+    pylon-restored:
+      chat: "<green>파일런이 설치되어 <white><players></white> 님이 더 이상 파일런을 기다리지 않아도 됩니다."
+      discord: "💚 파일런이 설치되어 <players> 님이 더 이상 파일런을 기다리지 않아도 됩니다. 남은 사망 제한 시간이 있으면 그 뒤에 접속할 수 있습니다."
+    ruined:
+      chat: "<dark_red>☠ <white><family></white> 가문이 파멸했습니다! <gray>파일런이 없는 동안 리더 <player>이(가) 죽었습니다."
+      title: "<dark_red>가문의 파멸"
+      subtitle: "<white><family>"
+      sound: "entity.wither.spawn"
+      discord: "☠️ <family> 가문이 파멸했습니다! 파일런이 없는 동안 리더 <player>이(가) 죽었습니다. (구성원: <members>)"
+    ruined-no-pylon:
+      chat: "<dark_red>☠ <white><family></white> 가문이 파멸했습니다! <gray>파일런 없이 <time>을 보냈습니다."
+      title: "<dark_red>가문의 파멸"
+      subtitle: "<white><family>"
+      sound: "entity.wither.spawn"
+      discord: "☠️ <family> 가문이 파멸했습니다! 파일런 없이 <time>을 보냈습니다. (구성원: <members>)"
+    no-pylon:
+      chat: "<red>⚠ 가문에 파일런이 없습니다. <white><time></white> 안에 설치하지 않으면 가문이 파멸합니다!"
+      sound: "block.note_block.bass"
+      discord: "⚠️ 가문에 파일런이 없습니다. <time> 안에 설치하지 않으면 가문이 파멸합니다! (구성원이 접속해 있는 동안만 셈)"
+    ruined-kick: "<dark_red><family> 가문이 파멸했습니다.\n<gray>다른 가문의 팀원으로 뽑히면 다시 참여할 수 있습니다."
+    banned-no-pylon: "<red>가문에 파일런이 없을 때 죽어서 접속할 수 없습니다.\n<gray>파일런이 다시 설치될 때까지 기다려 주세요."
     banned: "<red>죽어서 접속할 수 없습니다.\n<gray>남은 시간: <white><time>\n<gray>가문의 파일런에서 부활시킬 수 있습니다."
     bed-blocked: "<red>게임 중에는 침대로 부활 위치를 정할 수 없습니다."
     chat-blocked:
       actionbar: "<red>채팅을 사용할 수 없습니다."
     family-chat: "<dark_gray>[<green><family></green>] <white><player><gray>: <white><message>"
+
+  # 결과 창. <rank> <family> <destroyed>(파괴한 파일런) <lost>(잃은 파일런) <kills> <deaths> <members> <merged>(합병한 가문) <fate>(탈락한 이유) <time>(진행 시간)
+  result-menu:
+    title: "<#ffd86b>게임 결과"
+    rows: 5
+    design: { enable: true, name: gui/pylon_list, rows: 5, show-title: true }
+    filler: { enabled: true, material: GRAY_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
+    header: { enabled: true, slot: 4, material: NETHER_STAR, texture: item/button_max, name: "<#ffd86b><family> 승리", lore: ["<gray>진행 시간: <white><time>"] }
+    header-draw: { material: CLOCK, name: "<yellow>무승부", lore: ["<gray>진행 시간: <white><time>"] }
+    slots: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
+    winner: { material: GOLDEN_HELMET, name: "<#ffd86b><rank>위 <white><family>", lore: ["<gray>파일런 파괴: <white><destroyed>  <gray>잃음: <white><lost>", "<gray>처치: <white><kills>  <gray>사망: <white><deaths>", "<gray>인원: <white><members>명", "<#ffd86b>승리"] }
+    survivor: { material: IRON_HELMET, name: "<green><rank>위 <white><family>", lore: ["<gray>파일런 파괴: <white><destroyed>  <gray>잃음: <white><lost>", "<gray>처치: <white><kills>  <gray>사망: <white><deaths>", "<gray>인원: <white><members>명", "<green>생존"] }
+    eliminated: { material: LEATHER_HELMET, name: "<gray><rank>위 <white><family>", lore: ["<gray>파일런 파괴: <white><destroyed>  <gray>잃음: <white><lost>", "<gray>처치: <white><kills>  <gray>사망: <white><deaths>", "<red>탈락 <gray>(<fate>)"] }
+    previous: { slot: 36, material: ARROW, texture: item/button_back, name: "<gray>← 이전" }
+    next: { slot: 44, material: ARROW, name: "<gray>다음 →" }
+
+# ============================== 규칙 안내 ==============================
+# 지금 설정으로 게임 규칙을 만들어 게임과 Discord에 보냅니다. 문장은 자동으로 만들어지며, 꺼진 기능은 적지 않습니다.
+# 누구나 /darkforest rules 로 볼 수 있고, 관리자는 /darkforest rules send <discord|game|all> 이나 관리자 화면에서 보낼 수 있습니다.
+rules:
+  title: "게임 규칙"
+  extra: []                       # 직접 추가할 규칙. 예) ["버그를 악용하지 마세요.", "욕설을 하지 마세요."]
+  hidden-sections: []             # 적지 않을 항목. family, game, pylon, zone, destroy, death, features, info, items, world, end, hours, avatar, equipment, extra
+  ingame:
+    full: false                   # 모두에게 보낼 때 true: 전체 내용 | false: 눌러서 볼 수 있는 목록
+  # 규칙 글 하나를 계속 고쳐 쓰고, yml 을 고쳐 다시 읽으면 달라진 내용을 패치 글로 올립니다. 인증과 Discord 봇이 필요합니다.
+  # 서버를 꺼 둔 동안 고친 내용은 다시 켰을 때 올립니다.
+  discord:
+    enabled: true
+    channel-id: ""                # 비우면 아래 이름의 채널을 사용
+    channel-name: "규칙"
+    create-channel: true          # 채널이 없으면 봇만 쓸 수 있는 채널을 만듦. 봇에게 채널 관리 권한이 필요
+    auto: true                    # false: 명령어나 관리자 화면에서 보낼 때만 올림
+    delay: 30s                    # 여러 값을 이어서 고쳐도 한 번에 알리도록 마지막 변경 뒤 기다리는 시간
+    patch-notes: true             # false: 규칙 글만 고치고 패치 글은 올리지 않음
+    other-values: true            # 규칙 문장에 없는 강화 능력, 인챈트, 비용 같은 세부 수치의 변경도 패치 글에 적음
+    intro: ""                     # 규칙 글 맨 위의 소개. 비우면 기본 문구
+    color: "#7fe0c8"
+    patch-color: "#ffd86b"

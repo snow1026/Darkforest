@@ -44,4 +44,10 @@ public final class GameApiImpl implements GameApi {
 
     @Override public boolean stop() { return darkforest.gameService() != null && darkforest.gameService().stop().ok(); }
     @Override public int deaths(OfflinePlayer player) { return darkforest.gameService() == null ? 0 : darkforest.gameService().deaths(player.getUniqueId()); }
+
+    @Override
+    public Optional<String> lastWinner() {
+        GameResult last = darkforest.gameService() == null ? null : darkforest.gameService().victory().last();
+        return last == null || last.winner().isEmpty() ? Optional.empty() : Optional.of(last.winner());
+    }
 }

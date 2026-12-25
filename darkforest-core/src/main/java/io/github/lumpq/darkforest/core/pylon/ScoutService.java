@@ -106,7 +106,7 @@ public final class ScoutService implements Listener {
             launch(player);
             return;
         }
-        pylons.notice().send(player, "scout-countdown", Var.text("time", left));
+        if (pylons.notice().actionbar() || left % 30 == 0 || left == 10 || left <= 3) pylons.notice().send(player, "scout-countdown", Var.text("time", left));
         Scheduler.runEntityLater(plugin, player, () -> countdown(player, left - 1), 20L);
     }
 
@@ -120,7 +120,7 @@ public final class ScoutService implements Listener {
             pylons.notice().send(player, "scout-no-sky");
             return;
         }
-        long cooldown = millis("cooldown", "3h");
+        long cooldown = (long) (millis("cooldown", "3h") * (1 - Math.clamp(pylons.upgrades().number(family.familyName(), "scout-cooldown-discount"), 0, 90) / 100));
         ItemStack chest = player.getInventory().getChestplate();
         synchronized (pylons.state()) {
             pylons.state().scoutReadyAt.put(PylonService.key(family.familyName()), System.currentTimeMillis() + cooldown);
@@ -130,7 +130,7 @@ public final class ScoutService implements Listener {
         pylons.save();
         player.getInventory().setChestplate(SnowItem.of(Material.ELYTRA).name(pylons.config().getString("pylon.scout.elytra-name", "<#8fd0ff>정찰용 겉날개"))
                 .unbreakable().data(key, PersistentDataType.BYTE, (byte) 1).build());
-        int rockets = Math.clamp(pylons.config().getInt("pylon.scout.rockets", 32), 0, 640);
+        int rockets = Math.clamp(pylons.config().getInt("pylon.scout.rockets", 32) + (int) pylons.upgrades().number(family.familyName(), "scout-rockets"), 0, 640);
         int power = Math.clamp(pylons.config().getInt("pylon.scout.rocket-power", 2), 1, 3);
         for (int left = rockets; left > 0; left -= 64) {
             player.getInventory().addItem(SnowItem.of(Material.FIREWORK_ROCKET).amount(Math.min(64, left)).firework(power).data(key, PersistentDataType.BYTE, (byte) 1).build());

@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.enchant;
 
+import io.github.lumpq.darkforest.core.admin.Access;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.command.SettingsCommand;
 import io.github.lumpq.darkforest.core.text.Reply;
@@ -62,11 +63,11 @@ public final class EnchantCommand {
                     enchant.clear(hand);
                     return true;
                 })))
-                .sub("settings", sub -> settings.build(sub, "enchant", "darkforest.admin")));
+                .sub("settings", sub -> settings.build(sub, "enchant", Access.SETTINGS)));
     }
 
     private static Commands admin(Commands node, String description) {
-        return node.description(description).permission("darkforest.admin").playerOnly();
+        return node.description(description).permission(Access.GAME).playerOnly();
     }
 
     private ItemStack held(Player player) {
@@ -85,7 +86,7 @@ public final class EnchantCommand {
     private void info(Player p) {
         ItemStack hand = held(p);
         EnchantEngine.State state = enchant.state(hand);
-        boolean slots = enchant.config().display().showSlotCount() || p.hasPermission("darkforest.admin");
+        boolean slots = enchant.config().display().showSlotCount() || p.hasPermission(Access.VIEW);
         Reply.title(p, "[" + hand.getType() + "]"
                 + (slots ? " 슬롯 " + state.capacity() + "/" + enchant.config().count().max() + " ·" : "")
                 + " 굴린 횟수 " + state.rolls() + " · 고정 " + state.locks().size() + "개");

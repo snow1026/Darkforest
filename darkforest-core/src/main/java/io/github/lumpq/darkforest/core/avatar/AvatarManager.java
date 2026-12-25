@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.core.avatar;
 
+import io.github.lumpq.darkforest.core.family.Identity;
+import io.github.lumpq.darkforest.core.family.FamilyService;
 import io.github.lumpq.darkforest.avatar.Avatar;
 import io.github.lumpq.darkforest.avatar.event.AvatarDeathEvent;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
@@ -225,6 +227,8 @@ public final class AvatarManager {
         if (pendingKill.remove(owner) || records.containsKey(owner)) return;
         if (!settings.enabled() || settings.skipGamemodes().contains(player.getGameMode().name())) return;
         if (settings.registeredOnly() && auth.store().byUuid(owner) == null) return;
+        // 죽어서 접속이 막힌 사람은 내보내기 직전에 부활했더라도 아바타를 남기지 않음
+        if (DarkforestImpl.get().gameService() != null && DarkforestImpl.get().gameService().barred(owner)) return;
         boolean dead = player.isDead();
         if (dead && settings.noAvatarIfDead()) return;
 
@@ -851,9 +855,30 @@ public final class AvatarManager {
                 TextUtil.actionBar(viewer, Mini.escape("다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
                 return;
             }
-            if (entry.menu == null) entry.menu = new AvatarMenu(data, settings, viewer.getUniqueId());
+            if (entry.menu == null) {
+                entry.menu = new AvatarMenu(data, settings, viewer.getUniqueId());
+                if (settings.showHead()) leaderHead(entry.menu, data, viewer);
+            }
             viewer.openInventory(entry.menu.inventory);
         }
+    }
+
+    /** 머리를 지금 리더의 스킨으로 바꿈. 바로 알 수 없으면 아바타 본체와 같은 스킨을 보여 주다가 찾은 뒤에 바꿈 */
+    private void leaderHead(AvatarMenu menu, AvatarData data, Player viewer) {
+        FamilyService families = DarkforestImpl.get().familyService();
+        Identity leader = families == null ? null : families.skinLeader(families.identity(data.owner()));
+        if (leader == null) return;
+        Player online = Bukkit.getPlayer(leader.uniqueId());
+        Skin worn = online == null ? null : DarkforestImpl.get().platform().skinOf(online);
+        AvatarData left = records.get(leader.uniqueId());
+        String known = worn != null ? worn.url() : left == null ? null : left.skinUrl;
+        if (known != null && !known.isBlank()) {
+            menu.head(data, known);
+            return;
+        }
+        DarkforestImpl.get().platform().findSkin(leader.uniqueId(), leader.minecraftName()).thenAccept(found -> {
+            if (found != null) Scheduler.runEntity(plugin, viewer, () -> { if (!menu.closed) menu.head(data, found.url()); });
+        }).exceptionally(error -> null); // 찾지 못하면 본체와 같은 스킨 그대로
     }
 
     /** GUI 변경을 다음 틱에 저장하고 아바타 장비에 반영 */

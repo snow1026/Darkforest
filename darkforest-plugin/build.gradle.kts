@@ -51,6 +51,8 @@ tasks {
         mergeServiceFiles()
         mergeServiceFiles("META-INF/darkforest") // 버전 모듈들의 nms-versions를 하나로 합침
         exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/*.kotlin_module", "module-info.class", "META-INF/versions/*/module-info.class")
+        // 함께 담는 라이브러리의 라이선스. JDA의 라이브러리를 바꾸면 THIRD-PARTY.txt도 고침
+        from("licenses") { into("META-INF/licenses") }
         listOf("LICENSE", "LICENSE.txt", "NOTICE", "NOTICE.txt").forEach { append("META-INF/$it", "\n\n") }
 
         val lib = "io.github.lumpq.darkforest.lib"

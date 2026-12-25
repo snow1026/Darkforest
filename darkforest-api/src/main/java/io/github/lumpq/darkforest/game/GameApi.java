@@ -26,7 +26,7 @@ public interface GameApi {
     Optional<Location> spawn(String family);
 
     /**
-     * 사망으로 접속할 수 없는 남은 시간을 반환합니다.
+     * 사망으로 접속할 수 없는 남은 시간을 반환합니다. 가문의 파일런이 다시 설치되기를 기다리는 제한은 끝나는 시각이 없어 포함하지 않습니다.
      *
      * @param player 확인할 플레이어
      * @return 남은 시간. 제한이 없으면 {@link Duration#ZERO}
@@ -62,4 +62,11 @@ public interface GameApi {
      * @return 죽은 횟수
      */
     int deaths(OfflinePlayer player);
+
+    /**
+     * 가장 최근에 승패가 정해진 게임의 승리 가문을 반환합니다.
+     *
+     * @return 가문 이름. 끝난 게임이 없거나 무승부였으면 빈 값
+     */
+    Optional<String> lastWinner();
 }

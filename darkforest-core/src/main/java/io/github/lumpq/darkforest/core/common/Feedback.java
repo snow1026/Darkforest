@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.common;
 
+import io.github.lumpq.darkforest.core.config.Configs;
 import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.core.util.TextUtil;
@@ -40,6 +41,7 @@ public final class Feedback {
     public static Map<String, SoundCfg> parseSounds(ConfigurationSection ss, Logger log, String file) {
         Map<String, SoundCfg> out = new HashMap<>();
         if (ss == null) return out;
+        ss = Configs.filled(ss);
         for (String key : ss.getKeys(false)) {
             SoundCfg s = parseSound(ss.getConfigurationSection(key), log, file, key);
             out.put(key, s);   // none 도 기록 (config.yml 값으로 대체되지 않게)

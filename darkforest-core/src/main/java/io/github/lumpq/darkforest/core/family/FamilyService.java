@@ -34,7 +34,10 @@ public final class FamilyService {
     private final List<FamilyHook> hooks = new CopyOnWriteArrayList<>();
     private volatile boolean netherWarned;
 
+    private final DarkforestImpl darkforest;
+
     public FamilyService(DarkforestImpl darkforest, AuthService auth) {
+        this.darkforest = darkforest;
         this.plugin = darkforest.plugin();
         this.auth = auth;
         this.store = new FamilyStore(plugin.getDataFolder(), plugin.getLogger());
@@ -207,6 +210,22 @@ public final class FamilyService {
         }
     }
 
+    /** 구성원을 새 리더로 바꾸고 지금 리더를 구성원으로 내림. 한 번에 저장하므로 리더가 없는 순간이 없음 */
+    public Result changeLeader(String familyName, String memberName) {
+        Result unavailable = requireEnabled();
+        if (unavailable != null) return unavailable;
+        synchronized (store) {
+            FamilyData family = store.byName(familyName);
+            if (family == null) return Result.fail("가문을 찾을 수 없습니다.");
+            String next = family.members().stream().filter(name -> name.equalsIgnoreCase(memberName)).findFirst().orElse(null);
+            if (next == null) return Result.fail("해당 가문에서 멤버를 찾을 수 없습니다.");
+            List<String> members = new ArrayList<>(family.members());
+            members.remove(next);
+            if (family.leader() != null) members.add(family.leader());
+            return save(family.withLeadership(next, members), next + "을(를) " + family.familyName() + " 가문의 리더로 지정했습니다.");
+        }
+    }
+
     public Result removeMember(String familyName, String memberName) {
         Result unavailable = requireEnabled();
         if (unavailable != null) return unavailable;
@@ -285,6 +304,58 @@ public final class FamilyService {
         syncDiscord(merged, null);
         refreshOnlineNames();
         return Result.ok(absorbed.familyName() + " 가문을 " + merged.familyName() + " 가문에 합쳤습니다. 인원 " + merged.participantCount() + "명");
+    }
+
+    /**
+     * 백업에 있던 모습으로 되돌림. 그사이 다른 가문의 구성원이 된 사람은 데려오고, 다른 가문의 리더가 된 사람은 두고 옴.
+     * 백업 뒤에 들어온 구성원은 그대로 남음
+     */
+    public Result restore(FamilyData old) {
+        Result unavailable = requireEnabled();
+        if (unavailable != null) return unavailable;
+        FamilyData restored;
+        List<FamilyData> donors = new ArrayList<>();
+        List<String> left = new ArrayList<>();
+        boolean created;
+        synchronized (store) {
+            FamilyData now = store.byName(old.familyName());
+            created = now == null;
+            List<String> members = new ArrayList<>();
+            String leader = null;
+            try {
+                for (String name : old.participants()) {
+                    FamilyData other = store.containing(name);
+                    if (other != null && !other.familyName().equalsIgnoreCase(old.familyName())) {
+                        if (other.isLeader(name)) {
+                            left.add(name);
+                            continue;
+                        }
+                        FamilyData without = other.withMembers(other.members().stream().filter(member -> !member.equalsIgnoreCase(name)).toList());
+                        store.save(without);
+                        donors.removeIf(donor -> donor.familyName().equals(without.familyName()));
+                        donors.add(without);
+                    }
+                    if (old.isLeader(name)) leader = name;
+                    else members.add(name);
+                }
+                if (now != null) for (String name : now.participants()) if (!old.contains(name)) members.add(name);
+                restored = new FamilyData(old.familyName(), leader, members, old.prefix(), old.description(), old.maxMembers(), now == null ? "" : now.discordCategoryId(), now == null ? "" : now.discordTextChannelId(),
+                        now == null ? "" : now.discordVoiceChannelId(), old.spawn());
+                if (created) store.create(restored);
+                else store.save(restored);
+            } catch (IOException e) {
+                return Result.fail(errorMessage(e));
+            }
+        }
+        for (FamilyData donor : donors) {
+            changed(donor, FamilyChangeEvent.Type.UPDATED);
+            syncDiscord(donor, null);
+        }
+        changed(restored, created ? FamilyChangeEvent.Type.CREATED : FamilyChangeEvent.Type.UPDATED);
+        syncDiscord(restored, null);
+        refreshOnlineNames();
+        return Result.ok(restored.familyName() + " 가문을 " + (created ? "다시 만들었습니다" : "되돌렸습니다") + " (인원 " + restored.participantCount() + "명)."
+                + (left.isEmpty() ? "" : " 다른 가문의 리더라서 데려오지 못한 사람: " + String.join(", ", left) + "."));
     }
 
     /** 산개 위치를 저장 */
@@ -434,8 +505,13 @@ public final class FamilyService {
         return max == 0 || nextCount <= max;
     }
 
+    /** 강화로 늘어난 인원을 뺀 설정값. 0이면 무제한 */
+    public int configuredMaxMembers(FamilyData family) { return familySettings().effectiveMaxMembers(family); }
+
     private int effectiveMax(FamilyData family) {
-        return familySettings().effectiveMaxMembers(family);
+        int max = familySettings().effectiveMaxMembers(family);
+        // 파일런 강화로 늘어난 인원. 무제한이면 그대로
+        return max == 0 || darkforest.pylonService() == null ? max : max + (int) darkforest.pylonService().upgrades().number(family.familyName(), "max-members");
     }
 
     private FamilySettings familySettings() {
@@ -447,11 +523,16 @@ public final class FamilyService {
         for (FamilyData family : store.all()) syncDiscord(family, null);
     }
 
-    public void applyLeaderSkin(Player player, Identity user) {
-        if (!enabled() || !familySettings().followLeaderSkin()) return;
+    /** 이 사람이 따라야 할 가문 리더. 리더 스킨을 쓰지 않거나, 가문이 없거나, 본인이 리더면 null */
+    public Identity skinLeader(Identity user) {
+        if (user == null || !enabled() || !familySettings().followLeaderSkin()) return null;
         FamilyData family = store.containing(user.name());
-        if (family == null || family.leader() == null || family.leader().equalsIgnoreCase(user.name())) return;
-        Identity leader = identity(family.leader());
+        if (family == null || family.leader() == null || family.leader().equalsIgnoreCase(user.name())) return null;
+        return identity(family.leader());
+    }
+
+    public void applyLeaderSkin(Player player, Identity user) {
+        Identity leader = skinLeader(user);
         if (leader == null) return;
 
         Player onlineLeader = Bukkit.getPlayer(leader.uniqueId());
@@ -464,7 +545,7 @@ public final class FamilyService {
                 if (player.isOnline()) DarkforestImpl.get().platform().skin(player, found);
             });
         }).exceptionally(error -> {
-            plugin.getLogger().warning("가문 리더 스킨을 불러오지 못했습니다 (" + family.familyName() + "): " + error.getMessage());
+            plugin.getLogger().warning("가문 리더 스킨을 불러오지 못했습니다 (" + leader.name() + "): " + error.getMessage());
             return null;
         });
     }

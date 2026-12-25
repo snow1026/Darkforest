@@ -23,4 +23,11 @@ class ConfigsTest {
         assertFalse(base.contains("gui.legacy-button"));
         assertEquals("kept", split.getString("gui.source-only"));
     }
+
+    @Test
+    void movesCommentsBesideFlowValues() {
+        assertEquals("a:\n  # 설명 # 둘\n  b: [1, \"#x\"]\n  c: 1 # 그대로\n", Configs.keepComments("a:\n  b: [1, \"#x\"]   # 설명 # 둘\n  c: 1 # 그대로\n"));
+        String quoted = "a: \"[x] # 주석 아님\"\n";
+        assertEquals(quoted, Configs.keepComments(quoted));
+    }
 }

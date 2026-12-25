@@ -39,10 +39,29 @@ class ResourcesTest {
         for (int rows = 2; rows <= 6; rows++) assertBackground("lock_" + rows, rows);
         YamlConfiguration pylon = YamlConfiguration.loadConfiguration(RESOURCES.resolve("pylon.yml").toFile());
         for (String name : pylon.getConfigurationSection("pylon-menu").getKeys(false)) {
+            if (name.equals("upgrade")) continue;
             var window = pylon.getConfigurationSection("pylon-menu." + name);
+            if (!window.contains("design.rows")) continue; // 줄 수에 맞춰 고르는 배경은 아래에서 확인
             int rows = window.getInt("design.rows");
             assertBackground(window.getString("design.name").substring("gui/".length()), rows);
-            if (!name.equals("storage")) assertEquals(window.getInt("rows"), rows, name + ": 배경과 창의 줄 수");
+            assertEquals(window.getInt("rows"), rows, name + ": 배경과 창의 줄 수");
+        }
+        assertBackground("pylon_menu_4", 4);
+        assertBackground("pylon_tree_6", 6);
+        assertBackground("pylon_level_3", 3);
+        for (int rows = 1; rows <= 6; rows++) assertBackground("pylon_storage_" + rows, rows);
+        for (int rows = 1; rows <= 5; rows++) assertBackground("pylon_storage_nav_" + rows, rows + 1);
+        assertBackground("pylon_shop_3", 3);
+        assertBackground("pylon_alerts_3", 3);
+        assertBackground("admin_main_5", 5);
+        assertBackground("admin_list_6", 6);
+        assertBackground("admin_confirm_3", 3);
+        // 글자 이미지는 오른쪽 끝의 투명한 열을 폭에서 빼므로, 끝 열에 픽셀이 있어야 제목이 밀리지 않음
+        for (String name : List.of("pylon_menu_4", "pylon_storage_1", "pylon_storage_4", "pylon_storage_nav_3", "pylon_shop_3", "pylon_alerts_3", "admin_main_5", "admin_list_6", "admin_confirm_3", "frame_button", "frame_gold", "frame_locked", "pylon_tree_6", "pylon_level_3")) {
+            BufferedImage image = ImageIO.read(RESOURCES.resolve("textures/gui/" + name + ".png").toFile());
+            boolean filled = false;
+            for (int y = 0; y < image.getHeight(); y++) filled |= image.getRGB(image.getWidth() - 1, y) >>> 24 != 0;
+            assertTrue(filled, name);
         }
     }
 
@@ -51,6 +70,18 @@ class ResourcesTest {
         assertEquals(176 + MARGIN * 2, image.getWidth(), name);
         assertEquals(114 + rows * 18 + MARGIN * 2, image.getHeight(), name);
         assertTrue(image.getHeight() <= 256, name + ": 리소스팩 글자 이미지는 256픽셀까지");
+    }
+
+    /** 그려 둔 아이템 그림이 모두 리소스팩에 등록되는지. 빠지면 게임에서 깨진 그림으로 보임 */
+    @Test
+    void everyItemTextureIsRegistered() throws Exception {
+        var field = io.github.lumpq.darkforest.core.texture.Textures.class.getDeclaredField("ITEMS");
+        field.setAccessible(true);
+        java.util.Set<String> drawn = new java.util.TreeSet<>();
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("textures/item"))) {
+            files.forEach(file -> drawn.add(file.getFileName().toString().replace(".png", "")));
+        }
+        assertEquals(drawn, new java.util.TreeSet<>((List<?>) field.get(null)).stream().map(String::valueOf).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new)));
     }
 
     /** 메뉴의 기능마다 스위치와 버튼이 있고 버튼 위치가 겹치지 않음 */
@@ -85,5 +116,21 @@ class ResourcesTest {
         assertEquals(List.of("SnowLibrary"), plugin.getStringList("depend"));
         assertTrue(plugin.getBoolean("folia-supported"));
         assertFalse(plugin.contains("commands"), "명령어는 SnowLib으로 등록함");
+    }
+
+    /** 기본 강화 설정이 꺼져 있고, 켰을 때 그림과 조건이 모두 맞는지 */
+    @Test
+    void upgradesAreOffByDefaultAndConsistent() {
+        YamlConfiguration pylon = YamlConfiguration.loadConfiguration(RESOURCES.resolve("pylon.yml").toFile());
+        assertFalse(pylon.getBoolean("pylon.features.upgrade"));
+        var tree = pylon.getConfigurationSection("pylon.upgrade.tree");
+        java.util.Set<Integer> slots = new java.util.HashSet<>(java.util.Set.of(pylon.getInt("pylon-menu.upgrade.tree.back.slot")));
+        for (String mode : List.of("tree", "levels")) for (String id : pylon.getConfigurationSection("pylon.upgrade." + mode).getKeys(false)) {
+            var node = pylon.getConfigurationSection("pylon.upgrade." + mode + "." + id);
+            if (mode.equals("tree")) assertTrue(slots.add(node.getInt("slot")), id);
+            for (String parent : node.getStringList("requires")) assertTrue(tree.contains(parent), id);
+            for (String effect : node.getConfigurationSection("effects").getKeys(false)) assertTrue(pylon.contains("pylon-menu.upgrade.effect-names." + effect), effect);
+            assertFalse(node.getMapList("cost").isEmpty(), id);
+        }
     }
 }

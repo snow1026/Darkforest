@@ -20,11 +20,24 @@ pylon:
     log: true                     # 침입, 파괴 등의 기록
     alerts: true                  # 받을 알림 선택. 끄면 모든 알림을 받음
     redeem: true                  # 구성원을 추방하고 잃은 파일런 다시 얻기 (/darkforest redeem 포함)
+    upgrade: false                # 파일런 강화. 기본으로 꺼져 있음. 방식과 내용은 아래 upgrade 에서 설정
+
+  # 누른 사람에게만 들리는 소리. sound: none 이면 소리 없음
+  sounds:
+    open: { sound: "block.beacon.power_select", volume: 0.6, pitch: 1.4 }   # 파일런을 우클릭해 메뉴를 열 때
+    click: { sound: "ui.button.click", volume: 0.6, pitch: 1.2 }             # 메뉴의 버튼을 누를 때
 
   only-during-game: true          # true: /darkforest start 이후에만 신호기가 파일런으로 동작
   check-interval-ticks: 20        # 활성화 확인과 효과 적용 주기
   required-tier: 1                # 활성화에 필요한 신호기 단계. 1: 아래에 3x3 블록 9개
   barrier: true                   # 파일런 위로 최대 높이까지 배리어를 쌓아 블록을 놓지 못하게 함
+
+  # 플레이어에게 파일런의 좌표를 보여 줄지. 끄면 아래 문구에서 <location> 과 그 괄호가 자동으로 빠지므로 문구는 고치지 않아도 됩니다.
+  # 관리자 화면과 /darkforest pylon list 에는 항상 보입니다.
+  coordinates:
+    game: false                   # 설치·활성화·파괴 등의 알림, 파일런 목록, 기록
+    discord: false                # 가문의 Discord 채널 알림
+    distance: true                # 파일런 목록에서 우리 파일런까지의 거리
 
   # 제작대 조합법. 바닐라 신호기 조합법을 대신하며, 만든 파일런은 신호기와 모양이 같습니다.
   crafting:
@@ -50,6 +63,7 @@ pylon:
     size: 100                     # 보호 구역 한 변의 길이(x, z). 높이는 제한 없음
     family-effects: ["haste:3", "resistance:1", "speed:1"]
     enemy-effects: ["slowness:1", "mining_fatigue:2", "glowing:1"]
+    # 구역을 나가면 바로 사라집니다. 크리에이티브 모드는 우리 가문 효과만 받고 침입자로 보지 않습니다.
     no-family-is-enemy: false     # 가문이 없는 플레이어도 적으로 취급
     alert-cooldown-seconds: 60    # 같은 사람이 다시 들어왔을 때 알림을 쉬는 시간
 
@@ -57,12 +71,157 @@ pylon:
   break:
     leader-only: true             # 가문의 리더만 부술 수 있음
     allow-own: true               # 자기 가문의 파일런도 부술 수 있음
-    drop-pylon: own               # 파일런 아이템을 떨어뜨리는 경우: own(자기 것을 부술 때) | always | never
+    drop: never                   # 부서진 파일런이 아이템으로 다시 나오는 경우: never(나오지 않음) | own(자기 것을 부술 때) | always
     merge-on-last: true           # 다른 가문이 마지막 파일런을 부수면 부순 가문 아래로 합병
 
-  # 적에게 파괴된 파일런을 다시 얻는 방법. 구성원 중 무작위로 뽑힌 사람이 가문에서 추방됩니다.
+  # 미끼 파일런. 겉모습, 보호 구역의 디버프, 침입 안내가 진짜와 같아 적이 구별할 수 없습니다.
+  # 가문의 파일런으로 세지 않으므로 부서져도 합병되지 않고, 부활 위치나 창고도 없습니다. 우리 가문은 누구나 부숴서 회수할 수 있습니다.
+  # 설치 높이, 월드, 배리어, 부술 수 있는 사람은 진짜 파일런의 설정을 따릅니다. 자기 보호 구역 밖에도 설치할 수 있습니다.
+  decoy:
+    enabled: true
+    max-per-family: 2             # 0: 제한 없음
+    leader-only: false            # true: 리더만 설치 가능
+    fake-zone: true               # 침입한 적에게 진짜처럼 디버프를 주고 우리 가문에 알림. 다른 가문은 이 구역에 파일런을 설치할 수 없음
+    zone-size: 0                  # 가짜 구역 한 변의 길이. 0: 진짜 파일런과 같음
+    require-base: true            # 가짜 구역이 켜지려면 진짜처럼 아래에 철 블록 등이 필요함
+    trap:                         # 미끼를 부순 적에게 주는 효과
+      effects: ["glowing:1", "slowness:2", "blindness:1"]
+      duration: 30s               # 0: 효과 없음
+      sound: "entity.elder_guardian.curse"
+    crafting:
+      enabled: true
+      amount: 1
+      shape: ["GGG", "GEG", "OOO"]
+      ingredients:
+        G: GLASS
+        E: ENDER_EYE
+        O: OBSIDIAN
+
+  # 마지막 저항. 파일런 강화를 끝까지 올리면 나타나는 강화 항목(아래 upgrade 의 last-stand)을 해금해야 발동합니다.
+  # 적에게 파일런을 잃어 pylons-left 개만 남으면 바로 발동합니다. 시간은 게임을 일시정지하면 함께 멈춥니다.
+  last-stand:
+    pylons-left: 1
+    duration: 10m
+    cooldown: 12h                 # 끝난 뒤 다시 발동할 수 있을 때까지의 시간
+    protect: 1m                   # 발동한 뒤 이 시간 동안 적이 우리 파일런을 부술 수 없음. 0: 사용하지 않음
+    family-effects: ["strength:1", "regeneration:1", "resistance:2"]
+    enemy-effects: ["weakness:1", "slowness:2"]   # 우리 보호 구역에 들어온 적에게 더함
+    everywhere: false             # true: 구역 밖에서도 우리 가문이 효과를 받음
+    broadcast: false              # true: 서버 전체에 알림 | false: 파일런을 부순 가문에게만 알림
+
+  # 파일런 강화. 위의 features.upgrade 를 true 로 바꿔야 동작하며, 끄면 이미 해금한 효과도 멈춥니다(기록은 남음).
+  #
+  # mode
+  #   tree   강화 트리. 앞 항목을 해금해야 다음 항목이 열립니다. 내용은 tree 에서 설정
+  #   level  일반 강화. 1단계부터 차례로 올립니다. 내용은 levels 에서 설정
+  # cost 의 종류: { material: 재질, amount: 수량 } | { item: items.yml 의 ID, amount: 수량 } | { levels: 경험치 레벨 }
+  # effects 의 종류. 해금한 항목의 숫자는 모두 더합니다.
+  #   zone-size 보호 구역 한 변의 길이     storage-rows, storage-pages 창고 줄 수와 페이지 수
+  #   family-effects, enemy-effects 구역 안의 포션 효과. 예) ["regeneration:1"]. 같은 효과는 높은 단계만 적용
+  #   recruit-discount, revive-discount, shop-discount 비용 할인율(%)     max-members 최대 인원
+  #   scout-cooldown-discount 정찰 대기 시간 감소율(%)     scout-rockets 정찰 폭죽 개수
+  #   gifts-per-hour 한 시간마다 선물보관함에 쌓이는 아이템. 예) { enhance-stone: 2 }
+  #   last-stand 1이면 위의 마지막 저항을 해금
+  # final: true 인 항목은 나머지를 모두 최대로 올려야 창에 나타납니다.
+  upgrade:
+    mode: tree
+    scope: family                 # family: 가문의 모든 파일런에 함께 적용 | pylon: 파일런마다 따로 강화하고 부서지면 사라짐
+    leader-only: true             # 리더만 강화할 수 있음. 구성원은 보기만 가능
+    accept-blocks: true           # 블록을 9개로 계산해 함께 받음
+
+    # slot 은 강화 창(6줄)의 위치이고 선은 자동으로 이어집니다.
+    # requires: 모두 해금해야 열림     requires-any: 하나만 해금해도 열림
+    # 더 쓸 수 있는 항목: enabled, max-level(여러 번 올릴 수 있는 단계 수), cost-multiplier(단계마다 비용에 곱함), chance(성공 확률 %, 실패하면 비용만 사라짐), texture
+    tree:
+      core:
+        slot: 40
+        material: NETHER_STAR
+        name: "<#7fe0c8>파일런의 핵"
+        lore: ["<gray>모든 강화의 시작입니다."]
+        cost: [ { material: DIAMOND, amount: 16 } ]
+        effects: { zone-size: 10 }
+      guard:
+        slot: 20
+        material: SHIELD
+        name: "<#8fd0ff>넓은 수호"
+        lore: ["<gray>보호 구역을 더 넓힙니다."]
+        requires: [core]
+        max-level: 3
+        cost-multiplier: 2
+        cost: [ { material: DIAMOND, amount: 16 } ]
+        effects: { zone-size: 10 }
+      life:
+        slot: 22
+        material: GLISTERING_MELON_SLICE
+        name: "<#a6ec7a>생명의 뿌리"
+        lore: ["<gray>죽은 구성원을 더 싸게 부활시킵니다."]
+        requires: [core]
+        cost: [ { material: EMERALD, amount: 32 } ]
+        effects: { revive-discount: 25 }
+      supply:
+        slot: 24
+        material: BARREL
+        name: "<#ffd98f>보급로"
+        lore: ["<gray>창고를 한 줄 늘립니다."]
+        requires: [core]
+        cost: [ { material: GOLD_INGOT, amount: 64 } ]
+        effects: { storage-rows: 1 }
+      pressure:
+        slot: 1
+        material: WITHER_ROSE
+        name: "<#ff9a8a>위압"
+        lore: ["<gray>침입한 적을 더 약하게 만듭니다."]
+        requires: [guard]
+        cost: [ { material: DIAMOND, amount: 48 }, { levels: 30 } ]
+        effects: { enemy-effects: ["slowness:2", "weakness:1"] }
+      blessing:
+        slot: 3
+        material: GOLDEN_APPLE
+        name: "<#ffb3d1>가호"
+        lore: ["<gray>구역 안의 구성원이 체력을 회복합니다."]
+        requires: [guard, life]
+        cost: [ { material: DIAMOND, amount: 48 }, { levels: 30 } ]
+        effects: { family-effects: ["regeneration:1"] }
+      call:
+        slot: 5
+        material: BELL
+        name: "<#d9b8ff>부름"
+        lore: ["<gray>팀원을 더 싸게, 더 많이 뽑습니다."]
+        requires-any: [life, supply]
+        cost: [ { material: EMERALD, amount: 64 }, { levels: 30 } ]
+        effects: { recruit-discount: 25, max-members: 1 }
+      vein:
+        slot: 7
+        material: AMETHYST_CLUSTER
+        name: "<#7fe0c8>마력 광맥"
+        lore: ["<gray>강화 재료가 저절로 모입니다."]
+        requires: [supply]
+        cost: [ { material: GOLD_INGOT, amount: 128 }, { item: enhance-stone, amount: 16 } ]
+        effects: { gifts-per-hour: { enhance-stone: 2, enchant-dust: 2 } }
+      last-stand:                 # 나머지를 모두 최대로 올리면 나타남
+        slot: 4
+        final: true
+        material: TOTEM_OF_UNDYING
+        texture: item/pylon_stand
+        name: "<#ff9a5a>마지막 저항"
+        lore: ["<gray>파일런을 잃고 하나만 남으면", "<gray>잠시 모두가 강해집니다."]
+        requires: [blessing, call]
+        cost: [ { material: DIAMOND, amount: 128 }, { material: EMERALD, amount: 128 }, { levels: 50 } ]
+        effects: { last-stand: 1 }
+
+    # 일반 강화의 단계. 적은 순서대로 올리며 효과는 앞 단계에 더해집니다.
+    levels:
+      "1": { name: "<white>1단계", cost: [ { material: DIAMOND, amount: 16 } ], effects: { zone-size: 10 } }
+      "2": { name: "<white>2단계", cost: [ { material: DIAMOND, amount: 32 } ], effects: { zone-size: 10, storage-rows: 1 } }
+      "3": { name: "<white>3단계", cost: [ { material: DIAMOND, amount: 64 } ], effects: { revive-discount: 25, recruit-discount: 25 } }
+      "4": { name: "<white>4단계", cost: [ { material: DIAMOND, amount: 96 }, { levels: 30 } ], effects: { zone-size: 20, family-effects: ["regeneration:1"] } }
+      "5": { name: "<#ffd86b>5단계", cost: [ { material: DIAMOND, amount: 128 }, { levels: 50 } ], effects: { max-members: 1, enemy-effects: ["slowness:2", "weakness:1"], gifts-per-hour: { enhance-stone: 2, enchant-dust: 2 } } }
+      "6": { final: true, name: "<#ff9a5a>마지막 저항", cost: [ { material: DIAMOND, amount: 192 }, { levels: 50 } ], effects: { last-stand: 1 } }
+
+  # 적에게 파괴된 파일런을 다시 얻는 방법. 구성원 중 투표나 무작위로 정한 사람이 가문에서 추방됩니다.
   # 네더의 별로 신호기를 만들면 추방 없이 파일런을 얻습니다.
   redeem:
+    method: vote                  # vote: 가문 투표로 정함(team.yml 의 family.vote) | random: 무작위. 고를 사람이 없으면 투표하지 않음
     expel-members: 1              # 추방할 인원. 리더는 추방되지 않음
     amount: 1                     # 받을 파일런 개수
     require-loss: true            # 잃은 파일런 수만큼만 가능. false: 언제든지 가능
@@ -83,7 +242,7 @@ pylon:
 
   log:
     size: 100                     # 가문마다 남길 기록 수
-    types: [placed, activated, deactivated, removed, destroyed, destroyed-enemy, intruder, recruited, revived, redeemed]
+    types: [placed, activated, deactivated, removed, destroyed, destroyed-enemy, intruder, recruited, revived, redeemed, upgraded, decoy-placed, decoy-destroyed, decoy-intruder, last-stand]
 
   recruit:
     online-only: false            # true: 접속 중인 사람만 뽑음
@@ -112,6 +271,8 @@ pylon:
       default-rating: 3.0         # 평가가 없는 사람의 별점
 
   revive:
+    totem-animation: true         # 부활시킨 사람의 화면에 불사의 토템 연출과 소리를 냄. 파티클과 소리는 주변에도 보이고 들림
+    close-menu: true              # 부활시키면 창을 닫음
     cost:
       material: EMERALD
       leader: 32                  # 접속 제한 시간이 전부 남았을 때의 비용. 남은 시간에 비례해 줄어듦
@@ -138,7 +299,7 @@ pylon:
     no-family: "<red>가문에 속해 있어야 합니다."
     place-leader-only: "<red>가문의 리더만 파일런을 설치할 수 있습니다."
     place-world: "<red>이 월드에는 파일런을 설치할 수 없습니다."
-    place-height: "<red>파일런은 y=<height> <rule>에만 설치할 수 있습니다."
+    place-height: "<red>파일런은 <level> <rule>에만 설치할 수 있습니다."
     place-limit: "<red>파일런은 <limit>개까지 설치할 수 있습니다."
     place-outside: "<red>새 파일런은 활성화된 우리 파일런의 보호 구역 안에만 설치할 수 있습니다."
     place-enemy: "<red>다른 가문의 파일런 구역에는 설치할 수 없습니다."
@@ -193,6 +354,16 @@ pylon:
     not-enough-levels: "<red>레벨이 부족합니다. <gray>(<levels>레벨 필요)"
     bought: "<green>구매했습니다. <gray>(-<levels>레벨)"
     recruit-empty: "<yellow>뽑을 수 있는 사람이 없습니다."
+    upgraded:
+      chat: "<#ffd86b><player>님이 파일런을 강화했습니다: <white><name>"
+      sound: "block.beacon.power_select"
+      discord: "⬆️ <player>님이 파일런을 강화했습니다: <name>"
+    upgrade-locked: "<red>앞 항목을 먼저 해금해야 합니다."
+    upgrade-cost: "<red>강화에 필요한 재료가 부족합니다."
+    upgrade-failed:
+      chat: "<red>강화에 실패했습니다. <gray>(<name>)"
+      sound: "block.beacon.deactivate"
+    upgrade-empty: "<yellow>설정된 강화가 없습니다."
     recruit-full: "<red>구성원을 더 받을 수 없습니다. <gray>(리더 포함 최대 <max>명)"
     redeem-disabled: "<red>파일런 재획득을 사용할 수 없습니다."
     redeem-none: "<yellow>적에게 잃은 파일런이 없습니다."
@@ -202,6 +373,42 @@ pylon:
     redeem-confirm:
       chat: "<red>구성원 <count>명이 무작위로 추방되고 파일런을 다시 얻습니다. <yellow><seconds>초 안에 한 번 더 실행하면 확정됩니다."
       sound: "block.note_block.bass"
+    redeem-confirm-vote:
+      chat: "<yellow>추방할 구성원 <count>명을 정하는 가문 투표를 시작합니다. <seconds>초 안에 한 번 더 실행하면 시작합니다."
+      sound: "block.note_block.bass"
+    decoy-disabled: "<red>미끼 파일런을 사용할 수 없습니다."
+    decoy-limit: "<red>미끼 파일런은 <limit>개까지 설치할 수 있습니다."
+    decoy-own: "<#b7a0d8>우리 가문의 미끼 파일런입니다. <gray>부수면 회수합니다."
+    decoy-placed:
+      chat: "<#b7a0d8>미끼 파일런이 설치되었습니다. <gray>(<location>, 설치: <player>)"
+      discord: "🎭 미끼 파일런이 설치되었습니다. (<location>, 설치: <player>)"
+    decoy-removed:
+      chat: "<gray>미끼 파일런이 제거되었습니다. (<location>)"
+    decoy-intruder:
+      chat: "<#b7a0d8>🎭 <attacker> 가문의 <player>이(가) 미끼 파일런 근처에 들어왔습니다!"
+      sound: "block.bell.use"
+      discord: "🎭 <attacker> 가문의 <player>이(가) 미끼 파일런 근처에 들어왔습니다!"
+    decoy-destroyed:
+      chat: "<#b7a0d8>🎭 <attacker> 가문의 <player>이(가) 미끼에 걸려들었습니다! <gray>(<location>)"
+      sound: "entity.evoker.prepare_wololo"
+      discord: "🎭 <attacker> 가문의 <player>이(가) 미끼에 걸려들었습니다! (<location>)"
+    decoy-broken: "<dark_purple>미끼였습니다! <gray>함정에 걸렸습니다."
+    last-stand:
+      chat: "<#ff9a5a>🔥 마지막 저항! <white><time></white> 동안 모두 강해집니다. <gray>(처음 <protect> 동안 파일런이 부서지지 않습니다)"
+      title: "<#ff9a5a>마지막 저항"
+      subtitle: "<white><time> 동안 버티세요"
+      sound: "item.totem.use"
+      discord: "🔥 마지막 저항이 발동했습니다! <time> 동안 강해집니다. 지금 접속해 파일런을 지키세요."
+    last-stand-enemy:
+      chat: "<red>🔥 <family> 가문이 마지막 저항을 시작했습니다! <gray>(<time>)"
+      sound: "entity.ravager.roar"
+    last-stand-ended:
+      chat: "<gray>마지막 저항이 끝났습니다."
+    last-stand-protected: "<red>마지막 저항으로 지금은 이 가문의 파일런을 부술 수 없습니다."
+    upgrade-final:
+      chat: "<#ff9a5a>✦ 모든 강화를 마쳐 마지막 항목이 나타났습니다!"
+      sound: "ui.toast.challenge_complete"
+      discord: "✦ 모든 강화를 마쳐 마지막 항목이 나타났습니다!"
     redeemed:
       chat: "<#ff9a8a><player>님이 추방되고 가문이 파일런을 다시 얻었습니다."
       title: "<#ff9a8a>구성원 추방"
@@ -214,6 +421,9 @@ pylon:
       title: "<#d9b8ff><player>"
       subtitle: "<gray>새로운 구성원"
       discord: "🎉 <player>님이 새로운 구성원으로 뽑혔습니다!"
+    main-changed:
+      chat: "<#ffd86b>★ 메인 파일런이 사라져 다음으로 설치한 파일런이 메인이 되었습니다. <gray>(<location>)"
+      discord: "⭐ 메인 파일런이 사라져 다음으로 설치한 파일런이 메인이 되었습니다. (<location>)"
     revived:
       chat: "<green><reviver>님이 <player>님을 부활시켰습니다! 이제 접속할 수 있습니다."
       discord: "💚 <reviver>님이 <player>님을 부활시켰습니다! 이제 접속할 수 있습니다."
@@ -238,12 +448,14 @@ pylon:
 #
 # 슬롯 번호는 왼쪽 위가 0이고 오른쪽으로 갈수록 1씩, 아래로 내려갈수록 9씩 커집니다.
 # texture 는 리소스팩을 적용한 플레이어에게, material 은 적용하지 않은 플레이어에게 보입니다.
-# design.rows 가 rows 와 다르면 배경 텍스처를 사용하지 않습니다.
+# 배경은 창의 줄 수에 맞는 그림을 자동으로 고르고, 버튼 테두리는 실제로 보이는 버튼에만 그립니다.
+#   main 4줄, storage 1~6줄(여러 페이지면 1~5줄), shop 과 alerts 3줄. 그림이 없는 줄 수는 바닐라 모양으로 보입니다.
+#   design.rows 가 적힌 창은 그 줄 수에서만 배경을 사용합니다.
 pylon-menu:
   main:
     title: "<#7fe0c8>파일런"
     rows: 4
-    design: { enable: true, name: gui/pylon_menu, rows: 4, show-title: true }
+    design: { enable: true, name: gui/pylon_menu, show-title: true }
     filler: { enabled: true, material: GRAY_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
     items:
       recruit:
@@ -321,12 +533,19 @@ pylon-menu:
         material: REDSTONE
         texture: item/pylon_redeem
         name: "<#ff9a8a>파일런 재획득"
-        lore: ["<gray>구성원 <expel>명을 무작위로 추방하고", "<gray>적에게 잃은 파일런을 다시 얻습니다.", "<gray>잃은 파일런: <white><lost>개"]
+        lore: ["<gray>구성원 <expel>명을 추방하고", "<gray>적에게 잃은 파일런을 다시 얻습니다.", "<gray>잃은 파일런: <white><lost>개"]
         confirm:                  # 한 번 눌러 확인을 기다리는 동안의 모양
           material: TNT
           texture: item/pylon_redeem
           name: "<red>정말 추방할까요?"
-          lore: ["<yellow>한 번 더 클릭하면 구성원 <expel>명이 추방됩니다."]
+          lore: ["<yellow>한 번 더 클릭하면 구성원 <expel>명을 추방하는 절차가 시작됩니다."]
+      upgrade:                    # pylon.features.upgrade 를 켜면 보임
+        leader-only: false
+        slot: 25
+        material: SMITHING_TABLE
+        texture: item/pylon_upgrade
+        name: "<#ffd86b>파일런 강화"
+        lore: ["<gray>파일런의 능력을 끌어올립니다."]
 
     # 직접 추가하는 버튼. 누르면 commands 를 실행합니다. <player>, <family> 를 쓸 수 있습니다.
     # "player: " 로 시작하면 누른 플레이어가, 아니면 콘솔이 실행합니다.
@@ -385,7 +604,7 @@ pylon-menu:
   shop:
     title: "<yellow>경험치 상점"
     rows: 3
-    design: { enable: true, name: gui/pylon_shop, rows: 3, show-title: true }
+    design: { enable: true, name: gui/pylon_shop, show-title: true }
     filler: { enabled: true, material: GRAY_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
     back: { enabled: true, slot: 0, material: ARROW, texture: item/button_back, name: "<gray>← 돌아가기" }
     # rewards 의 item 은 items.yml 의 ID, material 은 바닐라 아이템입니다. 여러 개를 함께 줄 수 있습니다.
@@ -449,10 +668,10 @@ pylon-menu:
         name: "<#d9b8ff>마법가루 <white><amount>개"
         lore: ["<gray>좌클릭: 64개, 우클릭: 1개", "<gray>Shift 클릭: 인벤토리가 찰 때까지"]
 
-  # 줄 수와 페이지 수는 위의 pylon.storage 에서 정합니다. 배경은 한 페이지일 때만 사용합니다.
+  # 줄 수와 페이지 수는 위의 pylon.storage 에서 정합니다. 배경은 줄 수와 페이지 수에 맞춰 바뀝니다.
   storage:
     title: "<gold>파일런 창고"     # <page>, <pages> 사용 가능
-    design: { enable: true, name: gui/pylon_storage, rows: 3, show-title: true }
+    design: { enable: true, name: gui/pylon_storage, show-title: true }
     filler: { material: GRAY_STAINED_GLASS_PANE, name: " " }
     previous: { material: ARROW, name: "<gray>← 이전 (<page>/<pages>)" }
     next: { material: ARROW, name: "<gray>다음 → (<page>/<pages>)" }
@@ -479,8 +698,13 @@ pylon-menu:
     back: { enabled: true, slot: 0, material: ARROW, texture: item/button_back, name: "<gray>← 돌아가기" }
     slots: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
     # <location> <world> <distance>
+    # 가장 먼저 설치한 파일런. 죽은 구성원이 이 근처에서 부활하며, 부서지면 그다음에 설치한 것이 메인이 됨
+    main: { material: BEACON, name: "<#ffd86b>★ 메인 파일런", lore: ["<gray>좌표: <white><location>", "<gray>거리: <white><distance>", "<state>", "<gray>죽으면 이 근처에서 부활합니다"] }
+    state-active: "<green>활성화됨"
+    state-inactive: "<red>비활성화됨"
     active: { material: BEACON, name: "<#7fe0c8>파일런", lore: ["<gray>좌표: <white><location>", "<gray>거리: <white><distance>", "<green>활성화됨"] }
     inactive: { material: GRAY_DYE, name: "<gray>파일런", lore: ["<gray>좌표: <white><location>", "<gray>거리: <white><distance>", "<red>비활성화됨. 보호 구역이 없습니다"] }
+    decoy: { material: SCULK_CATALYST, name: "<#b7a0d8>미끼 파일런", lore: ["<gray>좌표: <white><location>", "<gray>거리: <white><distance>", "<gray>파일런으로 세지 않습니다"] }
     previous: { slot: 36, material: ARROW, texture: item/button_back, name: "<gray>← 이전" }
     next: { slot: 44, material: ARROW, name: "<gray>다음 →" }
 
@@ -505,6 +729,11 @@ pylon-menu:
       recruited: { material: NAME_TAG, name: "<#d9b8ff>새 구성원", lore: ["<white><player>", "<dark_gray><time> 전"] }
       revived: { material: TOTEM_OF_UNDYING, name: "<green>부활", lore: ["<white><player>", "<dark_gray><time> 전"] }
       redeemed: { material: REDSTONE, name: "<#ff9a8a>파일런 재획득", lore: ["<gray>추방: <white><player>", "<dark_gray><time> 전"] }
+      decoy-placed: { material: SCULK_CATALYST, name: "<#b7a0d8>미끼 설치", lore: ["<gray>설치: <white><player>", "<gray>좌표: <white><location>", "<dark_gray><time> 전"] }
+      decoy-destroyed: { material: SPIDER_EYE, name: "<#b7a0d8>미끼에 걸린 적", lore: ["<white><player> <gray>(<family>)", "<gray>좌표: <white><location>", "<dark_gray><time> 전"] }
+      decoy-intruder: { material: ENDER_EYE, name: "<#b7a0d8>미끼 근처 침입", lore: ["<gray>침입자: <white><player> <gray>(<family>)", "<dark_gray><time> 전"] }
+      last-stand: { material: TOTEM_OF_UNDYING, name: "<#ff9a5a>마지막 저항", lore: ["<gray>상대: <white><family>", "<dark_gray><time> 전"] }
+      upgraded: { material: NETHER_STAR, name: "<#ffd86b>파일런 강화", lore: ["<gray><player>", "<dark_gray><time> 전"] }
     previous: { slot: 36, material: ARROW, texture: item/button_back, name: "<gray>← 이전" }
     next: { slot: 44, material: ARROW, name: "<gray>다음 →" }
 
@@ -513,7 +742,7 @@ pylon-menu:
   alerts:
     title: "<yellow>알림 설정"
     rows: 3
-    design: { enable: true, name: gui/pylon_alerts, rows: 3, show-title: true }
+    design: { enable: true, name: gui/pylon_alerts, show-title: true }
     filler: { enabled: true, material: GRAY_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
     back: { enabled: true, slot: 0, material: ARROW, texture: item/button_back, name: "<gray>← 돌아가기" }
     state-on: "<green>켜짐"
@@ -525,14 +754,14 @@ pylon-menu:
         texture: item/pylon_alerts
         name: "<white>침입 알림 <gray>(게임)"
         lore: ["<gray>적이 보호 구역에 들어오면 알립니다.", "<state>", "<yellow>클릭하면 바꿉니다"]
-        alerts: ["intruder:game"]
+        alerts: ["intruder:game", "decoy-intruder:game"]
       intruder-discord:
         slot: 12
         material: WRITABLE_BOOK
         texture: item/pylon_log
         name: "<white>침입 알림 <gray>(Discord)"
         lore: ["<gray>가문의 Discord 채널로 알립니다.", "<state>", "<yellow>클릭하면 바꿉니다"]
-        alerts: ["intruder:discord"]
+        alerts: ["intruder:discord", "decoy-intruder:discord"]
       status-game:
         slot: 14
         material: BEACON
@@ -546,3 +775,49 @@ pylon-menu:
         name: "<white>파일런 상태 알림 <gray>(Discord)"
         lore: ["<gray>가문의 Discord 채널로 알립니다.", "<state>", "<yellow>클릭하면 바꿉니다"]
         alerts: ["placed:discord", "activated:discord", "deactivated:discord"]
+
+  # 강화 창. 줄 전체가 <costs>, <effects>, <requires>, <total>(지금까지의 효과), <description>(항목의 lore) 이면 여러 줄로 바뀝니다.
+  # <name> <level> <max> <chance> 도 쓸 수 있습니다.
+  upgrade:
+    cost-line: "<gray>- <name> <white><amount> <green>✔"
+    cost-line-missing: "<gray>- <name> <white><amount> <red>✘ <dark_gray>(보유 <have>)"
+    require-line: "<gray>- <name> <red>✘"
+    require-line-done: "<gray>- <name> <green>✔"
+    effect-names:
+      zone-size: "<gray>보호 구역 <green>+<value>칸"
+      storage-rows: "<gray>창고 <green>+<value>줄"
+      storage-pages: "<gray>창고 <green>+<value>페이지"
+      family-effects: "<gray>구성원 효과: <green><value>"
+      enemy-effects: "<gray>침입자 효과: <red><value>"
+      recruit-discount: "<gray>팀원 뽑기 비용 <green>-<value>%"
+      revive-discount: "<gray>부활 비용 <green>-<value>%"
+      shop-discount: "<gray>경험치 상점 <green>-<value>%"
+      max-members: "<gray>최대 인원 <green>+<value>명"
+      scout-cooldown-discount: "<gray>정찰 대기 시간 <green>-<value>%"
+      scout-rockets: "<gray>정찰 폭죽 <green>+<value>개"
+      gifts-per-hour: "<gray>시간마다 <item> <green>+<value>"
+      last-stand: "<#ff9a5a>마지막 저항 해금"
+    tree:                         # mode: tree. 항목의 위치와 재료는 pylon.upgrade.tree 에서 설정
+      title: "<#ffd86b>파일런 강화"
+      rows: 6
+      design: { enable: true, name: gui/pylon_tree, show-title: true }
+      filler: { enabled: true, material: BLACK_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
+      back: { enabled: true, slot: 45, material: ARROW, texture: item/button_back, name: "<gray>← 돌아가기" }
+      link: { material: GRAY_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }        # 리소스팩이 없는 사람에게 선 대신 보임
+      link-lit: { material: YELLOW_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
+      # material 을 적으면 항목의 그림 대신 사용
+      locked: { material: GRAY_DYE, texture: item/pylon_locked, name: "<gray>🔒 <name>", lore: ["<description>", "", "<effects>", "", "<gray>먼저 해금할 항목", "<requires>"] }
+      available: { name: "<name> <gray>(<level>/<max>)", lore: ["<description>", "", "<effects>", "", "<gray>비용", "<costs>", "", "<yellow>클릭하면 강화합니다"] }
+      done: { name: "<name> <#ffd86b>(<level>/<max>)", lore: ["<description>", "", "<effects>", "", "<#ffd86b>✔ 해금 완료"] }
+    level:                        # mode: level
+      title: "<#ffd86b>파일런 강화 <gray>(<level>/<max>)"
+      rows: 3
+      design: { enable: true, name: gui/pylon_level, show-title: true }
+      filler: { enabled: true, material: BLACK_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
+      back: { enabled: true, slot: 0, material: ARROW, texture: item/button_back, name: "<gray>← 돌아가기" }
+      upgrade-slot: 13
+      progress-slots: [18, 19, 20, 21, 22, 23, 24, 25, 26]   # 단계 수만큼 가운데부터 사용
+      progress-on: { material: LIME_DYE, texture: item/pylon_step_on, name: "<name>", lore: ["<green>강화함"] }
+      progress-off: { material: GRAY_DYE, texture: item/pylon_step_off, name: "<name>", lore: ["<gray>아직 강화하지 않음"] }
+      ready: { material: NETHER_STAR, texture: item/pylon_upgrade, name: "<name> <gray>강화", lore: ["<gray>새로 얻는 효과", "<effects>", "", "<gray>비용", "<costs>", "", "<gray>지금까지의 효과", "<total>", "", "<yellow>클릭하면 강화합니다"] }
+      done: { material: NETHER_STAR, texture: item/pylon_upgrade, name: "<#ffd86b>최대 단계 (<max>)", lore: ["<gray>지금까지의 효과", "<total>"] }

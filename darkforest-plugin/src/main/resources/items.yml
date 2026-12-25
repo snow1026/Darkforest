@@ -52,6 +52,16 @@ custom:
     glow: false
     match: [marker]
 
+  # 미끼 파일런(pylon.yml 의 pylon.decoy). 블록으로 설치하면 진짜 파일런과 모양이 같습니다.
+  decoy-pylon:
+    material: BEACON
+    name: "<#b7a0d8>미끼 파일런"
+    lore:
+      - "<gray>진짜 파일런처럼 보이는 가짜입니다."
+      - "<gray>부순 적은 함정에 걸립니다."
+    glow: false
+    match: [marker]
+
 # 강화 가능한 장비 그룹. abilities.yml과 아래 costs 의 그룹별 비용에서 참조합니다.
 groups:
   sword:          { match: ["*_SWORD"] }

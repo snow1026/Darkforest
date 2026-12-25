@@ -95,6 +95,37 @@ public final class AuthService {
         if (currentBot != null) currentBot.sendFamily(family, message);
     }
 
+    /** 로그 채널(auth.discord.log-channel-id)로 보냄. 설정하지 않았으면 무시 */
+    public void sendLog(String message) {
+        DiscordBot currentBot = bot;
+        if (currentBot != null && !message.isBlank()) currentBot.sendLog(message);
+    }
+
+    /** 가문 채널의 현황판을 올리거나 고침. done 에는 메시지 ID, 실패하면 null */
+    public void postBoard(FamilyData family, String lastChannel, String messageId, String title, String text, java.util.function.Consumer<String> done) {
+        DiscordBot currentBot = bot;
+        if (currentBot == null) done.accept(null);
+        else currentBot.council().board(family, lastChannel, messageId, title, text, done);
+    }
+
+    public void postVote(io.github.lumpq.darkforest.core.council.Vote vote, java.util.function.BiConsumer<String, String> saved) {
+        DiscordBot currentBot = bot;
+        if (currentBot != null && currentBot.connected()) currentBot.council().vote(vote, vote.messageId(), saved);
+        else saved.accept(null, null);
+    }
+
+    /** @param announce 결과를 채널에 새 글로도 알릴지 */
+    public void closeVote(io.github.lumpq.darkforest.core.council.Vote vote, String outcome, String summary, boolean announce) {
+        DiscordBot currentBot = bot;
+        if (currentBot != null && currentBot.connected()) currentBot.council().close(vote, vote.messageId(), outcome, summary, announce);
+    }
+
+    /** 관리자만 보는 채널(config.yml admin.discord)로 보냄 */
+    public void sendAdmin(String message) {
+        DiscordBot currentBot = bot;
+        if (currentBot != null && !message.isBlank()) currentBot.sendAdmin(message);
+    }
+
     public void removeFamilyDiscord(FamilyData family) {
         DiscordBot currentBot = bot;
         if (currentBot != null) currentBot.removeFamily(family);
@@ -147,6 +178,25 @@ public final class AuthService {
         DiscordBot old = bot;
         bot = null;
         if (old != null) old.shutdown();
+    }
+
+    /** Discord 봇이 연결되어 메시지를 보낼 수 있는지 */
+    public boolean botConnected() {
+        DiscordBot current = bot;
+        return current != null && current.connected();
+    }
+
+    /** 토큰과 서버 ID를 넣고 인증을 켰는지 */
+    public boolean discordConfigured() {
+        AuthSettings current = settings;
+        return current != null && current.enabled() && !current.token().isEmpty() && !current.guildId().isEmpty();
+    }
+
+    /** 규칙 채널에 씀. 봇이 없거나 연결되지 않았으면 예외로 완료 */
+    public CompletableFuture<DiscordRules.Posted> publishRules(DiscordRules.Post post) {
+        DiscordBot current = bot;
+        if (current == null || !current.connected()) return CompletableFuture.failedFuture(new IllegalStateException("Discord 봇이 연결되어 있지 않습니다. players.yml 의 auth.discord 를 확인하세요."));
+        return current.publishRules(post);
     }
 
     /** 봇을 시작했지만 아직 Discord에 연결되지 않았으면 true */

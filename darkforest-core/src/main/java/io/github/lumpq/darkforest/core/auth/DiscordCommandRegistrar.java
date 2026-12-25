@@ -17,8 +17,10 @@ final class DiscordCommandRegistrar {
     private final JavaPlugin plugin;
     private final AuthSettings settings;
     private final DiscordCommandRouter commandRouter;
+    private final DiscordCouncil council;
 
-    DiscordCommandRegistrar(DarkforestImpl darkforest, AuthSettings settings, DiscordCommandRouter commandRouter) {
+    DiscordCommandRegistrar(DarkforestImpl darkforest, AuthSettings settings, DiscordCommandRouter commandRouter, DiscordCouncil council) {
+        this.council = council;
         this.darkforest = darkforest;
         this.plugin = darkforest.plugin();
         this.settings = settings;
@@ -48,6 +50,7 @@ final class DiscordCommandRegistrar {
                     commands.add(data);
                 }
                 commands.add(commandRouter.familyCommand());
+                if (council.enabled()) commands.add(council.slash());
             }
             if (settings.evaluation().enabled()) {
                 commands.add(Commands.slash(settings.evaluation().commandName(), "인증 사용자 유저 평가를 시작합니다"));

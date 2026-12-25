@@ -146,7 +146,7 @@ gui:
       lore:
         - "<gray>1. 아래 인벤토리에서 장비를 클릭합니다."
         - "<gray>2. 확률과 비용을 확인합니다."
-        - "<gray>3. 망치 버튼을 눌러 강화합니다."
+        - "<gray>3. 모루 버튼을 눌러 강화합니다."
     ready:
       material: PAPER
       texture: item/button_info
@@ -187,7 +187,8 @@ effects:
   destroy:   { particle: "large_smoke", count: 12, spread: 0.4, speed: 0.01 }
   protect:   { particle: "", count: 12, spread: 0.4, speed: 0.0 }
   legendary: { particle: "totem_of_undying", count: 40, spread: 0.6, speed: 0.3 }
-sounds:
+sounds:                           # sound: none 이면 소리 없음
+  select:  { sound: "item.armor.equip_iron", volume: 1.0, pitch: 1.1 }   # 강화할 장비를 올릴 때
   invalid: { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
   success: { sound: "block.smithing_table.use", volume: 1.0, pitch: 1.2 }
   fail:    { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }

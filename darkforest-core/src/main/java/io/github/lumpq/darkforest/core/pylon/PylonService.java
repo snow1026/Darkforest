@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.pylon;
 
+import io.github.lumpq.darkforest.core.common.Feedback;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.Notice;
 import io.github.lumpq.darkforest.core.family.FamilyData;
@@ -60,8 +61,14 @@ public final class PylonService implements FamilyHook {
     private final GiftBox gifts;
     private final RedeemService redeem;
     private final PylonRecipe recipe;
+    private final UpgradeService upgrades;
+    private final LastStand lastStand;
+    private final DecoyService decoys;
+    private final PylonRecipe decoyRecipe;
     /** 보호 구역에 들어와 있는 적: 플레이어 → 가문 이름(소문자) */
     private final Map<UUID, Set<String>> inside = new ConcurrentHashMap<>();
+    /** 구역 효과로 준 것: 플레이어 → 효과와 세기 */
+    private final Map<UUID, Map<PotionEffectType, Integer>> given = new ConcurrentHashMap<>();
     /** 같은 침입을 반복해서 알리지 않도록 함: 플레이어:가문 → 다음에 알릴 수 있는 시각 */
     private final Map<String, Long> alerted = new ConcurrentHashMap<>();
 
@@ -69,23 +76,36 @@ public final class PylonService implements FamilyHook {
         this.darkforest = darkforest;
         this.plugin = darkforest.plugin();
         this.families = darkforest.familyService();
-        this.notice = new Notice(plugin, "pylon.messages");
+        this.notice = new Notice(plugin, "pylon.messages", (part, template) -> coordinates(part.equals("discord") ? "discord" : "game") ? template : Coordinates.hide(template));
         this.file = new JsonFile<>(plugin.getDataFolder().toPath().resolve("pylon/state.json"), PylonState.class, PylonState::new, plugin.getLogger());
         this.state = file.load().normalized();
         this.pylons = new CopyOnWriteArrayList<>(state.pylons);
         this.storage = new PylonStorage(darkforest);
         this.gifts = new GiftBox(darkforest, this);
         this.redeem = new RedeemService(darkforest, this);
-        this.recipe = new PylonRecipe(darkforest, this);
+        this.recipe = new PylonRecipe(darkforest, this, "pylon", "pylon.crafting", true, this::item);
+        this.upgrades = new UpgradeService(darkforest, this);
+        this.lastStand = new LastStand(darkforest, this);
+        this.decoys = new DecoyService(darkforest, this);
+        this.decoyRecipe = new PylonRecipe(darkforest, this, "decoy_pylon", "pylon.decoy.crafting", false, amount -> decoys.enabled() ? darkforest.items().create(DecoyService.ITEM, amount) : null);
         families.hook(this);
     }
 
     FileConfiguration config() { return plugin.getConfig(); }
     public Notice notice() { return notice; }
+
+    /** pylon.sounds 의 소리를 그 플레이어에게만 재생 */
+    void sound(Player player, String key) {
+        Feedback.play(player, Feedback.parseSound(config().getConfigurationSection("pylon.sounds." + key), plugin.getLogger(), "pylon.yml", key));
+    }
     public PylonStorage storage() { return storage; }
     public GiftBox gifts() { return gifts; }
     public RedeemService redeem() { return redeem; }
     PylonRecipe recipe() { return recipe; }
+    PylonRecipe decoyRecipe() { return decoyRecipe; }
+    public UpgradeService upgrades() { return upgrades; }
+    public LastStand lastStand() { return lastStand; }
+    public DecoyService decoys() { return decoys; }
     PylonState state() { return state; }
     static String key(String family) { return family.toLowerCase(Locale.ROOT); }
 
@@ -103,12 +123,14 @@ public final class PylonService implements FamilyHook {
     }
 
     /** 메뉴의 기능을 켰는지 (pylon.features) */
-    public boolean feature(PylonFeature feature) { return config().getBoolean("pylon.features." + feature.id(), true); }
+    public boolean feature(PylonFeature feature) { return config().getBoolean("pylon.features." + feature.id(), feature != PylonFeature.UPGRADE); }
 
     /** 설정을 다시 읽은 뒤 호출. 창고의 크기와 제목, 조합법을 다시 적용 */
     public void reload() {
+        upgrades.reload();
         storage.reload();
         recipe.apply();
+        decoyRecipe.apply();
     }
 
     // ------------------------------------------------------------ 잃은 파일런
@@ -146,6 +168,21 @@ public final class PylonService implements FamilyHook {
             }
             save();
         });
+    }
+
+    /** 받을 리더가 접속하지 않았으므로 다음에 접속할 때 지급 */
+    void owe(String family, int amount) {
+        synchronized (state) {
+            state.owed.merge(key(family), amount, Integer::sum);
+        }
+        save();
+    }
+
+    /** 정찰을 다시 쓸 수 있을 때까지 남은 시간 */
+    public long scoutLeft(String family) {
+        synchronized (state) {
+            return Math.max(0, state.scoutReadyAt.getOrDefault(key(family), 0L) - darkforest.gameService().clock());
+        }
     }
 
     void joined(Player player) {
@@ -216,6 +253,11 @@ public final class PylonService implements FamilyHook {
         return pylons.stream().filter(pylon -> pylon.family.equalsIgnoreCase(family)).toList();
     }
 
+    /** 메인 파일런: 남아 있는 것 중 가장 먼저 설치한 것. 부서지면 그다음에 설치한 것이 메인이 됨. 없으면 null */
+    public PylonData main(String family) {
+        return of(family).stream().min(java.util.Comparator.comparing(pylon -> OffsetDateTime.parse(pylon.placedAt).toInstant())).orElse(null);
+    }
+
     public PylonData at(Block block) {
         for (PylonData pylon : pylons) if (pylon.at(block)) return pylon;
         return null;
@@ -226,16 +268,16 @@ public final class PylonService implements FamilyHook {
     }
 
     boolean inBarrier(Block block) {
-        return block.getType() == Material.BARRIER && pylons.stream().anyMatch(pylon -> pylon.above(block));
+        return block.getType() == Material.BARRIER && (pylons.stream().anyMatch(pylon -> pylon.above(block)) || decoys.all().stream().anyMatch(decoy -> decoy.above(block)));
     }
 
-    private double half() { return Math.max(1, config().getDouble("pylon.zone.size", 100)) / 2; }
+    /** 보호 구역 한 변의 절반. 강화로 넓힌 만큼 더함 */
+    double half(PylonData pylon) { return Math.max(1, config().getDouble("pylon.zone.size", 100) + upgrades.number(pylon, "zone-size")) / 2; }
 
     /** 활성화된 보호 구역의 가문 이름(소문자) */
     public Set<String> zonesAt(Location location) {
         Set<String> zones = new HashSet<>();
-        double half = half();
-        for (PylonData pylon : pylons) if (pylon.active && pylon.covers(location, half)) zones.add(key(pylon.family));
+        for (PylonData pylon : pylons) if (pylon.active && pylon.covers(location, half(pylon))) zones.add(key(pylon.family));
         return zones;
     }
 
@@ -257,20 +299,37 @@ public final class PylonService implements FamilyHook {
         FamilyData family = families.familyOf(player.getUniqueId());
         if (family == null) return "no-family";
         if (config().getBoolean("pylon.place.leader-only", false) && !families.isLeader(player.getUniqueId())) return "place-leader-only";
-        List<String> worlds = config().getStringList("pylon.place.worlds");
-        if (worlds.isEmpty() ? block.getWorld().getEnvironment() != World.Environment.NORMAL : !worlds.contains(block.getWorld().getName())) return "place-world";
-        if (!heightAllowed(block)) return "place-height";
+        String site = siteRefusal(block);
+        if (site != null) return site;
         List<PylonData> own = of(family.familyName());
         int limit = config().getInt("pylon.place.max-per-family", 0);
         if (limit > 0 && own.size() >= limit) return "place-limit";
         Location location = block.getLocation().add(0.5, 0, 0.5);
-        double half = half();
+        // 꺼진 파일런의 구역도 포함. 우리 구역 밖이라는 안내보다 먼저 알려야 이유를 알 수 있음
+        if (enemyZone(location, family.familyName())) return "place-enemy";
         if (!own.isEmpty() && config().getBoolean("pylon.place.inside-own-zone", true)) {
             boolean needActive = config().getBoolean("pylon.place.require-active-zone", true);
-            if (own.stream().noneMatch(pylon -> (pylon.active || !needActive) && pylon.covers(location, half))) return "place-outside";
+            if (own.stream().noneMatch(pylon -> (pylon.active || !needActive) && pylon.covers(location, half(pylon)))) return "place-outside";
         }
-        if (config().getBoolean("pylon.place.deny-in-enemy-zone", true)
-                && pylons.stream().anyMatch(pylon -> !pylon.family.equalsIgnoreCase(family.familyName()) && pylon.covers(location, half))) return "place-enemy";
+        return skyRefusal(block);
+    }
+
+    // 미끼와 함께 쓰는 조건
+    /** 월드와 높이 */
+    String siteRefusal(Block block) {
+        List<String> worlds = config().getStringList("pylon.place.worlds");
+        if (worlds.isEmpty() ? block.getWorld().getEnvironment() != World.Environment.NORMAL : !worlds.contains(block.getWorld().getName())) return "place-world";
+        return heightAllowed(block) ? null : "place-height";
+    }
+
+    /** 다른 가문의 파일런이나 미끼 구역이라 설치할 수 없는지 */
+    boolean enemyZone(Location location, String family) {
+        return config().getBoolean("pylon.place.deny-in-enemy-zone", true)
+                && (pylons.stream().anyMatch(pylon -> !pylon.family.equalsIgnoreCase(family) && pylon.covers(location, half(pylon))) || decoys.blocks(location, family));
+    }
+
+    /** 배리어를 쌓을 수 있게 위가 비어 있는지 */
+    String skyRefusal(Block block) {
         if (config().getBoolean("pylon.barrier", true)) {
             for (int y = block.getY() + 1; y < block.getWorld().getMaxHeight(); y++) {
                 if (!block.getWorld().getBlockAt(block.getX(), y, block.getZ()).getType().isAir()) return "place-blocked";
@@ -287,6 +346,15 @@ public final class PylonService implements FamilyHook {
         } catch (NumberFormatException e) {
             return world.getSeaLevel();
         }
+    }
+
+    /** 플레이어에게 좌표를 보여 줄지. @param place game, discord, distance */
+    boolean coordinates(String place) { return config().getBoolean("pylon.coordinates." + place, place.equals("distance")); }
+
+    /** 설치 기준 높이의 이름. 좌표를 숨기면 숫자를 알리지 않음 */
+    String heightName(World world) {
+        String value = config().getString("pylon.place.height", "sea-level").trim();
+        return !value.matches("-?\\d+") ? "해수면" : coordinates("game") ? "y=" + height(world) : "정해진 높이";
     }
 
     /** 메시지에 쓰는 이름: 이하, 이상, 정확히 */
@@ -322,11 +390,12 @@ public final class PylonService implements FamilyHook {
         save();
         if (config().getBoolean("pylon.barrier", true)) barrier(pylon, true);
         announce(pylon, "placed", Var.text("player", nameOf(player)));
+        darkforest.gameService().pylonPlaced(pylon.family);
         record(pylon.family, "placed", nameOf(player), "", pylon.coordinates());
         event(pylon, PylonEvent.Type.PLACED, player);
     }
 
-    private void barrier(PylonData pylon, boolean place) {
+    void barrier(PylonData pylon, boolean place) {
         Location location = pylon.location();
         if (location == null) return;
         Scheduler.runAt(plugin, location, () -> {
@@ -345,27 +414,38 @@ public final class PylonService implements FamilyHook {
         if (family == null) return "no-family";
         if (config().getBoolean("pylon.break.leader-only", true) && !families.isLeader(player.getUniqueId())) return "break-leader-only";
         if (family.familyName().equalsIgnoreCase(pylon.family) && !config().getBoolean("pylon.break.allow-own", true)) return "break-own";
+        if (!family.familyName().equalsIgnoreCase(pylon.family) && lastStand.guarded(pylon.family)) return "last-stand-protected";
         return null;
     }
 
     /** 블록은 이미 부서졌거나 곧 부서짐. breaker가 null이면 관리자나 외부 원인으로 사라진 것 */
     public void destroy(PylonData pylon, Player breaker) {
+        boolean main = main(pylon.family) == pylon;
         if (!pylons.remove(pylon)) return;
+        List<ItemStack> stored = storage.take(pylon); // 강화로 넓힌 칸을 잊기 전에 모두 꺼냄
+        upgrades.forget(pylon);
         save();
         barrier(pylon, false);
+        darkforest.gameService().pylonsChanged(pylon.family);
         Location location = pylon.location();
-        storage.drop(pylon, config().getBoolean("pylon.storage.drop-on-destroy", true) ? location : null);
+        if (config().getBoolean("pylon.storage.drop-on-destroy", true)) PylonStorage.scatter(location, stored);
         FamilyData attacker = breaker == null ? null : families.familyOf(breaker.getUniqueId());
         boolean enemy = attacker != null && !attacker.familyName().equalsIgnoreCase(pylon.family);
 
-        String drop = config().getString("pylon.break.drop-pylon", "own").toLowerCase(Locale.ROOT);
+        String drop = config().getString("pylon.break.drop", "never").toLowerCase(Locale.ROOT);
         boolean dropped = location != null && breaker != null && breaker.getGameMode() != GameMode.CREATIVE && (drop.equals("always") || (drop.equals("own") && !enemy));
         if (dropped) location.getWorld().dropItemNaturally(location.clone().add(0.5, 0.5, 0.5), item(1));
-        if (enemy) addLoss(pylon.family);
+        if (enemy) {
+            addLoss(pylon.family);
+            darkforest.gameService().pylonDestroyed(attacker.familyName(), pylon.family);
+            lastStand.lost(pylon.family, attacker.familyName());
+        }
         Var[] vars = {Var.text("player", breaker == null ? "-" : nameOf(breaker)), Var.text("attacker", attacker == null ? "-" : attacker.familyName())};
         announce(pylon, breaker == null ? "removed" : "destroyed", vars);
         record(pylon.family, breaker == null ? "removed" : "destroyed", breaker == null ? "" : nameOf(breaker), attacker == null ? "" : attacker.familyName(), pylon.coordinates());
         event(pylon, PylonEvent.Type.DESTROYED, breaker);
+        PylonData next = main ? main(pylon.family) : null;
+        if (next != null) announce(next, "main-changed");
         if (!enemy) return;
         announce(attacker, pylon, "destroyed-enemy", vars);
         record(attacker.familyName(), "destroyed-enemy", nameOf(breaker), pylon.family, pylon.coordinates());
@@ -400,7 +480,7 @@ public final class PylonService implements FamilyHook {
         for (PylonData pylon : pylons) {
             Location location = pylon.location();
             pylons.remove(pylon);
-            storage.drop(pylon, null);
+            storage.take(pylon);
             barrier(pylon, false);
             if (location != null) Scheduler.runAt(plugin, location, () -> {
                 if (location.getBlock().getType() == Material.BEACON) location.getBlock().setType(Material.AIR);
@@ -412,7 +492,10 @@ public final class PylonService implements FamilyHook {
             state.logs.clear();
             state.lost.clear();
             state.owed.clear();
+            state.upgrades.clear();
+            state.stands.clear();
         }
+        decoys.clear();
         inside.clear();
         alerted.clear();
         save();
@@ -421,17 +504,44 @@ public final class PylonService implements FamilyHook {
     // ------------------------------------------------------------ 주기 작업
     /** 전역 작업에서 pylon.check-interval-ticks 마다 호출 */
     public void tick() {
-        if (pylons.isEmpty() || !enabled()) return;
+        if (enabled()) {
+            decoys.tick();
+            lastStand.tick();
+        }
+        if (pylons.isEmpty() && decoys.all().isEmpty() || !enabled()) { // 게임이 끝나거나 파일런이 모두 사라지면 남은 효과를 지움
+            for (UUID id : given.keySet()) {
+                Player player = Bukkit.getPlayer(id);
+                if (player == null) given.remove(id);
+                else Scheduler.runEntity(plugin, player, () -> grant(player, List.of()));
+            }
+            return;
+        }
         for (PylonData pylon : pylons) {
             Location location = pylon.location();
             if (location != null && location.getWorld().isChunkLoaded(pylon.x >> 4, pylon.z >> 4)) {
                 Scheduler.runAt(plugin, location, () -> check(pylon, location));
             }
         }
-        int duration = config().getInt("pylon.check-interval-ticks", 20) * 2 + 20;
-        List<PotionEffect> own = effects("pylon.zone.family-effects", duration);
-        List<PotionEffect> enemy = effects("pylon.zone.enemy-effects", duration);
-        for (Player player : Bukkit.getOnlinePlayers()) Scheduler.runEntity(plugin, player, () -> affect(player, own, enemy));
+        // 남은 시간이 10초 아래로 내려가면 아이콘이 깜빡이므로 넉넉히 주고, 구역을 나가면 바로 지움
+        int duration = config().getInt("pylon.check-interval-ticks", 20) * 2 + 240;
+        List<String> own = config().getStringList("pylon.zone.family-effects");
+        List<String> enemy = config().getStringList("pylon.zone.enemy-effects");
+        Map<String, List<PotionEffect>> ownByFamily = new HashMap<>(); // 가문 이름(소문자) → 강화까지 더한 효과
+        Map<String, List<PotionEffect>> enemyByFamily = new HashMap<>();
+        for (PylonData pylon : pylons) if (pylon.active) {
+            ownByFamily.computeIfAbsent(key(pylon.family), ignored -> effects(own, added(pylon.family, "family-effects"), duration));
+            enemyByFamily.computeIfAbsent(key(pylon.family), ignored -> effects(enemy, added(pylon.family, "enemy-effects"), duration));
+        }
+        for (PylonData decoy : decoys.all()) if (decoy.active) enemyByFamily.computeIfAbsent(key(decoy.family), ignored -> effects(enemy, added(decoy.family, "enemy-effects"), duration));
+        upgrades.income(darkforest.gameService().paused());
+        for (Player player : Bukkit.getOnlinePlayers()) Scheduler.runEntity(plugin, player, () -> affect(player, ownByFamily, enemyByFamily));
+    }
+
+    /** 강화와 마지막 저항으로 더해지는 효과 */
+    private List<String> added(String family, String kind) {
+        List<String> out = new ArrayList<>(upgrades.list(family, kind));
+        out.addAll(lastStand.effects(family, kind));
+        return out;
     }
 
     private void check(PylonData pylon, Location location) {
@@ -450,23 +560,44 @@ public final class PylonService implements FamilyHook {
         event(pylon, active ? PylonEvent.Type.ACTIVATED : PylonEvent.Type.DEACTIVATED, null);
     }
 
-    private void affect(Player player, List<PotionEffect> own, List<PotionEffect> enemy) {
+    private void affect(Player player, Map<String, List<PotionEffect>> own, Map<String, List<PotionEffect>> enemy) {
         FamilyData family = families.familyOf(player.getUniqueId());
         Set<String> zones = zonesAt(player.getLocation());
+        Set<String> fakes = decoys.zonesAt(player.getLocation());
         Set<String> before = inside.getOrDefault(player.getUniqueId(), Set.of());
-        if (player.isDead() || player.getGameMode() == GameMode.SPECTATOR || player.getGameMode() == GameMode.CREATIVE) zones.clear();
-        if (family != null && zones.remove(key(family.familyName()))) player.addPotionEffects(own);
+        fakes.removeAll(zones); // 진짜 구역과 겹치면 진짜로 봄
+        if (family != null) fakes.remove(key(family.familyName()));
+        zones.addAll(fakes);
+        if (player.isDead() || player.getGameMode() == GameMode.SPECTATOR) zones.clear();
+        List<PotionEffect> effects = new ArrayList<>();
+        if (family != null && zones.remove(key(family.familyName()))) effects.addAll(own.getOrDefault(key(family.familyName()), List.of()));
+        else if (family != null && !player.isDead() && lastStand.everywhere()) effects.addAll(effects(lastStand.effects(family.familyName(), "family-effects"), List.of(), config().getInt("pylon.check-interval-ticks", 20) * 2 + 240));
+        if (player.getGameMode() == GameMode.CREATIVE) zones.clear(); // 크리에이티브 관리자는 침입자로 보지 않음
         if (family == null && !config().getBoolean("pylon.zone.no-family-is-enemy", false)) zones.clear();
+        for (String owner : zones) effects.addAll(enemy.getOrDefault(owner, List.of()));
+        grant(player, effects);
         if (zones.isEmpty()) {
             inside.remove(player.getUniqueId());
             return;
         }
-        player.addPotionEffects(enemy);
-        for (String owner : zones) if (!before.contains(owner)) intruded(player, family, owner);
+        for (String owner : zones) if (!before.contains(owner)) intruded(player, family, owner, fakes.contains(owner));
         inside.put(player.getUniqueId(), zones);
     }
 
-    private void intruded(Player player, FamilyData family, String owner) {
+    /** 구역 효과를 새로 주고, 더 이상 받지 않는 효과는 지움. 물약 등 다른 곳에서 얻은 효과는 건드리지 않음 */
+    private void grant(Player player, List<PotionEffect> effects) {
+        Map<PotionEffectType, Integer> now = new HashMap<>();
+        for (PotionEffect effect : effects) now.merge(effect.getType(), effect.getAmplifier(), Math::max);
+        Map<PotionEffectType, Integer> before = now.isEmpty() ? given.remove(player.getUniqueId()) : given.put(player.getUniqueId(), now);
+        if (before != null) before.forEach((type, amplifier) -> {
+            if (now.getOrDefault(type, -1) >= amplifier) return;
+            PotionEffect current = player.getPotionEffect(type);
+            if (current != null && current.isAmbient() && current.getAmplifier() == amplifier) player.removePotionEffect(type); // 물약은 ambient 가 아님
+        });
+        player.addPotionEffects(effects);
+    }
+
+    private void intruded(Player player, FamilyData family, String owner, boolean decoy) {
         FamilyData defender = families.store().byName(owner);
         if (defender == null) return;
         PylonIntrusionEvent event = new PylonIntrusionEvent(player, defender.familyName(), family == null ? null : family.familyName());
@@ -476,22 +607,27 @@ public final class PylonService implements FamilyHook {
         notice.send(player, "intruder-self", vars);
         long now = System.currentTimeMillis();
         long[] next = {0};
-        alerted.compute(player.getUniqueId() + ":" + owner, (key, until) -> {
+        alerted.compute(player.getUniqueId() + ":" + owner + (decoy ? ":decoy" : ""), (key, until) -> {
             if (until != null && until > now) return until;
             next[0] = 1;
             return now + Math.max(0, config().getLong("pylon.zone.alert-cooldown-seconds", 60)) * 1000;
         });
         if (next[0] == 0) return;
-        alert(defender, "intruder", vars);
-        record(owner, "intruder", nameOf(player), family == null ? "" : family.familyName(), "");
+        alert(defender, decoy ? "decoy-intruder" : "intruder", vars);
+        record(owner, decoy ? "decoy-intruder" : "intruder", nameOf(player), family == null ? "" : family.familyName(), "");
     }
 
-    void forget(UUID player) { inside.remove(player); }
+    void forget(UUID player) {
+        inside.remove(player);
+        given.remove(player);
+    }
 
-    /** "haste:3" 형식의 목록. 숫자는 게임에 표시되는 단계 */
-    List<PotionEffect> effects(String path, int duration) {
-        List<PotionEffect> effects = new ArrayList<>();
-        for (String entry : config().getStringList(path)) {
+    /** "haste:3" 형식의 목록. 숫자는 게임에 표시되는 단계이며 같은 효과는 높은 단계만 사용 */
+    List<PotionEffect> effects(List<String> base, List<String> added, int duration) {
+        Map<PotionEffectType, PotionEffect> effects = new HashMap<>();
+        List<String> entries = new ArrayList<>(base);
+        entries.addAll(added);
+        for (String entry : entries) {
             String[] part = entry.trim().toLowerCase(Locale.ROOT).split(":");
             PotionEffectType type = Registry.EFFECT.get(NamespacedKey.minecraft(part[0].replace(' ', '_')));
             int level;
@@ -504,9 +640,9 @@ public final class PylonService implements FamilyHook {
                 if (alerted.putIfAbsent("effect:" + entry, Long.MAX_VALUE) == null) plugin.getLogger().warning("[pylon.yml] 알 수 없는 효과: " + entry);
                 continue;
             }
-            effects.add(new PotionEffect(type, duration, level - 1, true, false, true));
+            effects.merge(type, new PotionEffect(type, duration, level - 1, true, false, true), (a, b) -> a.getAmplifier() >= b.getAmplifier() ? a : b);
         }
-        return effects;
+        return List.copyOf(effects.values());
     }
 
     // ------------------------------------------------------------ 알림
@@ -534,14 +670,20 @@ public final class PylonService implements FamilyHook {
     // ------------------------------------------------------------ 가문 변경
     @Override
     public void merged(FamilyData kept, FamilyData absorbed) {
-        for (PylonData pylon : pylons) if (pylon.family.equalsIgnoreCase(absorbed.familyName())) pylon.family = kept.familyName();
+        List<PylonData> taken = of(absorbed.familyName());
+        for (PylonData pylon : taken) pylon.family = kept.familyName();
+        // 남은 가문이 처음 설치한 파일런이 계속 부활 위치가 되도록 뒤로 보냄
+        for (PylonData pylon : taken) if (pylons.remove(pylon)) pylons.add(pylon);
+        decoys.merged(kept.familyName(), absorbed.familyName());
         synchronized (state) {
             Map<String, Integer> moved = state.gifts.remove(key(absorbed.familyName()));
             if (moved != null) moved.forEach((id, amount) -> state.gifts.computeIfAbsent(key(kept.familyName()), k -> new HashMap<>()).merge(id, amount, Integer::sum));
             state.scoutReadyAt.remove(key(absorbed.familyName()));
             state.logs.remove(key(absorbed.familyName()));
+            state.stands.remove(key(absorbed.familyName()));
             state.lost.remove(key(absorbed.familyName()));
             state.owed.remove(key(absorbed.familyName()));
+            upgrades.forget(absorbed.familyName());
             state.muted.remove(key(absorbed.familyName()));
         }
         save();
@@ -550,18 +692,98 @@ public final class PylonService implements FamilyHook {
     @Override
     public void removed(FamilyData family) {
         for (PylonData pylon : of(family.familyName())) remove(pylon);
+        decoys.removed(family.familyName());
         synchronized (state) {
             state.gifts.remove(key(family.familyName()));
             state.logs.remove(key(family.familyName()));
+            state.stands.remove(key(family.familyName()));
             state.lost.remove(key(family.familyName()));
             state.owed.remove(key(family.familyName()));
+            upgrades.forget(family.familyName());
             state.muted.remove(key(family.familyName()));
+        }
+        save();
+    }
+
+    /**
+     * 백업의 파일런 상태에서 가문 하나를 되돌림. 전역 스레드에서 호출
+     *
+     * @param saved 백업의 pylon/state.json
+     * @param storages 파일런 ID → 창고 파일. 비어 있었으면 null
+     * @param everything false면 지금도 이 가문의 것인 파일런의 창고만 바꿈
+     * @return 한 일을 설명하는 문장
+     */
+    public String restore(String family, com.google.gson.JsonObject saved, java.util.function.Function<String, byte[]> storages, boolean everything) {
+        PylonState old = new com.google.gson.Gson().fromJson(saved, PylonState.class).normalized();
+        String key = key(family);
+        int filled = 0;
+        int rebuilt = 0;
+        int skipped = 0;
+        for (PylonData before : old.pylons) {
+            if (!before.family.equalsIgnoreCase(family)) continue;
+            PylonData now = byId(before.id);
+            if (!everything && (now == null || !now.family.equalsIgnoreCase(family))) {
+                skipped++;
+                continue;
+            }
+            if (now == null) {
+                Location location = before.location();
+                if (location == null || pylons.stream().anyMatch(other -> other.world.equals(before.world) && other.x == before.x && other.z == before.z)) { // 그 자리에 다른 파일런이 생김
+                    skipped++;
+                    continue;
+                }
+                before.active = false; // 아래의 블록을 확인한 뒤 활성화
+                Scheduler.runAt(plugin, location, () -> {
+                    location.getBlock().setType(Material.BEACON);
+                    pylons.add(before);
+                    if (config().getBoolean("pylon.barrier", true)) barrier(before, true);
+                    save();
+                    darkforest.gameService().pylonPlaced(before.family);
+                });
+                rebuilt++;
+            } else if (everything) now.family = family;
+            storage.replace(before.id, storages.apply(before.id));
+            filled++;
+        }
+        if (everything) synchronized (state) {
+            put(state.gifts, old.gifts, key);
+            put(state.logs, old.logs, key);
+            put(state.muted, old.muted, key);
+            put(state.lost, old.lost, key);
+            put(state.owed, old.owed, key);
+            put(state.upgrades, old.upgrades, "family:" + key);
+            for (PylonData before : old.pylons) if (before.family.equalsIgnoreCase(family)) put(state.upgrades, old.upgrades, "pylon:" + before.id);
+        }
+        if (everything) decoys.restore(family, old.decoys);
+        save();
+        return "창고 " + filled + "개를 되돌렸습니다." + (rebuilt > 0 ? " 사라진 파일런 " + rebuilt + "개를 다시 세웠습니다." : "") + (skipped > 0 ? " 되돌리지 못한 파일런 " + skipped + "개" + (everything ? "(그 자리에 다른 파일런이 있음)." : "(사라졌거나 다른 가문의 것).") : "");
+    }
+
+    private static <T> void put(Map<String, T> now, Map<String, T> old, String key) {
+        if (old.get(key) == null) now.remove(key);
+        else now.put(key, old.get(key));
+    }
+
+    /** 관리자가 선물보관함의 개수를 고침 */
+    public void setGift(String family, String item, int amount) {
+        synchronized (state) {
+            state.gifts.computeIfAbsent(key(family), ignored -> new HashMap<>()).put(item, Math.max(0, amount));
+        }
+        save();
+    }
+
+    /** 게임을 멈춘 만큼 정찰 대기 시간을 미룸 */
+    public void delay(long from, long length) {
+        synchronized (state) {
+            state.scoutReadyAt.replaceAll((family, at) -> at > from ? at + length : at);
+            lastStand.delay(from, length);
         }
         save();
     }
 
     public void shutdown() {
         recipe.restore();
+        decoyRecipe.restore();
         storage.shutdown();
         save();
     }

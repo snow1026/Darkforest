@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.auth;
 
+import io.github.lumpq.darkforest.core.admin.Access;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.text.Reply;
@@ -20,7 +21,7 @@ public final class EvaluationCommand {
     }
 
     public void build(Commands root) {
-        root.sub("evaluation", node -> node.description("Discord 유저 평가").permission("darkforest.admin")
+        root.sub("evaluation", node -> node.description("Discord 유저 평가").permission(Access.GAME)
                 .sub("start", sub -> sub.description("평가 시작").executes(ctx -> run(ctx.sender(), auth.startEvaluation())))
                 .sub("cancel", sub -> sub.description("진행 중인 평가 취소").executes(ctx -> run(ctx.sender(), auth.cancelEvaluation()))));
     }

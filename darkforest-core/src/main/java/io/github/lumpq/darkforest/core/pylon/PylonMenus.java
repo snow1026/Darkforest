@@ -1,8 +1,11 @@
 package io.github.lumpq.darkforest.core.pylon;
 
+import org.bukkit.inventory.ItemStack;
+import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.auth.AuthUser;
 import io.github.lumpq.darkforest.core.common.gui.ConfigItem;
+import io.github.lumpq.darkforest.core.common.gui.MenuWindow;
 import io.github.lumpq.darkforest.core.family.FamilyData;
 import io.github.lumpq.darkforest.core.family.FamilyService;
 import io.github.lumpq.darkforest.core.family.Identity;
@@ -18,22 +21,15 @@ import io.github.lumpq.darkforest.pylon.event.PylonMenuOpenEvent;
 import io.github.lumpq.snowlib.gui.GuiClick;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
-import io.github.lumpq.snowlib.pack.GuiTexture;
 import org.bukkit.Bukkit;
+import org.bukkit.EntityEffect;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
@@ -45,6 +41,12 @@ public final class PylonMenus {
     private final PylonService pylons;
     private final FamilyService families;
     private final ScoutService scout;
+    /** 토템 연출. Paper는 PROTECTED_FROM_DEATH로 이름을 바꿨고 Spigot은 TOTEM_RESURRECT를 씀 */
+    private static final Optional<EntityEffect> TOTEM = Arrays.stream(EntityEffect.values())
+            .filter(effect -> effect.name().equals("PROTECTED_FROM_DEATH") || effect.name().equals("TOTEM_RESURRECT")).findFirst();
+
+    private final MenuWindow window;
+    private final UpgradeMenu upgrades;
     /** 뽑혔지만 아직 연출이 끝나지 않은 추첨 */
     private final Set<Draw> pending = ConcurrentHashMap.newKeySet();
 
@@ -54,6 +56,8 @@ public final class PylonMenus {
         this.pylons = darkforest.pylonService();
         this.families = darkforest.familyService();
         this.scout = new ScoutService(darkforest);
+        this.window = new MenuWindow(darkforest, "pylon.yml");
+        this.upgrades = new UpgradeMenu(darkforest, pylons, window, player -> pylon -> access(player, pylon, PylonFeature.UPGRADE), this::openMain, (player, action) -> later(player, ignored -> action.run()));
     }
 
     public ScoutService scout() { return scout; }
@@ -61,20 +65,41 @@ public final class PylonMenus {
     private ConfigurationSection menu(String name) { return config().getConfigurationSection("pylon-menu." + name); }
 
     // ------------------------------------------------------------ 공통
-    private SnowGui window(Player player, ConfigurationSection s, Var vars) {
-        int rows = Math.clamp(s.getInt("rows", 3), 1, 6);
-        boolean fits = s.getBoolean("design.enable", true) && rows == s.getInt("design.rows", rows);
-        GuiTexture texture = fits ? darkforest.textures().gui(player, s.getString("design.name", "")) : null;
-        String title = io.github.lumpq.darkforest.core.text.Mini.mm(s.getString("title", ""), vars);
-        SnowGui gui = SnowGui.of(plugin, texture != null && !s.getBoolean("design.show-title", true) ? "" : title).rows(rows).lockPlayerInventory().clickCooldown(4);
-        if (texture != null) gui.texture(texture);
-        else if (s.getBoolean("filler.enabled", true)) gui.fill(icon(player, s.getConfigurationSection("filler"), vars));
-        return gui;
+    private SnowGui window(Player player, ConfigurationSection s, Var vars) { return window(player, s, vars, List.of(), ""); }
+
+    /** @param slots 보여 줄 버튼의 칸. 줄 수에 맞는 배경이 있으면 이 칸에만 테두리를 그림 */
+    private SnowGui window(Player player, ConfigurationSection s, Var vars, List<Integer> slots, String frame) { return clicks(pylons, window.open(player, s, vars, slots, frame), s); }
+
+    /** 버튼을 누를 때 소리를 냄. 빈칸과 채움 아이템은 제외 */
+    static SnowGui clicks(PylonService pylons, SnowGui gui, ConfigurationSection s) {
+        Material filler = Material.matchMaterial(s.getString("filler.material", "GRAY_STAINED_GLASS_PANE"));
+        return gui.onClick(click -> {
+            ItemStack item = click.clicked();
+            if (!ItemUtil.isEmpty(item) && item.getType() != filler) pylons.sound(click.player(), "click");
+        });
+    }
+    private SnowItem icon(Player player, ConfigurationSection s, Var vars) { return window.icon(player, s, vars); }
+
+    /** 돌아가기 버튼과, 켜져 있고 볼 수 있는 항목의 칸 */
+    private static List<Integer> shown(ConfigurationSection s, String group, boolean leader) {
+        List<Integer> slots = new ArrayList<>();
+        if (s.getBoolean("back.enabled", s.isConfigurationSection("back"))) slots.add(s.getInt("back.slot", 0));
+        ConfigurationSection entries = s.getConfigurationSection(group);
+        if (entries != null) for (String id : entries.getKeys(false)) {
+            ConfigurationSection entry = entries.getConfigurationSection(id);
+            if (entry != null && entry.getBoolean("enabled", true) && (leader || !entry.getBoolean("leader-only", false))) slots.add(entry.getInt("slot", -1));
+        }
+        return slots;
     }
 
-    private SnowItem icon(Player player, ConfigurationSection s, Var vars) {
-        ConfigItem item = ConfigItem.parse(s, Material.GRAY_STAINED_GLASS_PANE, plugin.getLogger(), false, "pylon.yml");
-        return item == null ? SnowItem.of(Material.GRAY_STAINED_GLASS_PANE).name(" ") : item.build(vars, Map.of(), Set.of(), darkforest.textures().visibleTo(player));
+    /** 설정에서 숨긴 좌표와 거리 줄을 뺀 아이템 */
+    private SnowItem located(Player player, ConfigurationSection s, Var vars) {
+        ConfigItem item = ConfigItem.parse(s, Material.PAPER, plugin.getLogger(), false, "pylon.yml");
+        if (item == null) return icon(player, null, vars);
+        List<String> lore = item.lore();
+        if (!pylons.coordinates("game")) lore = Coordinates.without(Coordinates.without(lore, "<location>"), "<world>");
+        if (!pylons.coordinates("distance")) lore = Coordinates.without(lore, "<distance>");
+        return new ConfigItem(item.material(), item.name(), lore, item.hideTooltip(), item.texture()).build(vars, Map.of(), Set.of(), darkforest.textures().visibleTo(player));
     }
 
     private void back(SnowGui gui, Player player, ConfigurationSection s, PylonData pylon) {
@@ -126,25 +151,30 @@ public final class PylonMenus {
         if (event.isCancelled()) return false;
         ConfigurationSection s = menu("main");
         int size = Math.clamp(s.getInt("rows", 3), 1, 6) * 9;
-        SnowGui gui = window(player, s, Var.text("family", family.familyName()));
         boolean leader = families.isLeader(player.getUniqueId());
+        List<Integer> slots = new ArrayList<>();
+        List<Consumer<SnowGui>> buttons = new ArrayList<>();
         for (PylonFeature feature : PylonFeature.values()) {
             ConfigurationSection item = s.getConfigurationSection("items." + feature.id());
             if (item == null || !pylons.feature(feature) || !item.getBoolean("enabled", true) || (item.getBoolean("leader-only", false) && !leader)) continue;
             int slot = item.getInt("slot", -1);
             if (slot < 0 || slot >= size) continue;
             ConfigurationSection confirm = feature == PylonFeature.REDEEM ? item.getConfigurationSection("confirm") : null;
-            gui.dynamic(slot, viewer -> icon(viewer, confirm != null && pylons.redeem().confirming(viewer) ? confirm : item, mainVars(family)),
-                    click -> later(click.player(), p -> open(feature, p, pylon)));
+            slots.add(slot);
+            buttons.add(gui -> gui.dynamic(slot, viewer -> icon(viewer, confirm != null && pylons.redeem().confirming(viewer) ? confirm : item, mainVars(family)),
+                    click -> later(click.player(), p -> open(feature, p, pylon))));
         }
-        custom(gui, s.getConfigurationSection("custom"), size, player, family, leader, pylon);
+        custom(slots, buttons, s.getConfigurationSection("custom"), size, family, leader, pylon);
         for (PylonButton button : darkforest.pylons().buttons()) {
             Pylon view = PylonService.view(pylon);
             if (button.slot() < 0 || button.slot() >= size || !button.visible(player, view)) continue;
-            gui.dynamic(button.slot(), viewer -> SnowItem.of(button.icon(viewer, view)), click -> later(click.player(), p -> {
+            slots.add(button.slot());
+            buttons.add(gui -> gui.dynamic(button.slot(), viewer -> SnowItem.of(button.icon(viewer, view)), click -> later(click.player(), p -> {
                 if (access(p, pylon, false) != null) button.click(p, PylonService.view(pylon));
-            }));
+            })));
         }
+        SnowGui gui = window(player, s, Var.text("family", family.familyName()), slots.stream().distinct().toList(), "button");
+        buttons.forEach(button -> button.accept(gui));
         gui.refreshEvery(20).open(player);
         return true;
     }
@@ -170,23 +200,25 @@ public final class PylonMenus {
             case LOG -> openLog(player, pylon);
             case ALERTS -> openAlerts(player, pylon);
             case REDEEM -> { if (access(player, pylon, PylonFeature.REDEEM) != null) pylons.redeem().use(player); }
+            case UPGRADE -> { if (access(player, pylon, PylonFeature.UPGRADE) != null) upgrades.open(player, pylon); }
         }
     }
 
     /** pylon-menu.main.custom 의 버튼. 누르면 정해 둔 명령어를 실행 */
-    private void custom(SnowGui gui, ConfigurationSection buttons, int size, Player player, FamilyData family, boolean leader, PylonData pylon) {
+    private void custom(List<Integer> slots, List<Consumer<SnowGui>> out, ConfigurationSection buttons, int size, FamilyData family, boolean leader, PylonData pylon) {
         if (buttons == null) return;
         for (String id : buttons.getKeys(false)) {
             ConfigurationSection button = buttons.getConfigurationSection(id);
             if (button == null || !button.getBoolean("enabled", true) || (button.getBoolean("leader-only", false) && !leader)) continue;
             int slot = button.getInt("slot", -1);
             if (slot < 0 || slot >= size) continue;
-            gui.dynamic(slot, viewer -> icon(viewer, button, mainVars(family)), click -> later(click.player(), p -> {
+            slots.add(slot);
+            out.add(gui -> gui.dynamic(slot, viewer -> icon(viewer, button, mainVars(family)), click -> later(click.player(), p -> {
                 FamilyData current = access(p, pylon, button.getBoolean("leader-only", false));
                 if (current == null) return;
                 if (button.getBoolean("close", true)) p.closeInventory();
                 run(button.getStringList("commands"), p, current);
-            }));
+            })));
         }
     }
 
@@ -233,7 +265,7 @@ public final class PylonMenus {
     int recruitCost(FamilyData family) {
         double cost = config().getInt("pylon.recruit.cost.amount", 64) * Math.pow(Math.max(1, config().getDouble("pylon.recruit.cost.multiplier", 2)), family.members().size());
         int max = config().getInt("pylon.recruit.cost.max", 0);
-        return (int) Math.min(max > 0 ? max : Integer.MAX_VALUE, Math.ceil(cost));
+        return pylons.upgrades().discounted(family.familyName(), "recruit-discount", (int) Math.min(max > 0 ? max : Integer.MAX_VALUE, Math.ceil(cost)));
     }
 
     private Material material(String path, Material fallback) {
@@ -384,12 +416,12 @@ public final class PylonMenus {
     static int reviveCost(int base, double multiplier, long remaining, long total, int deaths) {
         if (total <= 0) return base;
         double cost = base * Math.clamp((double) remaining / total, 0, 1) * Math.pow(Math.max(1, multiplier), Math.max(0, deaths - 1));
-        return (int) Math.min(Integer.MAX_VALUE, Math.max(1, Math.ceil(cost - 1e-9)));
+        return (int) Math.clamp(Math.ceil(cost - 1e-9), 1, Integer.MAX_VALUE);
     }
 
-    private int reviveCost(GameService.Banned banned) {
-        return reviveCost(config().getInt("pylon.revive.cost." + (banned.leader() ? "leader" : "member"), 32),
-                config().getDouble("pylon.revive.cost.multiplier-per-death", 2), banned.remaining(), banned.total(), banned.deaths());
+    private int reviveCost(GameService.Banned banned, String family) {
+        return pylons.upgrades().discounted(family, "revive-discount", reviveCost(config().getInt("pylon.revive.cost." + (banned.leader() ? "leader" : "member"), 32),
+                config().getDouble("pylon.revive.cost.multiplier-per-death", 2), banned.remaining(), banned.total(), banned.deaths()));
     }
 
     private void openRevive(Player player, PylonData pylon) {
@@ -401,7 +433,7 @@ public final class PylonMenus {
         Material material = material("pylon.revive.cost.material", Material.EMERALD);
         gui.paginate(() -> darkforest.gameService().banned(family), slots(s), (viewer, banned) -> icon(viewer, s.getConfigurationSection("dead"),
                         Var.all(Var.text("player", banned.name()), Var.text("time", GameService.format(banned.remaining())), Var.text("deaths", banned.deaths()),
-                                Var.text("role", banned.leader() ? "리더" : "구성원"), Var.text("cost", reviveCost(banned)), Var.mini("material", Names.material(material))))
+                                Var.text("role", banned.leader() ? "리더" : "구성원"), Var.text("cost", reviveCost(banned, family.familyName())), Var.mini("material", Names.material(material))))
                         .skullOwner(Bukkit.getOfflinePlayer(banned.id())),
                 (click, banned) -> {
                     FamilyData current = access(click.player(), pylon, PylonFeature.REVIVE);
@@ -415,7 +447,7 @@ public final class PylonMenus {
         Player player = click.player();
         GameService.Banned banned = darkforest.gameService().banned(family).stream().filter(entry -> entry.id().equals(id)).findFirst().orElse(null);
         if (banned == null) return;
-        int cost = reviveCost(banned);
+        int cost = reviveCost(banned, family.familyName());
         if (!Payment.take(player, material, cost, config().getBoolean("pylon.revive.cost.accept-blocks", true))) {
             pylons.notice().send(player, "not-enough", Var.text("cost", cost), Var.mini("material", Names.material(material)));
             return;
@@ -427,7 +459,13 @@ public final class PylonMenus {
         Var[] vars = {Var.text("player", banned.name()), Var.text("reviver", pylons.nameOf(player)), Var.text("family", family.familyName())};
         pylons.alert(family, "revived", vars);
         pylons.record(family.familyName(), "revived", banned.name(), "", "");
-        click.refresh();
+        boolean close = config().getBoolean("pylon.revive.close-menu", true);
+        if (!close) click.refresh();
+        later(player, viewer -> {
+            if (close) viewer.closeInventory();
+            // 불사의 토템이 발동할 때의 화면 연출. 소리와 파티클도 클라이언트가 함께 냄
+            if (config().getBoolean("pylon.revive.totem-animation", true)) TOTEM.ifPresent(viewer::playEffect);
+        });
     }
 
     private static int[] slots(ConfigurationSection s) {
@@ -470,7 +508,7 @@ public final class PylonMenus {
         back(gui, player, s, pylon);
         gui.paginate(() -> {
             FamilyData current = families.store().byName(family.familyName());
-            return current == null ? List.<Member>of() : members(current);
+            return current == null ? List.of() : members(current);
         }, slots(s), (viewer, member) -> {
             SnowItem item = icon(viewer, s.getConfigurationSection(member.state()), Var.all(Var.text("player", member.name()),
                     Var.text("role", member.leader() ? "리더" : "구성원"), Var.text("time", GameService.format(member.banned()))));
@@ -487,10 +525,11 @@ public final class PylonMenus {
         ConfigurationSection s = menu("pylons");
         SnowGui gui = window(player, s, Var.text("family", family.familyName()));
         back(gui, player, s, pylon);
-        gui.paginate(() -> pylons.of(family.familyName()), slots(s), (viewer, entry) -> {
+        gui.paginate(() -> java.util.stream.Stream.concat(pylons.of(family.familyName()).stream(), pylons.decoys().of(family.familyName()).stream()).toList(), slots(s), (viewer, entry) -> {
             var at = entry.location();
-            boolean near = at != null && at.getWorld().equals(viewer.getWorld());
-            return icon(viewer, s.getConfigurationSection(entry.active() ? "active" : "inactive"), Var.all(Var.text("location", entry.coordinates()),
+            boolean near = at != null && Objects.requireNonNull(at.getWorld()).equals(viewer.getWorld());
+            String look = pylons.byId(entry.id()) == null ? "decoy" : pylons.main(family.familyName()) == entry ? "main" : entry.active() ? "active" : "inactive";
+            return located(viewer, s.getConfigurationSection(look), Var.all(Var.mini("state", s.getString(entry.active() ? "state-active" : "state-inactive", "")), Var.text("location", entry.coordinates()),
                     Var.text("world", entry.world), Var.text("distance", near ? Math.round(at.distance(viewer.getLocation())) + "m" : "-")));
         }, (click, entry) -> { });
         pages(gui, player, s, false);
@@ -506,7 +545,7 @@ public final class PylonMenus {
         back(gui, player, s, pylon);
         gui.paginate(() -> pylons.log(family.familyName()), slots(s), (viewer, entry) -> {
             ConfigurationSection style = s.getConfigurationSection("entries." + entry.type());
-            return icon(viewer, style == null ? s.getConfigurationSection("entries.default") : style, Var.all(Var.text("type", entry.type()),
+            return located(viewer, style == null ? s.getConfigurationSection("entries.default") : style, Var.all(Var.text("type", entry.type()),
                     Var.text("player", entry.player().isEmpty() ? "-" : entry.player()), Var.text("family", entry.family().isEmpty() ? "-" : entry.family()),
                     Var.text("location", entry.location().isEmpty() ? "-" : entry.location()),
                     Var.text("time", GameService.format(Math.max(0, System.currentTimeMillis() - entry.time().toEpochMilli())))));
@@ -520,7 +559,7 @@ public final class PylonMenus {
         FamilyData family = access(player, pylon, PylonFeature.ALERTS);
         if (family == null) return;
         ConfigurationSection s = menu("alerts");
-        SnowGui gui = window(player, s, Var.text("family", family.familyName()));
+        SnowGui gui = window(player, s, Var.text("family", family.familyName()), shown(s, "toggles", true), "button");
         back(gui, player, s, pylon);
         ConfigurationSection toggles = s.getConfigurationSection("toggles");
         if (toggles != null) for (String id : toggles.getKeys(false)) {
@@ -547,7 +586,7 @@ public final class PylonMenus {
         FamilyData family = access(player, pylon, PylonFeature.SHOP);
         if (family == null) return;
         ConfigurationSection s = menu("shop");
-        SnowGui gui = window(player, s, Var.text("family", family.familyName()));
+        SnowGui gui = window(player, s, Var.text("family", family.familyName()), shown(s, "offers", families.isLeader(player.getUniqueId())), "button");
         back(gui, player, s, pylon);
         ConfigurationSection offers = s.getConfigurationSection("offers");
         if (offers != null) for (String id : offers.getKeys(false)) {
@@ -556,7 +595,7 @@ public final class PylonMenus {
             if (offer.getBoolean("leader-only", false) && !families.isLeader(player.getUniqueId())) continue;
             int slot = offer.getInt("slot", -1);
             if (slot < 0 || slot >= s.getInt("rows", 3) * 9) continue;
-            int levels = Math.max(0, offer.getInt("levels", 30));
+            int levels = pylons.upgrades().discounted(family.familyName(), "shop-discount", Math.max(0, offer.getInt("levels", 30)));
             gui.dynamic(slot, viewer -> icon(viewer, offer, Var.all(Var.text("levels", levels), Var.text("have", viewer.getLevel()))).amount(Math.clamp(offer.getInt("display-amount", 1), 1, 64)), click -> {
                 Player buyer = click.player();
                 FamilyData current = access(buyer, pylon, PylonFeature.SHOP);

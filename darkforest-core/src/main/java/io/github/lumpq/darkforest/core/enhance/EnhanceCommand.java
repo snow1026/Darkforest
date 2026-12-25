@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.enhance;
 
+import io.github.lumpq.darkforest.core.admin.Access;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.command.SettingsCommand;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreParser;
@@ -50,11 +51,11 @@ public final class EnhanceCommand {
                     if (changed) ctx.player().getInventory().setItemInMainHand(hand);
                     Reply.info(ctx.sender(), changed ? "lore 를 갱신했습니다." : "갱신할 내용이 없습니다.");
                 }))
-                .sub("settings", sub -> settings.build(sub, "enhance", "darkforest.admin")));
+                .sub("settings", sub -> settings.build(sub, "enhance", Access.SETTINGS)));
     }
 
     private static Commands admin(Commands node, String description) {
-        return node.description(description).permission("darkforest.admin");
+        return node.description(description).permission(Access.GAME);
     }
 
     private ItemStack held(Player player) {

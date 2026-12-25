@@ -73,6 +73,23 @@ public final class CustomItems implements CostItems {
         return new CustomItems(map, extras, markerKey, textured);
     }
 
+    /** 이 아이템이 생기기 전에 만든 items.yml 에도 있도록 JAR의 기본 정의로 채움 */
+    public static CustomItems loadWith(Logger log, ConfigurationSection yaml, Common common, boolean textured, String... builtin) {
+        ConfigurationSection own = yaml.getConfigurationSection("custom");
+        ConfigurationSection defaults = !(yaml instanceof org.bukkit.configuration.Configuration file) || file.getDefaults() == null ? null : file.getDefaults().getConfigurationSection("custom");
+        CustomItems loaded = load(log, own, common, textured);
+        if (own == null || defaults == null) return loaded;
+        Map<String, Def> map = new LinkedHashMap<>(loaded.defs);
+        Map<String, Extra> extras = new HashMap<>(loaded.extras);
+        for (String id : builtin) {
+            ConfigurationSection section = defaults.getConfigurationSection(id);
+            if (section == null || findById(map, id) != null) continue;
+            map.put(id, parseDef(id, section));
+            extras.put(id, Extra.parse(section));
+        }
+        return new CustomItems(map, extras, loaded.markerKey, textured);
+    }
+
     /** 만들 때만 적용하고 같은 아이템인지 판단할 때는 보지 않는 값 */
     private record Extra(Map<Enchantment, Integer> enchants, boolean unbreakable, int maxStack, ItemRarity rarity, boolean hide) {
         static Extra parse(ConfigurationSection s) {

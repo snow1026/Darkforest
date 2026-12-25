@@ -74,6 +74,12 @@ public final class ItemRules implements Listener {
         });
     }
 
+    /** 게임을 멈춘 만큼 토템 대기 시간을 미룸 */
+    public void delay(long from, long length) {
+        totems.replaceAll((id, until) -> until > from ? until + length : until);
+        save();
+    }
+
     // ------------------------------------------------------------ 금지 아이템
     private boolean active(String part) {
         var config = plugin.getConfig();

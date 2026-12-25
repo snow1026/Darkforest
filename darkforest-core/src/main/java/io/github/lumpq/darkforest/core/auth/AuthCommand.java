@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.auth;
 
+import io.github.lumpq.darkforest.core.admin.Access;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.command.Targets;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
@@ -33,8 +34,8 @@ public final class AuthCommand {
         }, () -> auth.store().all().stream().map(AuthUser::userName).toList());
         Argument<String> blocked = Arguments.string("userName").suggests(ctx -> auth.store().blockedNames());
 
-        root.sub("auth", node -> node.description("디스코드 인증 관리").permission("darkforest.admin")
-                .sub("register", sub -> sub.aliases("등록").description("사용자 등록").argument(minecraftName).argument(newName).executes(ctx -> {
+        root.sub("auth", node -> node.description("디스코드 인증 관리").permission(Access.VIEW)
+                .sub("register", sub -> sub.permission(Access.GAME).aliases("등록").description("사용자 등록").argument(minecraftName).argument(newName).executes(ctx -> {
                     String minecraft = ctx.get(minecraftName);
                     String name = ctx.get(newName);
                     if (auth.settings().useUserName() && name == null) throw new CommandException("userName 을 입력하세요.");
@@ -45,15 +46,15 @@ public final class AuthCommand {
                         return result;
                     });
                 }))
-                .sub("delete", sub -> sub.aliases("삭제", "등록삭제").description("등록 삭제").argument(users)
+                .sub("delete", sub -> sub.permission(Access.GAME).aliases("삭제", "등록삭제").description("등록 삭제").argument(users)
                         .executes(ctx -> ctx.get(users).forEach(name -> run(ctx.sender(), () -> auth.delete(name)))))
-                .sub("block", sub -> sub.aliases("차단", "등록차단").description("삭제하고 다시 등록하지 못하게 차단").argument(users)
+                .sub("block", sub -> sub.permission(Access.GAME).aliases("차단", "등록차단").description("삭제하고 다시 등록하지 못하게 차단").argument(users)
                         .executes(ctx -> ctx.get(users).forEach(name -> run(ctx.sender(), () -> auth.block(name)))))
-                .sub("unblock", sub -> sub.aliases("차단해제").description("차단 해제").argument(blocked)
+                .sub("unblock", sub -> sub.permission(Access.GAME).aliases("차단해제").description("차단 해제").argument(blocked)
                         .executes(ctx -> run(ctx.sender(), () -> auth.unblock(ctx.get(blocked)))))
-                .sub("start", sub -> sub.aliases("시작", "등록시작").description("등록 받기")
+                .sub("start", sub -> sub.permission(Access.GAME).aliases("시작", "등록시작").description("등록 받기")
                         .executes(ctx -> run(ctx.sender(), () -> auth.setRegistrationOpen(true))))
-                .sub("stop", sub -> sub.aliases("정지", "등록정지").description("등록 정지")
+                .sub("stop", sub -> sub.permission(Access.GAME).aliases("정지", "등록정지").description("등록 정지")
                         .executes(ctx -> run(ctx.sender(), () -> auth.setRegistrationOpen(false))))
                 .sub("list", sub -> sub.aliases("목록").description("등록과 차단 목록").executes(ctx -> list(ctx.sender())))
                 .sub("info", sub -> sub.aliases("정보").description("등록 정보").argument(users).executes(ctx -> ctx.get(users).forEach(name -> info(ctx.sender(), name)))));

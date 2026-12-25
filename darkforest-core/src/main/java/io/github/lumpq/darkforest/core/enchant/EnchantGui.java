@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.enchant;
 
+import io.github.lumpq.darkforest.core.common.Feedback;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.Common;
 import io.github.lumpq.darkforest.core.common.gui.ConfigItem;
@@ -113,7 +114,7 @@ public final class EnchantGui {
     /** 배경 이미지가 있으면 적용하고, 없으면 유리판으로 채움 */
     private SnowGui base(Player p, String title, int rows, EnchantConfig.Design design, String textureName, ConfigItem filler, View view) {
         GuiTexture texture = design.enable() ? darkforest.textures().gui(p, textureName) : null;
-        SnowGui gui = SnowGui.of(plugin, texture != null && !design.showTitle() ? "" : title).rows(rows).lockPlayerInventory()
+        SnowGui gui = SnowGui.of(plugin, texture == null ? title : design.showTitle() ? darkforest.textures().heading(textureName, title) : "").rows(rows).lockPlayerInventory()
                 .onOpen(session -> session.data().put(VIEW, view));
         if (texture != null) gui.texture(texture);
         else if (filler != null) gui.fill(filler.build(empty(p), Map.of(), TOKENS, view.textured));
@@ -315,7 +316,7 @@ public final class EnchantGui {
         if (lg.back().enabled() && lg.back().item() != null) {
             int column = lg.back().column() != lg.itemColumn() ? lg.back().column() : lg.itemColumn() == 0 ? 1 : 0;
             gui.set(column, lg.back().item().build(empty(p), Map.of(), TOKENS, view.textured), click -> {
-                enchant.play(click.player(), "select");
+                Feedback.play(click.player(), darkforest.commonConfig().sound("select"));
                 Scheduler.runEntity(plugin, click.player(), () -> openMain(click.player(), view));
             });
         }

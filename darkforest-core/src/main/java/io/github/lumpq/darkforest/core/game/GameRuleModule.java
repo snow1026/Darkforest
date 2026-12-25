@@ -23,6 +23,7 @@ public final class GameRuleModule implements Listener {
 
     private final JavaPlugin plugin;
     private final Map<String, Managed> rules = new LinkedHashMap<>();
+    private final GameRule<Integer> sleeping = GameRules.find(Integer.class, "PLAYERS_SLEEPING_PERCENTAGE");
     private SnowTask pingTask;
 
     public GameRuleModule(DarkforestImpl darkforest) {
@@ -32,6 +33,7 @@ public final class GameRuleModule implements Listener {
         addRule("show-advancement-messages", "show_advancement_messages", "SHOW_ADVANCEMENT_MESSAGES", "ANNOUNCE_ADVANCEMENTS", false);
         addRule("show-death-messages", "show_death_messages", "SHOW_DEATH_MESSAGES", "SHOW_DEATH_MESSAGES", false);
         addRule("locator-bar", "locator_bar", "LOCATOR_BAR", "LOCATOR_BAR", false);
+        addRule("immediate-respawn", "immediate_respawn", "IMMEDIATE_RESPAWN", "DO_IMMEDIATE_RESPAWN", true);
         addRule("reduced-debug-info", "reduced_debug_info", "REDUCED_DEBUG_INFO", "REDUCED_DEBUG_INFO", true);
     }
 
@@ -81,6 +83,8 @@ public final class GameRuleModule implements Listener {
                 world.setGameRule(managed.rule(), value);
             }
         });
+        int percentage = Math.clamp(plugin.getConfig().getInt("gamerules.rules.players-sleeping-percentage", 0), 0, 101);
+        if (sleeping != null && !Integer.valueOf(percentage).equals(world.getGameRuleValue(sleeping))) world.setGameRule(sleeping, percentage);
     }
 
     @EventHandler

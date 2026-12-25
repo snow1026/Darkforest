@@ -1,6 +1,6 @@
 name: Darkforest
 version: '${version}'
-description: Equipment enhancement, random enchantment and survival utilities built on SnowLibrary.
+description: Family team games around pylons, equipment enhancement, random enchantment and Discord integration built on SnowLibrary.
 website: https://github.com/snow1026/Darkforest
 authors: [ snow1026 ]
 
@@ -15,13 +15,32 @@ softdepend: [ Vault ]
 # 명령어는 SnowLib으로 등록하므로 여기에 적지 않습니다.
 permissions:
   darkforest.admin:
-    description: 설정 다시 읽기, 커스텀 아이템 지급, 팀 게임·파일런·강화·인챈트·가문·평가·리소스팩 관리
+    description: 모든 관리 권한. 아래의 view, game, settings 를 모두 포함
     default: op
     children:
+      darkforest.admin.view: true
+      darkforest.admin.game: true
+      darkforest.admin.settings: true
       darkforest.end.admin: true
+  darkforest.admin.view:
+    description: 관리자 화면, 목록과 상태, 관리자 기록, 플레이어 조사 보기. 부정행위 의심 알림을 받고 점검 중에도 접속 가능
+    default: op
+  darkforest.admin.game:
+    description: 팀 게임 시작·정지·일시정지, 가문·파일런·창고·사망 제한 관리, 아이템 지급, 점검 모드, 등록 관리
+    default: op
+    children:
+      darkforest.admin.view: true
+  darkforest.admin.settings:
+    description: 설정 변경과 다시 읽기, 백업 복원, 리소스팩. 콘솔 명령어를 실행하는 설정이 있으므로 OP처럼 믿을 수 있는 사람에게만 지급
+    default: op
+    children:
+      darkforest.admin.view: true
   darkforest.chat.bypass:
     description: team.yml 의 채팅 제한을 받지 않음
     default: false
+  darkforest.hours.bypass:
+    description: 서버 운영 시간이 끝나도 내보내지 않음
+    default: op
   darkforest.item-rules.bypass:
     description: world.yml 의 금지 아이템과 토템 대기 시간을 적용받지 않음
     default: false

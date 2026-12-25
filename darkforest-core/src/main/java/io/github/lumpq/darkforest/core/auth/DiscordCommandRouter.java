@@ -105,7 +105,7 @@ public final class DiscordCommandRouter {
         String[] args = action.options.stream().map(option -> event.getOption(option.replace("?", "")))
                 .map(option -> option == null ? null : option.getAsString().trim()).toArray(String[]::new);
         event.deferReply(true).queue(hook -> async.accept(() ->
-                hook.sendMessage(execute(action, args).message()).setEphemeral(true).queue()));
+                hook.sendMessage(execute(member, action, args).message()).setEphemeral(true).queue()));
     }
 
     public void handleFamilyMessage(MessageReceivedEvent event, String[] parts) {
@@ -122,7 +122,7 @@ public final class DiscordCommandRouter {
             message.reply(action == null ? usage() : "사용법: " + usage(action)).mentionRepliedUser(false).queue();
             return;
         }
-        async.accept(() -> message.reply(execute(action, args).message()).mentionRepliedUser(false).queue());
+        async.accept(() -> message.reply(execute(member, action, args).message()).mentionRepliedUser(false).queue());
     }
 
     /** 마지막 "내용"은 공백을 포함함. 개수가 맞지 않으면 null */
@@ -155,9 +155,11 @@ public final class DiscordCommandRouter {
         return out.toString();
     }
 
-    private FamilyService.Result execute(Action action, String[] args) {
+    private FamilyService.Result execute(Member member, Action action, String[] args) {
         FamilyService families = darkforest.familyService();
         if (families == null) return new FamilyService.Result(false, "가문 서비스를 사용할 수 없습니다.");
+        if (action != Action.LIST && action != Action.INFO) darkforest.audit().add(io.github.lumpq.darkforest.core.admin.AuditLog.Type.DISCORD, "Discord: " + member.getUser().getName(),
+                root + " " + names.get(action) + " " + String.join(" ", Arrays.stream(args).filter(java.util.Objects::nonNull).toList()));
         return switch (action) {
             case CREATE -> families.create(args[0], args[1]);
             case REMOVE -> families.remove(args[0]);

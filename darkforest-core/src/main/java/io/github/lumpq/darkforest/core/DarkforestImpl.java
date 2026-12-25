@@ -2,12 +2,25 @@ package io.github.lumpq.darkforest.core;
 
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.DarkforestProvider;
+import io.github.lumpq.darkforest.core.admin.Alerts;
+import io.github.lumpq.darkforest.core.admin.AuditLog;
+import io.github.lumpq.darkforest.core.admin.Maintenance;
+import io.github.lumpq.darkforest.core.admin.MiningWatch;
+import io.github.lumpq.darkforest.core.admin.PlayerRecords;
+import io.github.lumpq.darkforest.core.admin.ServerWatch;
+import io.github.lumpq.darkforest.core.admin.StorageAudit;
+import io.github.lumpq.darkforest.core.backup.FamilyRestore;
+import io.github.lumpq.darkforest.core.council.FamilyBoard;
+import io.github.lumpq.darkforest.core.council.VoteService;
+import io.github.lumpq.darkforest.core.team.PauseListener;
 import io.github.lumpq.darkforest.core.auth.AuthListener;
+import io.github.lumpq.darkforest.core.auth.DiscordAdvice;
 import io.github.lumpq.darkforest.core.auth.AuthService;
 import io.github.lumpq.darkforest.core.auth.NameTagPackets;
 import io.github.lumpq.darkforest.core.avatar.AvatarApiImpl;
 import io.github.lumpq.darkforest.core.avatar.AvatarListener;
 import io.github.lumpq.darkforest.core.avatar.AvatarManager;
+import io.github.lumpq.darkforest.core.backup.BackupService;
 import io.github.lumpq.darkforest.core.avatar.AvatarMenuListener;
 import io.github.lumpq.darkforest.core.common.Common;
 import io.github.lumpq.darkforest.core.common.CommonConfig;
@@ -26,6 +39,7 @@ import io.github.lumpq.darkforest.core.family.FamilyNetherListener;
 import io.github.lumpq.darkforest.core.family.FamilyService;
 import io.github.lumpq.darkforest.core.game.GameRuleModule;
 import io.github.lumpq.darkforest.core.game.ItemRules;
+import io.github.lumpq.darkforest.core.game.ServerHours;
 import io.github.lumpq.darkforest.core.game.ender.*;
 import io.github.lumpq.darkforest.core.game.nether.NetherListener;
 import io.github.lumpq.darkforest.core.game.world.WorldSettingsListener;
@@ -35,6 +49,7 @@ import io.github.lumpq.darkforest.core.pylon.PylonApiImpl;
 import io.github.lumpq.darkforest.core.pylon.PylonListener;
 import io.github.lumpq.darkforest.core.pylon.PylonMenus;
 import io.github.lumpq.darkforest.core.pylon.PylonService;
+import io.github.lumpq.darkforest.core.rules.RuleService;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.team.BedListener;
 import io.github.lumpq.darkforest.core.team.GameApiImpl;
@@ -86,6 +101,20 @@ public final class DarkforestImpl implements Darkforest, Listener {
     private GameRuleModule gameRules;
     private WorldSettingsListener worldSettings;
     private EndAccess endAccess;
+    private ServerHours hours;
+    private BackupService backups;
+    private RuleService rules;
+    private ItemRules itemRules;
+    private Alerts alerts;
+    private AuditLog audit;
+    private PlayerRecords records;
+    private Maintenance maintenance;
+    private MiningWatch mining;
+    private ServerWatch watch;
+    private StorageAudit storageAudit;
+    private VoteService votes;
+    private FamilyBoard board;
+    private FamilyRestore familyRestore;
     private EndListener endListener;
     private DragonSkills dragonSkills;
     private NetherListener netherListener;
@@ -145,6 +174,20 @@ public final class DarkforestImpl implements Darkforest, Listener {
     public AvatarManager avatarManager() { return avatarManager; }
     public GameRuleModule gameRules() { return gameRules; }
     public EndAccess endAccess() { return endAccess; }
+    public ServerHours hours() { return hours; }
+    public BackupService backups() { return backups; }
+    public RuleService rules() { return rules; }
+    public ItemRules itemRules() { return itemRules; }
+    public Alerts alerts() { return alerts; }
+    public AuditLog audit() { return audit; }
+    public PlayerRecords records() { return records; }
+    public Maintenance maintenance() { return maintenance; }
+    public MiningWatch mining() { return mining; }
+    public ServerWatch watch() { return watch; }
+    public StorageAudit storageAudit() { return storageAudit; }
+    public VoteService votes() { return votes; }
+    public FamilyBoard board() { return board; }
+    public FamilyRestore familyRestore() { return familyRestore; }
 
     // ------------------------------------------------------------ 시작
     public void startGameRules() {
@@ -154,7 +197,32 @@ public final class DarkforestImpl implements Darkforest, Listener {
     }
 
     public void startWorldSettings() {
-        listen(new ItemRules(this));
+        alerts = new Alerts(this);
+        audit = new AuditLog(this);
+        listen(audit);
+        records = new PlayerRecords(this);
+        listen(records);
+        maintenance = new Maintenance(this);
+        listen(maintenance);
+        mining = new MiningWatch(this);
+        listen(mining);
+        watch = new ServerWatch(this);
+        watch.start();
+        Scheduler.runGlobalTimer(plugin, guarded("관리자 알림", alerts::tick), 20L, 20L);
+        Scheduler.runGlobalTimer(plugin, guarded("점검 모드", maintenance::tick), 20L, 20L);
+        Scheduler.runGlobalTimer(plugin, guarded("서버 속도 확인", watch::tick), 20L, 20L);
+        Scheduler.runGlobalTimer(plugin, guarded("플레이어 기록", records::flush), 600L, 600L);
+        itemRules = new ItemRules(this);
+        listen(itemRules);
+        hours = new ServerHours(this);
+        listen(hours);
+        backups = new BackupService(this);
+        familyRestore = new FamilyRestore(this);
+        rules = new RuleService(this);
+
+        Scheduler.runGlobalTimer(plugin, guarded("규칙", rules::tick), 20L, 20L);
+        Scheduler.runGlobalTimer(plugin, guarded("서버 운영 시간", hours::tick), 20L, 20L);
+        Scheduler.runGlobalTimer(plugin, guarded("자동 백업", backups::tick), 20L, 20L);
         worldSettings = new WorldSettingsListener(this);
         listen(worldSettings);
         worldSettings.applyToLoadedWorlds();
@@ -164,15 +232,23 @@ public final class DarkforestImpl implements Darkforest, Listener {
         auth = new AuthService(this);
         familyService = new FamilyService(this, auth);
         familyService.load();
+        votes = new VoteService(this);
+        board = new FamilyBoard(this);
+        Scheduler.runGlobalTimer(plugin, guarded("가문 투표", votes::tick), 20L, 20L);
+        Scheduler.runGlobalTimer(plugin, guarded("가문 현황판", board::tick), 20L, 20L);
         listen(new FamilyNetherListener(this));
         auth.start();
         listen(new AuthListener(this, auth));
         listen(new FamilyListener(this));
+        listen(new DiscordAdvice(this));
     }
 
     public void startGame() {
         gameService = new GameService(this);
+        Scheduler.runGlobalTimer(plugin, guarded("가문의 파멸", gameService::tickBare), 20L, 20L);
+        Scheduler.runGlobalTimer(plugin, guarded("승리 조건", gameService.victory()::tick), 20L, 20L);
         listen(new GameListener(this));
+        listen(new PauseListener(this));
         if (BedListener.supported()) listen(new BedListener(gameService));
     }
 
@@ -181,6 +257,8 @@ public final class DarkforestImpl implements Darkforest, Listener {
         pylonMenus = new PylonMenus(this);
         listen(new PylonListener(this, pylonMenus));
         listen(pylonMenus.scout());
+        storageAudit = new StorageAudit(this);
+        listen(storageAudit);
         reloadPylonTask();
     }
 
@@ -278,6 +356,7 @@ public final class DarkforestImpl implements Darkforest, Listener {
     public void reloadManagedConfig() {
         plugin.reloadConfig();
         configs.loadMain(plugin.getConfig());
+        if (rules != null) rules.changed();
     }
 
     public void reloadWorldSettings() {
@@ -317,6 +396,8 @@ public final class DarkforestImpl implements Darkforest, Listener {
         safely("능력치 검사", () -> { if (statTicker != null) statTicker.shutdown(); });
         safely("강화 API", enhance::shutdown);
         safely("비용 종류", costs::clear);
+        safely("플레이어 기록", () -> { if (records != null) records.shutdown(); });
+        safely("서버 감시", () -> { if (watch != null) watch.stop(); });
     }
 
     private void safely(String what, Runnable action) {

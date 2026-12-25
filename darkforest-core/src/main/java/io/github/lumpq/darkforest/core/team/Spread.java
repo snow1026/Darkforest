@@ -87,6 +87,57 @@ public final class Spread {
         return best;
     }
 
+    /** 그 자리를 소유한 스레드에서 호출 */
+    private Location ground(World world, int x, int z) {
+        Block ground = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        // 파일런 위의 배리어 기둥은 최대 높이까지 이어지므로 그 위로 보내지 않음
+        boolean safe = ground.getType().isSolid() && ground.getType() != Material.BARRIER && !avoided().contains(ground.getType()) && !Tag.LOGS.isTagged(ground.getType())
+                && ground.getRelative(0, 1, 0).isPassable() && ground.getRelative(0, 2, 0).isPassable()
+                && !ground.getRelative(0, 1, 0).isLiquid();
+        return safe ? ground.getLocation().add(0.5, 1, 0.5) : null;
+    }
+
+    /** 중심에서 가까운 순서의 칸. 중심 칸은 빠짐 */
+    static List<int[]> ring(int radius) {
+        List<int[]> out = new ArrayList<>();
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) if ((x != 0 || z != 0) && x * x + z * z <= radius * radius) out.add(new int[]{x, z});
+        out.sort(java.util.Comparator.comparingInt(at -> at[0] * at[0] + at[1] * at[1]));
+        return out;
+    }
+
+    /** 중심에서 가장 가까운 지상. 그 자리를 소유한 스레드에서 호출. 설 곳이 없으면 null */
+    Location near(Location center, int radius) {
+        World world = center.getWorld();
+        if (world == null || world.hasCeiling()) return null; // 천장이 있는 월드는 천장 위가 가장 높음
+        for (int[] at : ring(radius)) {
+            Location found = ground(world, center.getBlockX() + at[0], center.getBlockZ() + at[1]);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** {@link #near}를 어느 스레드에서든 호출 */
+    CompletableFuture<Location> nearLater(Location center, int radius) {
+        World world = center.getWorld();
+        if (world == null) return CompletableFuture.completedFuture(null);
+        List<CompletableFuture<?>> chunks = new ArrayList<>();
+        for (int x = center.getBlockX() - radius >> 4; x <= center.getBlockX() + radius >> 4; x++) {
+            for (int z = center.getBlockZ() - radius >> 4; z <= center.getBlockZ() + radius >> 4; z++) chunks.add(darkforest.platform().loadChunk(world, x, z));
+        }
+        CompletableFuture<Location> result = new CompletableFuture<>();
+        CompletableFuture.allOf(chunks.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) -> {
+            if (error != null) result.completeExceptionally(error);
+            else Scheduler.runAt(darkforest.plugin(), center, () -> {
+                try {
+                    result.complete(near(center, radius));
+                } catch (RuntimeException e) {
+                    result.completeExceptionally(e);
+                }
+            });
+        });
+        return result;
+    }
+
     /** 그 자리의 땅 위. 물, 용암, 피해야 할 블록이거나 설 자리가 없으면 null */
     CompletableFuture<Location> surface(World world, double x, double z) {
         CompletableFuture<Location> result = new CompletableFuture<>();
@@ -99,11 +150,7 @@ public final class Spread {
             }
             Scheduler.runAt(darkforest.plugin(), new Location(world, bx, 64, bz), () -> {
                 try {
-                    Block ground = world.getHighestBlockAt(bx, bz, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-                    boolean safe = ground.getType().isSolid() && !avoided().contains(ground.getType()) && !Tag.LOGS.isTagged(ground.getType())
-                            && ground.getRelative(0, 1, 0).isPassable() && ground.getRelative(0, 2, 0).isPassable()
-                            && !ground.getRelative(0, 1, 0).isLiquid();
-                    result.complete(safe ? ground.getLocation().add(0.5, 1, 0.5) : null);
+                    result.complete(ground(world, bx, bz));
                 } catch (RuntimeException e) {
                     result.completeExceptionally(e);
                 }

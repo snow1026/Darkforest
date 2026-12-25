@@ -36,7 +36,7 @@ public final class GameListener implements Listener {
     // ------------------------------------------------------------ 접속
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
-        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED || game.remaining(event.getUniqueId()) <= 0) return;
+        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED || !game.barred(event.getUniqueId())) return;
         darkforest.platform().disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_BANNED, game.kickMessage(event.getUniqueId()));
     }
 
@@ -49,15 +49,44 @@ public final class GameListener implements Listener {
 
     // ------------------------------------------------------------ 사망과 부활
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onDeath(PlayerDeathEvent event) { game.died(event.getEntity().getUniqueId(), false); }
+    public void onDeath(PlayerDeathEvent event) {
+        if (!game.awaitingAvatarDeath(event.getEntity().getUniqueId())) {
+            game.killed(event.getEntity().getUniqueId(), event.getEntity().getKiller());
+            var last = event.getEntity().getLastDamageCause();
+            darkforest.records().died(event.getEntity().getUniqueId(), event.getEntity().getKiller(), last == null ? "알 수 없음" : cause(last));
+        }
+        game.died(event.getEntity().getUniqueId(), false);
+    }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onAvatarDeath(AvatarDeathEvent event) { game.died(event.getAvatar().owner(), true); }
+    public void onAvatarDeath(AvatarDeathEvent event) {
+        game.killed(event.getAvatar().owner(), event.getKiller());
+        darkforest.records().died(event.getAvatar().owner(), event.getKiller(), "접속 종료 중 아바타 사망");
+        game.died(event.getAvatar().owner(), true);
+    }
+
+    private static String cause(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event instanceof org.bukkit.event.entity.EntityDamageByEntityEvent by) return by.getDamager() instanceof Player other ? other.getName() : "몹: " + by.getDamager().getType().name().toLowerCase(Locale.ROOT);
+        return switch (event.getCause()) {
+            case FALL -> "낙하";
+            case LAVA -> "용암";
+            case FIRE, FIRE_TICK -> "불";
+            case DROWNING -> "익사";
+            case STARVATION -> "굶주림";
+            case VOID -> "공허";
+            case SUFFOCATION -> "질식";
+            case BLOCK_EXPLOSION, ENTITY_EXPLOSION -> "폭발";
+            default -> event.getCause().name().toLowerCase(Locale.ROOT);
+        };
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent event) {
-        Location spawn = game.spawn(families.familyOf(event.getPlayer().getUniqueId()));
-        if (spawn != null) event.setRespawnLocation(spawn);
+        Location spawn = game.home(families.familyOf(event.getPlayer().getUniqueId()));
+        if (spawn != null) {
+            event.setRespawnLocation(spawn);
+            game.arrived(event.getPlayer().getUniqueId()); // 이미 부활 위치이므로 다시 옮기지 않음
+        }
         // 죽어 있는 동안 게임이 시작되어 받지 못한 파일런 등을 처리
         Scheduler.runPlayerLater(darkforest.plugin(), event.getPlayer(), () -> game.joined(event.getPlayer()), 5L);
     }

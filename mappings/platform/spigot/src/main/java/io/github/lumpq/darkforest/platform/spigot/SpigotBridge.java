@@ -19,12 +19,14 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.profile.PlayerProfile;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -33,6 +35,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class SpigotBridge implements PlatformBridge {
     private final AtomicBoolean skinWarned = new AtomicBoolean();
+
+    private SpigotSignInput input;
 
     @Override public String name() { return "spigot"; }
 
@@ -101,6 +105,15 @@ public final class SpigotBridge implements PlatformBridge {
     @Override
     public void joinMessage(PlayerJoinEvent event, String mini) {
         if (event.getJoinMessage() != null) event.setJoinMessage(legacy(mini));
+    }
+
+    @Override
+    public synchronized boolean signInput(JavaPlugin plugin, Player player, List<String> lines, Consumer<List<String>> done) {
+        if (input == null) {
+            input = new SpigotSignInput(plugin);
+            Bukkit.getPluginManager().registerEvents(input, plugin);
+        }
+        return input.open(player, lines, done);
     }
 
     // ---- 스킨 ----

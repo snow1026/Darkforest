@@ -6,6 +6,7 @@ import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -26,18 +27,27 @@ public final class DiscordBot {
     private final DiscordEventListener eventListener;
     private volatile JDA jda;
     private volatile boolean closed;
+    private final DiscordAdminChannel adminChannel;
+    private volatile long adminWarnedUntil;
+    private final DiscordCouncil council;
 
     public DiscordBot(DarkforestImpl darkforest, AuthService auth, AuthSettings settings) {
         this.plugin = darkforest.plugin();
         this.settings = settings;
+        this.adminChannel = new DiscordAdminChannel(settings.adminRoleIds());
         DiscordPermissionPolicy permissions = new DiscordPermissionPolicy(settings);
         familyDiscordSync = new FamilyDiscordSync(darkforest, auth, this::guild, () -> closed);
         evaluationService = new EvaluationService(darkforest, auth, settings, this::guild, permissions::isAdmin);
         DiscordCommandRouter commandRouter = new DiscordCommandRouter(darkforest, settings, plugin.getConfig().getConfigurationSection("family.discord.commands"), this::async, permissions::isAdmin);
         memberService = new DiscordMemberService(darkforest, auth, settings, this::guild);
         DiscordAuthCommands authCommands = new DiscordAuthCommands(darkforest, auth, settings, permissions, memberService);
-        DiscordCommandRegistrar commandRegistrar = new DiscordCommandRegistrar(darkforest, settings, commandRouter);
-        eventListener = new DiscordEventListener(settings, commandRegistrar, authCommands, commandRouter, evaluationService);
+        council = new DiscordCouncil(darkforest, settings, this::guild, this::async);
+        DiscordCommandRegistrar commandRegistrar = new DiscordCommandRegistrar(darkforest, settings, commandRouter, council);
+        eventListener = new DiscordEventListener(settings, commandRegistrar, authCommands, commandRouter, evaluationService, council, () -> {
+            if (darkforest.rules() != null) darkforest.rules().botReady();
+            if (darkforest.board() != null) darkforest.board().botReady();
+            if (darkforest.votes() != null) darkforest.votes().botReady();
+        });
     }
 
     /** 비동기 스레드에서 호출 */
@@ -81,6 +91,34 @@ public final class DiscordBot {
 
     public void sendFamily(FamilyData family, String message) {
         familyDiscordSync.send(family, message);
+    }
+
+    public void sendLog(String message) {
+        async(() -> {
+            Guild guild = guild();
+            GuildMessageChannel log = guild == null || settings.logChannelId().isEmpty() ? null : guild.getChannelById(GuildMessageChannel.class, settings.logChannelId());
+            if (log != null) log.sendMessage(message.substring(0, Math.min(message.length(), 2000))).setAllowedMentions(java.util.List.of()).queue(sent -> { },
+                    error -> plugin.getLogger().warning("Discord 로그 채널에 보내지 못했습니다: " + error.getMessage()));
+        });
+    }
+
+    DiscordCouncil council() { return council; }
+
+    void sendAdmin(String message) {
+        Guild guild = guild();
+        if (guild == null) return;
+        adminChannel.send(guild, plugin.getConfig(), message).exceptionally(error -> {
+            long now = System.currentTimeMillis();
+            if (now < adminWarnedUntil) return null;
+            adminWarnedUntil = now + 3_600_000; // 채널을 고칠 때까지 반복해서 알리지 않음
+            plugin.getLogger().warning("Discord 관리자 채널에 보내지 못했습니다: " + DiscordRules.reason(error));
+            return null;
+        });
+    }
+
+    CompletableFuture<DiscordRules.Posted> publishRules(DiscordRules.Post post) {
+        Guild guild = guild();
+        return guild == null ? CompletableFuture.failedFuture(new IllegalStateException("Discord 서버를 찾을 수 없습니다. auth.discord.guild-id 를 확인하세요.")) : DiscordRules.publish(guild, post);
     }
 
     public void removeFamily(FamilyData family) {

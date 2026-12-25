@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.item;
 
+import io.github.lumpq.darkforest.core.admin.Access;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.command.SettingsCommand;
 import io.github.lumpq.darkforest.core.command.Targets;
@@ -31,15 +32,15 @@ public final class ItemCommand {
         }).suggests(ctx -> List.copyOf(darkforest.items().ids()));
         Argument<Integer> amount = Arguments.integer("수량", 1, 6400).suggests(ctx -> List.of("1", "16", "64")).optional(sender -> 1);
 
-        root.sub("item", node -> node.description("커스텀 아이템 관리").permission("darkforest.admin")
-                .sub("give", sub -> sub.aliases("지급").description("커스텀 아이템 지급. @a 같은 선택자 사용 가능").argument(players).argument(item).argument(amount).executes(ctx -> {
+        root.sub("item", node -> node.description("커스텀 아이템 관리").permission(Access.VIEW)
+                .sub("give", sub -> sub.permission(Access.GAME).aliases("지급").description("커스텀 아이템 지급. @a 같은 선택자 사용 가능").argument(players).argument(item).argument(amount).executes(ctx -> {
                     List<Player> targets = ctx.get(players);
                     String id = ctx.get(item);
                     int count = ctx.get(amount);
                     for (Player target : targets) Scheduler.runOwned(darkforest.plugin(), target, () -> darkforest.items().give(target, id, count));
                     Reply.ok(ctx.sender(), Targets.describe(targets) + "에게 " + id + " " + count + "개를 지급했습니다.");
                 }))
-                .sub("take", sub -> sub.aliases("회수").description("인벤토리의 커스텀 아이템 회수. 모자라면 가진 만큼만").argument(players).argument(item).argument(amount).executes(ctx -> {
+                .sub("take", sub -> sub.permission(Access.GAME).aliases("회수").description("인벤토리의 커스텀 아이템 회수. 모자라면 가진 만큼만").argument(players).argument(item).argument(amount).executes(ctx -> {
                     List<Player> targets = ctx.get(players);
                     String id = ctx.get(item);
                     int count = ctx.get(amount);
@@ -53,6 +54,6 @@ public final class ItemCommand {
                     Reply.title(ctx.sender(), "커스텀 아이템 " + darkforest.items().ids().size() + "개 (items.yml)");
                     Reply.info(ctx.sender(), String.join(", ", darkforest.items().ids()));
                 }))
-                .sub("settings", sub -> settings.build(sub, "item", "darkforest.admin")));
+                .sub("settings", sub -> settings.build(sub, "item", Access.SETTINGS)));
     }
 }

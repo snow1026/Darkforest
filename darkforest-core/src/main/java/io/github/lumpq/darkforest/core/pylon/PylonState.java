@@ -26,6 +26,14 @@ final class PylonState {
     /** 가문 이름(소문자) → 받을 사람이 없어 아직 주지 못한 파일런 개수 */
     Map<String, Integer> owed = new HashMap<>();
 
+    /** "family:이름" 또는 "pylon:ID" → 강화 항목 ID → 단계 */
+    Map<String, Map<String, Integer>> upgrades = new HashMap<>();
+
+    /** 미끼 파일런 */
+    List<PylonData> decoys = new ArrayList<>();
+    /** 가문 이름(소문자) → 마지막 저항 */
+    Map<String, LastStand.Stand> stands = new HashMap<>();
+
     /** 기록 한 줄 */
     static final class Entry {
         long time;
@@ -45,6 +53,11 @@ final class PylonState {
         if (muted == null) muted = new HashMap<>();
         if (lost == null) lost = new HashMap<>();
         if (owed == null) owed = new HashMap<>();
+        if (upgrades == null) upgrades = new HashMap<>();
+        if (decoys == null) decoys = new ArrayList<>();
+        decoys.removeIf(decoy -> decoy == null || decoy.id == null || decoy.family == null || decoy.world == null);
+        if (stands == null) stands = new HashMap<>();
+        stands.values().removeIf(java.util.Objects::isNull);
         return this;
     }
 }

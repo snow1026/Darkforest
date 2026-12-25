@@ -4,6 +4,9 @@
 # ============================== Discord 인증 ==============================
 # 인증 사용자 정보는 plugins/Darkforest/info/user/<uuid>.json 에 저장됩니다.
 # Discord 봇 토큰은 비밀번호입니다. 공개 저장소 등에 올리지 마세요.
+#
+# Discord 연동을 적극 권장합니다. 기본 설정에서는 게임 안 채팅이 막혀 있어, 가문의 대화와 침입·파괴·사망 알림,
+# 규칙과 패치 안내, 유저 평가를 모두 Discord로 합니다. 아래 discord 의 token 과 guild-id 를 채우면 켜집니다.
 auth:
   enabled: true
   bypass-ops: false
@@ -20,6 +23,7 @@ auth:
     guild-id: ""
     command-channel-id: ""
     log-channel-id: ""
+    recommend: true               # 연동하지 않았을 때 관리자에게 연동을 권하는 안내
     register-role-ids: []
     admin-role-ids: []
     registered-role-id: ""

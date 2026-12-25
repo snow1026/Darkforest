@@ -1,4 +1,4 @@
-# 월드 설정. 순서: 경계와 나침반 → 게임룰 → 금지 아이템과 토템 → 네더 → 엔드
+# 월드 설정. 순서: 경계와 나침반 → 운영 시간 → 게임룰 → 금지 아이템과 토템 → 네더 → 엔드
 # 시간 값은 "1d2h30m10s" 형식이며 숫자만 쓰면 초입니다. 시각과 날짜는 따옴표로 감싸세요.
 # 바꾼 뒤 /darkforest reload world, gamerule, end 중 해당하는 것 또는 /darkforest reload
 
@@ -16,6 +16,35 @@ world:
     target-y: 0
     target-z: 0
 
+# ============================== 서버 운영 시간 ==============================
+server-hours:
+  mode: always                    # always: 항상 열림 | schedule: 아래 일정에만 접속 가능
+  timezone: "Asia/Seoul"
+  date-format: "M월 d일 HH:mm"
+  # 하나라도 열려 있는 일정이 있으면 접속할 수 있습니다. type: FIXED, DAILY, WEEKLY, MONTHLY
+  schedules:
+    - type: WEEKLY                # 토요일 0시부터 월요일 0시까지
+      enabled: true
+      day-of-week: SATURDAY
+      time: "00:00:00"
+      duration: "2d"
+    - type: DAILY
+      enabled: false
+      time: "18:00:00"
+      duration: "6h"
+    - type: FIXED
+      enabled: false
+      start: "2027-01-01 00:00:00"
+      end: "2027-01-03 00:00:00"
+  warnings: [30m, 10m, 5m, 1m, 10s]   # 닫히기 전에 알릴 시점
+  bypass-ops: true                # OP는 언제나 접속 가능
+  bypass-players: []              # 언제나 접속할 수 있는 마인크래프트 이름
+  messages:
+    closed: "<yellow>지금은 서버 운영 시간이 아닙니다.\n<gray>다음 개방: <white><next>"
+    closing:
+      chat: "<yellow>서버가 <white><time></white> 뒤에 닫힙니다."
+      sound: "block.note_block.bell"
+
 # ============================== 게임룰과 핑 표시 ==============================
 gamerules:
   enabled: true
@@ -26,7 +55,9 @@ gamerules:
     show-advancement-messages: false
     show-death-messages: false
     locator-bar: false
+    immediate-respawn: true       # 죽으면 사망 화면 없이 바로 부활
     reduced-debug-info: true
+    players-sleeping-percentage: 0   # 자야 하는 사람의 비율(%). 0: 한 명만 자도 아침, 100: 모두, 101: 자도 넘어가지 않음
   ping-display:
     enabled: true
     format: "<gray>핑: <green>{ping}ms</green></gray>"

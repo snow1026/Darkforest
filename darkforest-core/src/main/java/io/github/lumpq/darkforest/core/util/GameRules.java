@@ -9,12 +9,15 @@ public final class GameRules {
     private GameRules() {}
 
     /** @return 참/거짓 게임룰. 이 서버에 없으면 null */
+    public static GameRule<Boolean> find(String... fieldNames) { return find(Boolean.class, fieldNames); }
+
+    /** @return 값의 종류가 type인 게임룰. 이 서버에 없으면 null */
     @SuppressWarnings("unchecked")
-    public static GameRule<Boolean> find(String... fieldNames) {
+    public static <T> GameRule<T> find(Class<T> type, String... fieldNames) {
         for (String name : fieldNames) {
             try {
                 Object rule = GameRule.class.getField(name).get(null);
-                if (GameRule.class.getMethod("getType").invoke(rule) == Boolean.class) return (GameRule<Boolean>) rule;
+                if (GameRule.class.getMethod("getType").invoke(rule) == type) return (GameRule<T>) rule;
             } catch (ReflectiveOperationException | LinkageError ignored) { }
         }
         return null;

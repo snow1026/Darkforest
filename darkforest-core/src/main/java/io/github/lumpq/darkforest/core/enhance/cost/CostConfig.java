@@ -91,7 +91,7 @@ public final class CostConfig {
                                   boolean warn, CommonConfig commonConfig, Common common, CostRegistry registry, boolean textured) {
         ConfigurationSection enhance = sec(yaml, "enhance");
         boolean enabled = enhance.getBoolean("enabled", true);
-        CustomItems items = CustomItems.load(log, itemYaml.getConfigurationSection("custom"), common, textured);
+        CustomItems items = CustomItems.loadWith(log, itemYaml, common, textured, "decoy-pylon");
 
         Map<String, Double> refund = new HashMap<>();
         ConfigurationSection rs = sec(enhance, "refund");

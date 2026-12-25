@@ -1,0 +1,67 @@
+Darkforest third-party notices
+==============================
+
+Darkforest itself is licensed under the Apache License 2.0 (META-INF/LICENSE).
+Its source code and build scripts are at https://github.com/snow1026/Darkforest
+
+The plugin JAR also contains the libraries below. The only change made to them
+is that their packages were renamed to io.github.lumpq.darkforest.lib.* and
+files that are not needed at runtime were left out.
+
+
+Apache License 2.0 (text: META-INF/LICENSE)
+-------------------------------------------
+JDA 6.7.0                          https://github.com/discord-jda/JDA
+Jackson core, databind 2.22.2,
+  annotations 2.22                 https://github.com/FasterXML/jackson
+  (also contains FastDoubleParser and Schubfach, see
+  META-INF/FastDoubleParser-LICENSE, META-INF/FastDoubleParser-ThirdParty-LICENSE
+  and META-INF/Schubfach-LICENSE)
+Tink 1.18.0                        https://github.com/tink-crypto/tink-java
+Gson 2.10.1                        https://github.com/google/gson
+nv-websocket-client 2.14           https://github.com/TakahikoKawasaki/nv-websocket-client
+OkHttp 5.5.0                       https://github.com/square/okhttp
+Okio 3.18.1                        https://github.com/square/okio
+Kotlin standard library 2.2.21     https://github.com/JetBrains/kotlin
+Apache Commons Collections 4.6.0   https://commons.apache.org/collections/
+
+
+GNU Lesser General Public License 2.1 or later (text: META-INF/licenses/LGPL-2.1.txt)
+-------------------------------------------------------------------------------------
+GNU Trove 3.1.0 (net.sf.trove4j:core)
+Copyright (c) 2001-2008, Eric D. Friedman
+Copyright (c) 2006-2011, Rob Eden
+Copyright (c) 2009, Jeff Randall
+
+This library is free software; you can redistribute it and/or modify it under
+the terms of the GNU Lesser General Public License as published by the Free
+Software Foundation; either version 2.1 of the License, or (at your option) any
+later version. It is distributed WITHOUT ANY WARRANTY.
+
+Complete source code:
+https://repo1.maven.org/maven2/net/sf/trove4j/core/3.1.0/core-3.1.0-sources.jar
+You may replace this library with a modified version by rebuilding the plugin
+from the Darkforest source code (./gradlew build) with your version of
+net.sf.trove4j:core, and you may reverse engineer the plugin to debug such
+modifications.
+
+Parts of GNU Trove (HashFunctions, PrimeFinder):
+Copyright (c) 1999 CERN - European Organization for Nuclear Research.
+Permission to use, copy, modify, distribute and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that the
+above copyright notice appear in all copies and that both that copyright notice
+and this permission notice appear in supporting documentation. CERN makes no
+representations about the suitability of this software for any purpose. It is
+provided "as is" without expressed or implied warranty.
+
+
+BSD 3-Clause License (text: META-INF/licenses/protobuf-LICENSE.txt)
+-------------------------------------------------------------------
+Protocol Buffers for Java 4.28.2   https://github.com/protocolbuffers/protobuf
+Copyright 2008 Google Inc.  All rights reserved.
+
+
+Mozilla Public License 2.0 (text: https://mozilla.org/MPL/2.0/)
+---------------------------------------------------------------
+Public Suffix List, included in OkHttp in compiled form.
+Source: https://publicsuffix.org/list/public_suffix_list.dat

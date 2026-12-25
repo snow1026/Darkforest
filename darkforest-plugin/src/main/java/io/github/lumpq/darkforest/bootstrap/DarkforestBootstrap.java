@@ -4,6 +4,9 @@ import io.github.lumpq.darkforest.DarkforestProvider;
 import io.github.lumpq.darkforest.bootstrap.StartupReport.Outcome;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.auth.AuthSettings;
+import io.github.lumpq.darkforest.core.auth.DiscordAdvice;
+import io.github.lumpq.darkforest.core.common.UpdateChecker;
+import io.github.lumpq.darkforest.core.backup.BackupService;
 import io.github.lumpq.darkforest.core.command.DarkforestCommand;
 import io.github.lumpq.darkforest.core.enchant.EnchantGui;
 import io.github.lumpq.darkforest.core.enchant.engine.EnchantGuardListener;
@@ -74,6 +77,7 @@ public final class DarkforestBootstrap {
         report.run("GUI / 명령어", this::startCommands);
         report.run("외부 연동", this::checkIntegrations);
         report.print(false);
+        if (config().getBoolean("update-check.enabled", true)) new UpdateChecker(plugin, UpdateChecker.RELEASES, plugin.getDescription().getVersion()).start();
 
         // 애드온이 비용 종류를 등록한 뒤(모든 플러그인이 켜진 첫 틱)에 items.yml 을 한 번 더 검사
         Scheduler.runGlobal(plugin, this::checkAfterStart);
@@ -107,6 +111,7 @@ public final class DarkforestBootstrap {
     }
 
     private Outcome loadConfigs() {
+        BackupService.restoreScheduled(plugin);
         try {
             darkforest.configs().migrate();
         } catch (IOException e) {
@@ -167,13 +172,15 @@ public final class DarkforestBootstrap {
     private Outcome startWorldSettings() {
         darkforest.startWorldSettings();
         WorldSettings settings = WorldSettings.from(config());
-        return Outcome.ok("월드 크기 " + (long) settings.borderSize() + ", 중심 " + settings.borderCenterX() + ", " + settings.borderCenterZ());
+        return Outcome.ok("월드 크기 " + (long) settings.borderSize() + ", 중심 " + settings.borderCenterX() + ", " + settings.borderCenterZ(), "운영 시간: " + darkforest.hours().status());
     }
 
     private Outcome startAuth() {
         darkforest.startAuth();
         AuthSettings settings = darkforest.auth().settings();
-        if (!settings.enabled()) return Outcome.off("players.yml auth.enabled=false. 누구나 접속할 수 있습니다");
+        boolean advice = DiscordAdvice.needed(darkforest);
+        String recommend = "Discord 연동을 적극 권장합니다. 가문 대화와 알림, 규칙과 패치 안내에 사용합니다 (README의 Discord 봇 준비)";
+        if (!settings.enabled()) return Outcome.off("players.yml auth.enabled=false. 누구나 접속할 수 있습니다", advice ? new String[]{recommend} : new String[0]);
 
         List<String> lines = new ArrayList<>();
         boolean warn = false;
@@ -186,6 +193,7 @@ public final class DarkforestBootstrap {
         if (settings.token().isEmpty() || settings.guildId().isEmpty()) {
             warn = true;
             lines.add("디스코드 봇 꺼짐: auth.discord.token / guild-id 가 비어 있습니다");
+            if (advice) lines.add(recommend);
         } else {
             lines.add("디스코드 봇: 비동기로 시작 중");
         }

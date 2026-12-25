@@ -2,6 +2,8 @@ package io.github.lumpq.darkforest.core.config;
 
 import io.github.lumpq.snowlib.config.SnowConfig;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
@@ -13,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * 모든 설정 파일을 SnowLib의 {@link SnowConfig}로 읽습니다. 파일이 없으면 JAR의 기본 파일을 복사하고,
@@ -22,11 +25,14 @@ public final class Configs {
     private record MainFile(String path, List<String> roots) {}
 
     private static final List<MainFile> MAIN_FILES = List.of(
-            new MainFile("world.yml", List.of("world", "gamerules", "nether-fire", "warden-drop", "item-rules",
+            new MainFile("world.yml", List.of("world", "gamerules", "nether-fire", "warden-drop", "item-rules", "server-hours",
                     "end-access", "end-fall", "dragon", "end-close", "end-city", "structure-loot", "end-messages")),
             new MainFile("players.yml", List.of("auth", "evaluation", "avatar")),
-            new MainFile("team.yml", List.of("family", "game")),
+            new MainFile("team.yml", List.of("family", "game", "rules")),
             new MainFile("pylon.yml", List.of("pylon", "pylon-menu")));
+
+    /** 들여쓰기, 한 줄짜리 목록이나 묶음, 그 옆의 주석 */
+    private static final Pattern BESIDE_FLOW = Pattern.compile("(?m)^( *)([^\\s#-][^#\\n]*?: *[\\[{].*[\\]}])[ \\t]+(#[^\\n]*)$");
 
     private final Plugin plugin;
     private final Map<String, SnowConfig> files = new ConcurrentHashMap<>();
@@ -63,6 +69,24 @@ public final class Configs {
         return yaml.isSet(path) || yaml.getDefaults() == null ? yaml.getConfigurationSection(path) : yaml.getDefaults().getConfigurationSection(path);
     }
 
+    /**
+     * Bukkit은 [ ]나 { } 옆에 적힌 주석을 읽을 때 버리므로, 저장해도 남도록 바로 윗줄로 옮김.
+     * 파일을 고쳐서 다시 저장하려고 읽을 때 사용합니다.
+     */
+    public static String keepComments(String text) {
+        String moved = BESIDE_FLOW.matcher(text).replaceAll("$1$3\n$1$2");
+        try {
+            YamlConfiguration before = new YamlConfiguration();
+            YamlConfiguration after = new YamlConfiguration();
+            before.loadFromString(text);
+            after.loadFromString(moved);
+            return before.saveToString().lines().filter(line -> !line.strip().startsWith("#")).toList()
+                    .equals(after.saveToString().lines().filter(line -> !line.strip().startsWith("#")).toList()) ? moved : text;
+        } catch (InvalidConfigurationException e) {
+            return text; // 읽는 쪽에서 문법 오류를 알림
+        }
+    }
+
     /** 예전처럼 여러 파일로 나뉜 설정이 있으면 묶음 파일로 옮김. 파일을 읽기 전에 한 번 호출 */
     public void migrate() throws IOException {
         new LegacyConfigs(plugin.getDataFolder().toPath(), plugin::getResource, plugin.getLogger()).migrate();
@@ -77,7 +101,7 @@ public final class Configs {
     }
 
     /** 기본값까지 포함해 복사 */
-    static void copy(ConfigurationSection source, ConfigurationSection target, String root) {
+    public static void copy(ConfigurationSection source, ConfigurationSection target, String root) {
         ConfigurationSection section = source.getConfigurationSection(root);
         if (section == null) {
             if (source.get(root) != null) target.set(root, source.get(root));
@@ -85,6 +109,13 @@ public final class Configs {
         }
         target.set(root, null);
         copyValues(section, target.createSection(root));
+    }
+
+    /** 파일에 빠진 키까지 JAR의 기본값으로 채운 사본. 구역의 키를 하나씩 읽을 때 사용 */
+    public static ConfigurationSection filled(ConfigurationSection source) {
+        MemoryConfiguration out = new MemoryConfiguration();
+        copyValues(source, out);
+        return out;
     }
 
     private static void copyValues(ConfigurationSection source, ConfigurationSection target) {

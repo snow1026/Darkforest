@@ -6,12 +6,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** 엔드 개방 스케줄 (특정 날짜 / 매일 / 매주 / 매월) */
+/** 개방 일정 (특정 날짜 / 매일 / 매주 / 매월) */
 public sealed interface Schedule permits Schedule.Fixed, Schedule.Repeat {
 
     boolean isOpen(ZonedDateTime now);
 
     Optional<ZonedDateTime> nextStart(ZonedDateTime now);
+
+    /** 지금 열려 있는 구간이 끝나는 시각. 닫혀 있으면 빈 값 */
+    Optional<ZonedDateTime> end(ZonedDateTime now);
 
     record Fixed(ZonedDateTime start, ZonedDateTime end) implements Schedule {
         @Override
@@ -23,6 +26,9 @@ public sealed interface Schedule permits Schedule.Fixed, Schedule.Repeat {
         public Optional<ZonedDateTime> nextStart(ZonedDateTime now) {
             return start.isAfter(now) ? Optional.of(start) : Optional.empty();
         }
+
+        @Override
+        public Optional<ZonedDateTime> end(ZonedDateTime now) { return isOpen(now) ? Optional.of(end) : Optional.empty(); }
     }
 
     enum Type { DAILY, WEEKLY, MONTHLY }
@@ -38,15 +44,18 @@ public sealed interface Schedule permits Schedule.Fixed, Schedule.Repeat {
         }
 
         @Override
-        public boolean isOpen(ZonedDateTime now) {
+        public boolean isOpen(ZonedDateTime now) { return end(now).isPresent(); }
+
+        @Override
+        public Optional<ZonedDateTime> end(ZonedDateTime now) {
             long back = duration.toDays() + 1; // 자정을 넘기는 구간 대비
-            for (long i = 0; i <= back; i++) {
+            for (long i = 0; i <= back; i++) { // 가장 늦게 시작한 구간이 가장 늦게 끝남
                 LocalDate d = now.toLocalDate().minusDays(i);
                 if (occursOn(d)) continue;
                 ZonedDateTime start = d.atTime(time).atZone(zone);
-                if (!now.isBefore(start) && now.isBefore(start.plus(duration))) return true;
+                if (!now.isBefore(start) && now.isBefore(start.plus(duration))) return Optional.of(start.plus(duration));
             }
-            return false;
+            return Optional.empty();
         }
 
         @Override

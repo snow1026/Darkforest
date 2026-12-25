@@ -35,13 +35,19 @@ public final class AvatarMenu implements InventoryHolder {
             ItemStack pane = SnowItem.of(Material.GRAY_STAINED_GLASS_PANE).name(" ").hideTooltip().build();
             for (int slot : new int[]{0, 1, 2, 7}) inventory.setItem(slot, pane);
         }
-        if (settings.showHead()) {
-            inventory.setItem(1, SnowItem.of(Material.PLAYER_HEAD).skullOwner(Bukkit.getOfflinePlayer(data.owner())).name(Mini.escape(data.name)).build());
-        }
+        if (settings.showHead()) head(data, data.skinUrl);
         for (int slot = 0; slot < SIZE; slot++) {
             int index = dataIndex(slot);
             if (index >= 0) inventory.setItem(slot, data.item(index));
         }
+    }
+
+    /** @param skin 머리에 입힐 스킨 주소. 없으면 주인의 원래 스킨 */
+    void head(AvatarData data, String skin) {
+        SnowItem item = SnowItem.of(Material.PLAYER_HEAD);
+        if (skin == null || skin.isBlank()) item.skullOwner(Bukkit.getOfflinePlayer(data.owner()));
+        else item.skullTexture(skin);
+        inventory.setItem(1, item.name(Mini.escape(data.name)).build());
     }
 
     /** GUI 내용을 저장 데이터로 복사 */

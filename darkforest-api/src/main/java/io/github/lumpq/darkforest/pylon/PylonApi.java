@@ -7,6 +7,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -133,4 +134,12 @@ public interface PylonApi {
      * @return 개수
      */
     int lost(String family);
+
+    /**
+     * 파일런에 적용된 강화 항목과 단계를 반환합니다. 가문 단위로 강화하는 설정이면 가문의 모든 파일런이 같은 값을 가집니다.
+     *
+     * @param pylon 확인할 파일런
+     * @return 항목 ID와 단계. 해금하지 않은 항목은 들어 있지 않음
+     */
+    Map<String, Integer> upgrades(Pylon pylon);
 }

@@ -25,7 +25,9 @@ public enum PylonFeature {
     /** 가문이 받을 알림 선택 */
     ALERTS,
     /** 구성원을 추방하고 잃은 파일런 다시 얻기 */
-    REDEEM;
+    REDEEM,
+    /** 파일런 강화. 다른 기능과 달리 기본으로 꺼져 있음 */
+    UPGRADE;
 
     /**
      * 설정에서 사용하는 이름을 반환합니다.

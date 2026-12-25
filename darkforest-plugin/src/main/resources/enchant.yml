@@ -354,7 +354,8 @@ lock-gui:
 # ----------------------------------------------------------------------------
 #  12) 소리·파티클·메시지
 # ----------------------------------------------------------------------------
-sounds:
+sounds:                           # sound: none 이면 소리 없음
+  select:  { sound: "block.amethyst_block.place", volume: 1.0, pitch: 1.2 }   # 인챈트할 장비를 올릴 때
   invalid: { sound: "block.anvil.land", volume: 1.0, pitch: 1.0 }
   roll:    { sound: "block.chain.break", volume: 1.0, pitch: 1.5 }
   grow:    { sound: "none", volume: 0.8, pitch: 1.3 }

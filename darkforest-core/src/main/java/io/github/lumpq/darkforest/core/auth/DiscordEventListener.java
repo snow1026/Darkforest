@@ -14,21 +14,26 @@ final class DiscordEventListener extends ListenerAdapter {
     private final DiscordAuthCommands authCommands;
     private final DiscordCommandRouter commandRouter;
     private final EvaluationService evaluationService;
+    private final Runnable ready;
+    private final DiscordCouncil council;
 
     DiscordEventListener(AuthSettings settings, DiscordCommandRegistrar commandRegistrar,
                          DiscordAuthCommands authCommands, DiscordCommandRouter commandRouter,
-                         EvaluationService evaluationService) {
+                         EvaluationService evaluationService, DiscordCouncil council, Runnable ready) {
+        this.council = council;
         this.settings = settings;
         this.commandRegistrar = commandRegistrar;
         this.authCommands = authCommands;
         this.commandRouter = commandRouter;
         this.evaluationService = evaluationService;
+        this.ready = ready;
     }
 
     @Override
     public void onReady(ReadyEvent event) {
         commandRegistrar.register(event.getJDA());
         evaluationService.restore(event.getJDA().getGuildById(settings.guildId()));
+        ready.run();
     }
 
     @Override
@@ -40,6 +45,8 @@ final class DiscordEventListener extends ListenerAdapter {
             evaluationService.handleCancel(event);
         } else if (settings.slash() && event.getName().equals(commandRouter.root())) {
             commandRouter.handleFamilySlash(event);
+        } else if (settings.slash() && council.enabled() && event.getName().equals(council.command())) {
+            council.slash(event);
         } else if (settings.slash()) {
             authCommands.handleSlash(event);
         }
@@ -47,7 +54,7 @@ final class DiscordEventListener extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(@NonNull ButtonInteractionEvent event) {
-        evaluationService.handleButton(event);
+        if (event.getGuild() == null || !event.getGuild().getId().equals(settings.guildId()) || !council.button(event)) evaluationService.handleButton(event);
     }
 
     @Override
@@ -71,6 +78,10 @@ final class DiscordEventListener extends ListenerAdapter {
         }
         if (parts.length > 0 && (parts[0].equalsIgnoreCase(commandRouter.root()))) {
             commandRouter.handleFamilyMessage(event, parts);
+            return;
+        }
+        if (parts.length > 0 && council.enabled() && parts[0].equalsIgnoreCase(council.command())) {
+            council.message(event, parts);
             return;
         }
         if (parts.length > 0) authCommands.handleMessage(event, parts);

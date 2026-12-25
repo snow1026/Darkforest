@@ -56,7 +56,7 @@ public final class GiftBox {
         pylons.save();
     }
 
-    int amount(String family, String id) {
+    public int amount(String family, String id) {
         synchronized (pylons.state()) {
             return pylons.state().gifts.getOrDefault(PylonService.key(family), Map.of()).getOrDefault(id, 0);
         }

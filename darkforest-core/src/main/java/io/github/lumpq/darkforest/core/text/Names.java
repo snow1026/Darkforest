@@ -31,6 +31,9 @@ public final class Names {
         return level >= 1 && level <= 10 ? translate("enchantment.level." + level) : String.valueOf(level);
     }
 
+    /** @param id speed 같은 포션 효과 이름 */
+    public static String effect(String id) { return translate("effect.minecraft." + id); }
+
     public static String material(Material material) {
         NamespacedKey key = Keys.of(material);
         String path = key.getNamespace() + "." + key.getKey();
@@ -41,6 +44,15 @@ public final class Names {
     public static String translate(String key, String... args) {
         return DarkforestImpl.get().platform().translate(key, fallback(key), args);
     }
+
+    /** 번역 키를 쓸 수 없는 곳(Discord 등)에서 쓰는 한국어 이름. 이름이 없으면 ID를 읽기 쉽게 바꿈 */
+    public static String korean(Material material) {
+        String id = material.name().toLowerCase(Locale.ROOT);
+        for (String kind : new String[]{"item.minecraft.", "block.minecraft."}) if (KOREAN.containsKey(kind + id)) return KOREAN.getProperty(kind + id);
+        return fallback(id);
+    }
+
+    public static String korean(String key) { return fallback(key); }
 
     static String fallback(String key) {
         String korean = KOREAN.getProperty(key);

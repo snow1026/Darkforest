@@ -22,6 +22,7 @@ final class DiscordAuthCommands {
     private final AuthSettings settings;
     private final DiscordPermissionPolicy permissions;
     private final DiscordMemberService members;
+    private final java.util.function.BiConsumer<Member, String> audit;
 
     DiscordAuthCommands(DarkforestImpl darkforest, AuthService auth, AuthSettings settings, DiscordPermissionPolicy permissions, DiscordMemberService members) {
         this.plugin = darkforest.plugin();
@@ -29,6 +30,7 @@ final class DiscordAuthCommands {
         this.settings = settings;
         this.permissions = permissions;
         this.members = members;
+        this.audit = (member, text) -> darkforest.audit().add(io.github.lumpq.darkforest.core.admin.AuditLog.Type.DISCORD, "Discord: " + member.getUser().getName(), text);
     }
 
     void handleSlash(SlashCommandInteractionEvent event) {
@@ -107,6 +109,7 @@ final class DiscordAuthCommands {
 
     private AuthService.Result execute(AuthSettings.Action action, Member member, Map<String, String> args) {
         String userName = args.get("username");
+        if (action != AuthSettings.Action.REGISTER) audit.accept(member, settings.commands().get(action).name() + (userName == null ? "" : " " + userName));
         return switch (action) {
             case REGISTER -> auth.register(
                     new AuthService.Requester(member.getId(), member.getUser().getName(), member.getNickname(),

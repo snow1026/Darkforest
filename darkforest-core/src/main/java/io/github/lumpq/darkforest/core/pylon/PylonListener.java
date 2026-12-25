@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.pylon;
 
+import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.family.FamilyData;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
@@ -50,21 +51,23 @@ public final class PylonListener implements Listener {
     @EventHandler
     public void onCraft(PrepareItemCraftEvent event) {
         ItemStack result = event.getInventory().getResult();
-        if (result == null || result.getType() != Material.BEACON || !pylons.recipe().active()) return;
+        if (result == null || result.getType() != Material.BEACON || !pylons.recipe().active() || pylons.decoys().is(result)) return;
         event.getInventory().setResult(pylons.recipe().craftable() ? pylons.item(result.getAmount()) : null);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         if (event.getBlockPlaced().getType() != Material.BEACON) return;
+        boolean decoy = pylons.decoys().is(event.getItemInHand());
         if (!pylons.enabled()) {
-            if (!PylonService.ITEM.equals(darkforest.items().idOf(event.getItemInHand()))) return;
+            if (!decoy && !PylonService.ITEM.equals(darkforest.items().idOf(event.getItemInHand()))) return;
             event.setCancelled(true);
             pylons.notice().send(event.getPlayer(), "not-running");
             return;
         }
-        String refusal = pylons.refusal(event.getPlayer(), event.getBlockPlaced());
+        String refusal = decoy ? pylons.decoys().refusal(event.getPlayer(), event.getBlockPlaced()) : pylons.refusal(event.getPlayer(), event.getBlockPlaced());
         if (refusal == null) {
+            if (decoy) return;
             PylonPlaceEvent place = new PylonPlaceEvent(event.getPlayer(), event.getBlockPlaced(), darkforest.familyService().familyOf(event.getPlayer().getUniqueId()).familyName());
             org.bukkit.Bukkit.getPluginManager().callEvent(place);
             if (!place.isCancelled()) return;
@@ -73,13 +76,15 @@ public final class PylonListener implements Listener {
             return;
         }
         event.setCancelled(true);
-        pylons.notice().send(event.getPlayer(), refusal, Var.text("height", pylons.height(event.getBlock().getWorld())), Var.text("rule", pylons.heightRule()),
-                Var.text("limit", pylons.config().getInt("pylon.place.max-per-family", 0)));
+        pylons.notice().send(event.getPlayer(), refusal, Var.text("height", pylons.height(event.getBlock().getWorld())), Var.text("level", pylons.heightName(event.getBlock().getWorld())), Var.text("rule", pylons.heightRule()),
+                Var.text("limit", pylons.config().getInt(decoy ? "pylon.decoy.max-per-family" : "pylon.place.max-per-family", 0)));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlaced(BlockPlaceEvent event) {
-        if (event.getBlockPlaced().getType() == Material.BEACON && pylons.enabled()) pylons.placed(event.getPlayer(), event.getBlockPlaced());
+        if (event.getBlockPlaced().getType() != Material.BEACON || !pylons.enabled()) return;
+        if (pylons.decoys().is(event.getItemInHand())) pylons.decoys().placed(event.getPlayer(), event.getBlockPlaced());
+        else pylons.placed(event.getPlayer(), event.getBlockPlaced());
     }
 
     // ------------------------------------------------------------ 파괴
@@ -90,8 +95,9 @@ public final class PylonListener implements Listener {
             return;
         }
         PylonData pylon = pylons.at(event.getBlock());
-        if (pylon == null) return;
-        String refusal = pylons.breakRefusal(event.getPlayer(), pylon);
+        PylonData decoy = pylon == null ? pylons.decoys().at(event.getBlock()) : null;
+        if (pylon == null && decoy == null) return;
+        String refusal = decoy != null ? pylons.decoys().breakRefusal(event.getPlayer(), decoy) : pylons.breakRefusal(event.getPlayer(), pylon);
         if (refusal != null) {
             event.setCancelled(true);
             pylons.notice().send(event.getPlayer(), refusal);
@@ -104,12 +110,15 @@ public final class PylonListener implements Listener {
     public void onBroken(BlockBreakEvent event) {
         PylonData pylon = pylons.at(event.getBlock());
         if (pylon != null) pylons.destroy(pylon, event.getPlayer());
+        else if (event.getBlock().getType() == Material.BEACON && pylons.decoys().at(event.getBlock()) instanceof PylonData decoy) pylons.decoys().destroy(decoy, event.getPlayer());
     }
 
     /** 폭발, 위더, 엔더 드래곤으로는 부서지지 않음 */
     private void protect(List<Block> blocks) {
-        if (!pylons.pylons().isEmpty()) blocks.removeIf(block -> block.getType() == Material.BEACON && pylons.at(block) != null || pylons.inBarrier(block));
+        if (!pylons.pylons().isEmpty() || !pylons.decoys().all().isEmpty()) blocks.removeIf(block -> guarded(block) || pylons.inBarrier(block));
     }
+
+    private boolean guarded(Block block) { return block.getType() == Material.BEACON && (pylons.at(block) != null || pylons.decoys().at(block) != null); }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent event) { protect(event.blockList()); }
@@ -119,7 +128,7 @@ public final class PylonListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChange(EntityChangeBlockEvent event) {
-        if (event.getBlock().getType() == Material.BEACON && pylons.at(event.getBlock()) != null) event.setCancelled(true);
+        if (guarded(event.getBlock())) event.setCancelled(true);
     }
 
     // ------------------------------------------------------------ 메뉴
@@ -127,7 +136,8 @@ public final class PylonListener implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         Block block = event.getClickedBlock();
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || block == null || block.getType() != Material.BEACON) return;
-        PylonData pylon = pylons.at(block);
+        PylonData real = pylons.at(block);
+        PylonData pylon = real != null ? real : pylons.decoys().at(block);
         if (pylon == null || event.useInteractedBlock() == Event.Result.DENY) return;
         Player player = event.getPlayer();
         if (player.isSneaking() && event.getItem() != null) return; // 옆에 블록을 놓으려는 동작
@@ -135,8 +145,11 @@ public final class PylonListener implements Listener {
         if (event.getHand() != EquipmentSlot.HAND) return;
         FamilyData family = darkforest.familyService().familyOf(player.getUniqueId());
         if (family == null || !family.familyName().equalsIgnoreCase(pylon.family)) pylons.notice().send(player, "menu-enemy");
+        else if (real == null) pylons.notice().send(player, "decoy-own");
         else if (!pylon.active) pylons.notice().send(player, "menu-inactive");
-        else Scheduler.runEntity(darkforest.plugin(), player, () -> menus.openMain(player, pylon));
+        else Scheduler.runEntity(darkforest.plugin(), player, () -> {
+            if (menus.openMain(player, pylon)) pylons.sound(player, "open");
+        });
     }
 
     // ------------------------------------------------------------ 창고
@@ -152,6 +165,7 @@ public final class PylonListener implements Listener {
         if (slot >= page.nav && slot < event.getView().getTopInventory().getSize()) {
             event.setCancelled(true);
             int target = slot == page.nav + 3 ? page.index - 1 : slot == page.nav + 5 ? page.index + 1 : -1;
+            if (target >= 0 && !ItemUtil.isEmpty(event.getCurrentItem()) && !event.getCurrentItem().isSimilar(page.inventory.getItem(page.nav))) pylons.sound(player, "click");
             if (target >= 0) Scheduler.runEntity(darkforest.plugin(), player, () -> pylons.storage().open(player, pylon, target));
             return;
         }
@@ -199,6 +213,7 @@ public final class PylonListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         event.getPlayer().discoverRecipe(pylons.recipe().key());
+        event.getPlayer().discoverRecipe(pylons.decoyRecipe().key());
         pylons.joined(event.getPlayer());
     }
 

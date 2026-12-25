@@ -21,15 +21,19 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 /** Paper 구현입니다. MiniMessage를 그대로 사용하므로 번역 키와 마우스 툴팁을 모두 지원합니다. */
 public class PaperBridge implements PlatformBridge {
     private static final MiniMessage MINI = MiniMessage.miniMessage();
+
+    private PaperSignInput input;
 
     @Override public String name() { return "paper"; }
 
@@ -108,6 +112,16 @@ public class PaperBridge implements PlatformBridge {
     @Override
     public void joinMessage(PlayerJoinEvent event, String mini) {
         if (event.joinMessage() != null) event.joinMessage(MINI.deserialize(mini));
+    }
+
+    @Override
+    public synchronized boolean signInput(JavaPlugin plugin, Player player, List<String> lines, Consumer<List<String>> done) {
+        if (input == null) {
+            input = new PaperSignInput();
+            Bukkit.getPluginManager().registerEvents(input, plugin);
+        }
+        input.open(player, lines, done);
+        return true;
     }
 
     // ---- 스킨 ----

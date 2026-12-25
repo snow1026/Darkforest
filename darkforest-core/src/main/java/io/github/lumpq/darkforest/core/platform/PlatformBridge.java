@@ -12,11 +12,13 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 /**
  * SnowLib이 제공하지 않으면서 서버 플랫폼마다 API가 다른 기능입니다.
@@ -48,6 +50,13 @@ public interface PlatformBridge {
     void disallow(AsyncPlayerPreLoginEvent event, AsyncPlayerPreLoginEvent.Result result, String mini);
     /** 접속 메시지를 바꿈. 다른 플러그인이 메시지를 껐으면 그대로 둠 */
     void joinMessage(PlayerJoinEvent event, String mini);
+
+    /**
+     * 표지판 편집 창으로 네 줄을 입력받음. 플레이어를 소유한 스레드에서 호출하고 같은 스레드에서 결과를 받음
+     *
+     * @return 창을 열 수 없으면 false
+     */
+    boolean signInput(JavaPlugin plugin, Player player, List<String> lines, Consumer<List<String>> done);
 
     // ---- 스킨 ----
     /** 접속 중인 플레이어의 스킨. 없으면 null */

@@ -1,8 +1,11 @@
 package io.github.lumpq.darkforest.core.command;
 
+import io.github.lumpq.darkforest.core.admin.Access;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.core.admin.AdminMenu;
 import io.github.lumpq.darkforest.core.auth.AuthCommand;
 import io.github.lumpq.darkforest.core.auth.EvaluationCommand;
+import io.github.lumpq.darkforest.core.backup.BackupCommand;
 import io.github.lumpq.darkforest.core.enchant.EnchantCommand;
 import io.github.lumpq.darkforest.core.enhance.EnhanceCommand;
 import io.github.lumpq.darkforest.core.family.FamilyCommand;
@@ -19,50 +22,16 @@ import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import org.bukkit.command.CommandSender;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /** {@code /darkforest}를 SnowLib 명령어로 등록합니다. 시작하지 못한 모듈의 하위 명령어는 빠집니다. */
 public final class DarkforestCommand {
-    private static final String ADMIN = "darkforest.admin";
-
     private final DarkforestImpl darkforest;
-    private final Map<String, Runnable> reloads = new LinkedHashMap<>();
+    private final Reloads reloads;
 
     public DarkforestCommand(DarkforestImpl darkforest) {
         this.darkforest = darkforest;
-        // 전체 다시 읽기는 이 순서로 실행. 설정 파일은 먼저 한 번만 읽음
-        reloads.put("enhance", () -> {
-            darkforest.enhanceEngine().reload();
-            darkforest.enhance().reloadAll();
-            darkforest.reloadStatTicker();
-        });
-        reloads.put("enchant", () -> {
-            darkforest.enchantEngine().reload();
-            darkforest.enchant().refreshActive();
-        });
-        // 아이템 정의와 비용은 강화와 인챈트가 함께 읽음
-        reloads.put("item", () -> {
-            reloads.get("enhance").run();
-            reloads.get("enchant").run();
-        });
-        reloads.put("end", () -> {
-            if (darkforest.endAccess() != null) darkforest.endAccess().reload();
-            darkforest.startTasks();
-        });
-        reloads.put("auth", () -> { if (darkforest.auth() != null) darkforest.auth().reload(); });
-        reloads.put("family", () -> {
-            if (darkforest.familyService() == null) return;
-            darkforest.familyService().load();
-            darkforest.familyService().refreshOnlineNames();
-            darkforest.familyService().syncDiscordChannels();
-        });
-        reloads.put("game", () -> { }); // 게임 설정은 사용할 때마다 읽으므로 파일만 다시 읽으면 됨
-        reloads.put("pylon", darkforest::reloadPylonTask);
-        reloads.put("world", darkforest::reloadWorldSettings);
-        reloads.put("avatar", () -> { if (darkforest.avatarManager() != null) darkforest.avatarManager().reload(); });
-        reloads.put("gamerule", () -> { if (darkforest.gameRules() != null) darkforest.gameRules().reload(); });
+        this.reloads = new Reloads(darkforest);
     }
 
     /** @param status 모듈별 시작 결과를 보여 주는 동작 */
@@ -70,10 +39,10 @@ public final class DarkforestCommand {
         SettingsCommand settings = new SettingsCommand(darkforest);
         Argument<String> target = Arguments.choice("대상", names()).optional(sender -> "all");
         Commands root = Commands.of("darkforest").aliases("df").description("Darkforest 관리")
-                .sub("status", sub -> sub.description("모듈별 시작 결과").permission(ADMIN).executes(ctx -> status.accept(ctx.sender())))
-                .sub("reload", sub -> sub.description("설정 다시 읽기").permission(ADMIN).argument(target)
+                .sub("status", sub -> sub.description("모듈별 시작 결과").permission(Access.VIEW).executes(ctx -> status.accept(ctx.sender())))
+                .sub("reload", sub -> sub.description("설정 다시 읽기").permission(Access.SETTINGS).argument(target)
                         .executes(ctx -> reload(ctx.sender(), ctx.get(target))))
-                .sub("pack", sub -> sub.description("리소스팩 상태").permission(ADMIN).executes(ctx -> pack(ctx.sender()))
+                .sub("pack", sub -> sub.description("리소스팩 상태").permission(Access.SETTINGS).executes(ctx -> pack(ctx.sender()))
                         .sub("build", build -> build.description("리소스팩 다시 만들기").executes(ctx -> build(ctx.sender())))
                         .sub("send", send -> send.description("리소스팩 받기").playerOnly().executes(ctx ->
                                 Reply.result(ctx.sender(), Snow.get().pack().send(ctx.player()), "리소스팩을 요청했습니다."))));
@@ -86,23 +55,28 @@ public final class DarkforestCommand {
             new EvaluationCommand(darkforest).build(root);
         }
         if (darkforest.familyService() != null) new FamilyCommand(darkforest).build(root);
+        if (darkforest.votes() != null) new io.github.lumpq.darkforest.core.council.VoteCommand(darkforest).build(root);
         if (darkforest.gameService() != null) new GameCommand(darkforest, settings).build(root);
         if (darkforest.pylonService() != null) new PylonCommand(darkforest, settings).build(root);
+        if (darkforest.backups() != null) new BackupCommand(darkforest).build(root);
+        new io.github.lumpq.darkforest.core.rules.RuleCommand(darkforest).build(root);
+        new io.github.lumpq.darkforest.core.admin.AdminCommands(darkforest).build(root);
+        AdminMenu admin = new AdminMenu(darkforest, reloads, settings);
+        root.sub("admin", sub -> sub.aliases("관리자").description("관리자 화면 열기").permission(Access.VIEW).playerOnly().executes(ctx -> admin.open(ctx.player())));
         SnowRegistry.registerCommand(darkforest.plugin(), root);
     }
 
     private String[] names() {
-        String[] names = new String[reloads.size() + 1];
+        String[] names = new String[reloads.names().size() + 1];
         names[0] = "all";
-        System.arraycopy(reloads.keySet().toArray(String[]::new), 0, names, 1, reloads.size());
+        System.arraycopy(reloads.names().toArray(String[]::new), 0, names, 1, reloads.names().size());
         return names;
     }
 
     private void reload(CommandSender sender, String target) {
         Scheduler.runGlobal(darkforest.plugin(), () -> {
             try {
-                darkforest.reloadManagedConfig();
-                reloads.forEach((name, action) -> { if (target.equals(name) || target.equals("all") && !name.equals("item")) action.run(); });
+                reloads.run(target);
                 Reply.ok(sender, "설정을 다시 불러왔습니다. (" + target + ")");
             } catch (RuntimeException e) {
                 Reply.fail(sender, "설정 로드 실패: " + e.getMessage());

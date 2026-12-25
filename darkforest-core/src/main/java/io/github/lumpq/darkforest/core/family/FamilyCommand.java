@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.family;
 
+import io.github.lumpq.darkforest.core.admin.Access;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.command.Targets;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
@@ -42,29 +43,29 @@ public final class FamilyCommand {
         Argument<String> text = Arguments.greedy("내용");
         Argument<Integer> count = Arguments.integer("인원", 0, 10000);
 
-        root.sub("family", node -> node.description("가문 관리").permission("darkforest.admin")
-                .sub("create", sub -> sub.aliases("생성").description("가문 생성").argument(newFamily).argument(users.optional())
+        root.sub("family", node -> node.description("가문 관리").permission(Access.VIEW)
+                .sub("create", sub -> sub.permission(Access.GAME).aliases("생성").description("가문 생성").argument(newFamily).argument(users.optional())
                         .executes(ctx -> {
                             String leader = ctx.get(users) == null ? null : Targets.single(ctx.get(users));
                             run(ctx.sender(), () -> families.create(ctx.get(newFamily), leader));
                         }))
-                .sub("remove", sub -> sub.aliases("삭제").description("가문 삭제").argument(family)
+                .sub("remove", sub -> sub.permission(Access.GAME).aliases("삭제").description("가문 삭제").argument(family)
                         .executes(ctx -> run(ctx.sender(), () -> families.remove(ctx.get(family)))))
-                .sub("member", sub -> sub.aliases("멤버").description("멤버 추가. 리더를 지정하면 멤버로 강등").argument(family).argument(users)
+                .sub("member", sub -> sub.permission(Access.GAME).aliases("멤버").description("멤버 추가. 리더를 지정하면 멤버로 강등").argument(family).argument(users)
                         .executes(ctx -> each(ctx.sender(), ctx.get(users), name -> families.addMember(ctx.get(family), name))))
-                .sub("merge", sub -> sub.aliases("합병").description("두 가문을 합침. 마지막에 적은 가문이 남고 나머지 구성원이 그 가문의 멤버가 됨").argument(family).argument(second).argument(priority)
+                .sub("merge", sub -> sub.permission(Access.GAME).aliases("합병").description("두 가문을 합침. 마지막에 적은 가문이 남고 나머지 구성원이 그 가문의 멤버가 됨").argument(family).argument(second).argument(priority)
                         .executes(ctx -> run(ctx.sender(), () -> families.merge(ctx.get(family), ctx.get(second), ctx.get(priority)))))
-                .sub("leader", sub -> sub.aliases("리더").description("리더 지정").argument(family).argument(users)
+                .sub("leader", sub -> sub.permission(Access.GAME).aliases("리더").description("리더 지정").argument(family).argument(users)
                         .executes(ctx -> {
                             String leader = Targets.single(ctx.get(users));
                             run(ctx.sender(), () -> families.setLeader(ctx.get(family), leader));
                         }))
-                .sub("kick", sub -> sub.aliases("추방").description("멤버 추방").argument(family).argument(members)
+                .sub("kick", sub -> sub.permission(Access.GAME).aliases("추방").description("멤버 추방").argument(family).argument(members)
                         .executes(ctx -> each(ctx.sender(), ctx.get(members), name -> families.removeMember(ctx.get(family), name))))
                 .sub("list", sub -> sub.aliases("목록").description("가문 목록").executes(ctx -> run(ctx.sender(), families::listFamilies)))
                 .sub("info", sub -> sub.aliases("정보").description("가문 정보").argument(family)
                         .executes(ctx -> run(ctx.sender(), () -> families.info(ctx.get(family)))))
-                .sub("settings", settings -> settings.description("가문 설정")
+                .sub("settings", settings -> settings.permission(Access.GAME).description("가문 설정")
                         .sub("prefix", sub -> sub.description("이름 앞에 붙는 문자열. none 이면 제거").argument(family).argument(text)
                                 .executes(ctx -> run(ctx.sender(), () -> families.setPrefix(ctx.get(family), ctx.get(text)))))
                         .sub("description", sub -> sub.description("가문 소개").argument(family).argument(text)

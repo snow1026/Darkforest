@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.core.command;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.core.config.Configs;
 import io.github.lumpq.darkforest.core.game.nether.Schedule;
 import io.github.lumpq.darkforest.core.text.Reply;
 import io.github.lumpq.darkforest.core.util.Keys;
@@ -43,9 +44,13 @@ public final class SettingsCommand {
     private static final int MAX_SUGGESTIONS = 2000;
 
     private static final Map<String, List<String>> CHOICES = Map.of(
+            "pylon.upgrade.mode", List.of("tree", "level"),
+            "pylon.upgrade.scope", List.of("family", "pylon"),
+            "pylon.redeem.method", List.of("vote", "random"),
+            "family.vote.tie", List.of("leader", "fail"),
             "pylon.place.height-rule", List.of("at-or-below", "exact", "at-or-above"),
             "game.chat.mode", List.of("blocked", "family", "all"),
-            "pylon.break.drop-pylon", List.of("own", "always", "never"),
+            "pylon.break.drop", List.of("own", "always", "never"),
             "pylon.recruit.algorithm.sessions", List.of("latest", "all"));
 
     private enum Kind { BOOL, INT, DOUBLE, CHOICE, TEXT, MATERIAL, SOUND, PARTICLE, ENTITY, DURATION, TIME, DATETIME, ZONE, WORLDS }
@@ -365,6 +370,26 @@ public final class SettingsCommand {
         add(l, "schedule." + type + "." + field, END, "schedule:" + type + ":" + field, kind);
     }
 
+    // ------------------------------------------------------------ 관리자 화면에서 사용
+    private Setting find(String file, String key) {
+        for (String category : List.of("enhance", "enchant", "end", "item", "pylon", "game")) {
+            for (Setting s : settings(category)) if (s.file().equals(file) && s.key().equals(key)) return s;
+        }
+        return null;
+    }
+
+    /** 정해진 값 중에서 고르는 설정이면 그 목록, 아니면 빈 목록 */
+    public List<String> choices(String file, String key) {
+        Setting s = find(file, key);
+        return s == null || s.kind() != Kind.CHOICE ? List.of() : s.choices();
+    }
+
+    /** 범위나 형식을 아는 설정이면 검사해 변환한 값, 모르는 설정이면 null. 잘못된 값이면 IllegalArgumentException */
+    public Object check(String file, String key, String raw) {
+        Setting s = find(file, key);
+        return s == null || s.kind() == Kind.TEXT || s.kind() == Kind.WORLDS ? null : parse(s, raw);
+    }
+
     // ------------------------------------------------------------ 실행
     public void build(Commands node, String category, String permission) {
         Argument<String> input = Arguments.greedy("항목과 값")
@@ -598,7 +623,7 @@ public final class SettingsCommand {
     /** 문법 오류가 있으면 예외 (빈 설정으로 덮어쓰는 것을 방지) */
     private YamlConfiguration load(String path) throws IOException, InvalidConfigurationException {
         YamlConfiguration yaml = new YamlConfiguration();
-        yaml.load(file(path));
+        yaml.loadFromString(Configs.keepComments(Files.readString(file(path).toPath(), StandardCharsets.UTF_8)));
         try (InputStream in = plugin.getResource(path)) {
             if (in != null) {
                 yaml.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
