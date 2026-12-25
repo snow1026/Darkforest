@@ -127,6 +127,22 @@ public final class FamilyDiscordSync {
         });
     }
 
+    /** 가문 텍스트 채널에 알림을 보냄. 채널을 만드는 중이면 그 뒤에 보냄 */
+    public void send(FamilyData family, String message) {
+        if (closed.getAsBoolean() || message.isBlank()) return;
+        enqueue(family.familyName(), () -> {
+            Guild guild = guildSupplier.get();
+            FamilyData current = darkforest.familyService().store().byName(family.familyName());
+            String channelId = (current == null ? family : current).discordTextChannelId();
+            TextChannel channel = guild == null || channelId.isBlank() ? null : guild.getTextChannelById(channelId);
+            if (channel == null) return CompletableFuture.completedFuture(null);
+            return channel.sendMessage(limitText(message)).submit().thenApply(sent -> (Void) null).exceptionally(error -> {
+                plugin.getLogger().warning("가문 채널에 알림을 보내지 못했습니다 (" + family.familyName() + "): " + error.getMessage());
+                return null;
+            });
+        });
+    }
+
     public void remove(FamilyData family) {
         enqueue(family.familyName(), () -> removeNow(family));
     }

@@ -4,7 +4,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 
 /**
- * {@code costs.yml}에서 {@code type}으로 쓰는 비용 종류입니다. {@link CostRegistry#register(CostType)}로 등록합니다.
+ * {@code items.yml}에서 {@code type}으로 쓰는 비용 종류입니다. {@link CostRegistry#register(CostType)}로 등록합니다.
  *
  * <pre>{@code
  * public record PointCost(Plugin owner) implements CostType {
@@ -16,7 +16,7 @@ import org.bukkit.plugin.Plugin;
  * }</pre>
  */
 public interface CostType {
-    /** @return 고유 ID. {@code costs.yml}의 {@code type} 값 */
+    /** @return 고유 ID. {@code items.yml}의 {@code type} 값 */
     String id();
 
     /** @return 소유 플러그인. 비활성화되면 자동으로 해제됨 */

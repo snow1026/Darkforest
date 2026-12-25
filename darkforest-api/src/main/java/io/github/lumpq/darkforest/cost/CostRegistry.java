@@ -5,12 +5,12 @@ import java.util.Collection;
 /**
  * 비용 종류 registry입니다. 강화와 랜덤 인챈트가 같은 registry를 사용하므로 한 번 등록한 종류를 양쪽 설정에서 쓸 수 있습니다.
  *
- * <p>사용 여부는 {@code registry.yml}의 {@code registry.costs.<id>}에서 설정합니다.
+ * <p>사용 여부는 {@code config.yml}의 {@code registry.costs.<id>}에서 설정합니다.
  */
 @SuppressWarnings("unused")
 public interface CostRegistry {
     /**
-     * {@code costs.yml}의 {@code type}으로 쓸 수 있는 비용 종류를 등록합니다.
+     * {@code items.yml}의 {@code type}으로 쓸 수 있는 비용 종류를 등록합니다.
      *
      * @param type 등록할 비용 종류
      * @throws IllegalArgumentException 같은 ID가 이미 등록된 경우

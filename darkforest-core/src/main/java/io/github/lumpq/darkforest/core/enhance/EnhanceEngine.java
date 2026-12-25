@@ -3,6 +3,7 @@ package io.github.lumpq.darkforest.core.enhance;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.CommonConfig;
 import io.github.lumpq.darkforest.core.common.Feedback;
+import io.github.lumpq.darkforest.core.config.Configs;
 import io.github.lumpq.darkforest.core.enhance.cost.CostConfig;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreRenderer;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
@@ -36,7 +37,7 @@ import java.util.stream.Collectors;
 /** 강화 시스템의 중심 유틸: 설정 로드, 강화 단계/lore, 확률, 메시지/사운드/이펙트, 기록 */
 @SuppressWarnings("unused")
 public final class EnhanceEngine {
-    private static final String ENHANCE_FILE = "enhance/enhance.yml";
+    private static final String ENHANCE_FILE = "enhance.yml";
     private static final String LOG_FILE = "enhance/enhance-log.txt";
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -67,11 +68,7 @@ public final class EnhanceEngine {
     public void reload() {
         YamlConfiguration enhance;
         try {
-            enhance = darkforest.configs().loadFeature(ENHANCE_FILE, Map.of(
-                    "enhance/presentation.yml", List.of("display", "lore", "preview"),
-                    "enhance/gui.yml", List.of("gui"),
-                    "enhance/feedback.yml", List.of("effects", "sounds", "messages")
-            ));
+            enhance = darkforest.configs().load(ENHANCE_FILE);
         } catch (Exception e) {
             throw new IllegalStateException("강화 설정 파일을 읽지 못했습니다.", e);
         }
@@ -81,25 +78,26 @@ public final class EnhanceEngine {
     }
 
     /**
-     * costs.yml 다시 읽기. 비용 종류(CostRegistry.register)가 등록된 뒤에 호출해야 하며,
+     * items.yml 다시 읽기. 비용 종류(CostRegistry.register)가 등록된 뒤에 호출해야 하며,
      * warn = true 면 알 수 없는 비용 종류/그룹 이름에 대한 경고도 출력
      */
     public void reloadCosts(boolean warn) {
         try {
-            YamlConfiguration yaml = darkforest.configs().load("costs.yml");
             YamlConfiguration items = darkforest.configs().load("items.yml");
-            CostConfig loaded = CostConfig.load(plugin.getLogger(), yaml, items, warn,
+            // 파일런이 생기기 전에 만든 items.yml 에서도 지급과 제작이 되도록 기본 정의를 사용
+            if (!items.isSet("custom.pylon") && items.getDefaults() != null) items.set("custom.pylon", items.getDefaults().getConfigurationSection("custom.pylon"));
+            CostConfig loaded = CostConfig.load(plugin.getLogger(), Configs.section(items, "costs"), items, warn,
                     darkforest.commonConfig(), darkforest.common(), darkforest.costs(), darkforest.textures().enabled());
             costs = loaded;
             if (warn && config != null) {
                 for (String g : loaded.groupNames()) {
                     if (config.ruleByName(g) == null) {
-                        plugin.getLogger().warning("[costs.yml] items.yml 에 없는 그룹 이름이 있습니다: " + g);
+                        plugin.getLogger().warning("[items.yml] costs 에 정의되지 않은 그룹 이름이 있습니다: " + g);
                     }
                 }
             }
         } catch (RuntimeException e) {
-            plugin.getLogger().warning("costs.yml 로드 실패: " + e.getMessage());
+            plugin.getLogger().warning("items.yml 의 비용 설정 로드 실패: " + e.getMessage());
         }
     }
 
@@ -336,7 +334,7 @@ public final class EnhanceEngine {
     }
 
     public void play(Player p, String key) {
-        if (!config().sounds().containsKey(key)) {   // enhance.yml 에 없는 키는 공용 feedback.yml 값
+        if (!config().sounds().containsKey(key)) {   // enhance.yml 에 없는 키는 공용 config.yml 값
             Feedback.play(p, darkforest.commonConfig().sound(key));
             return;
         }
@@ -345,7 +343,7 @@ public final class EnhanceEngine {
         TextUtil.playSound(p, s.key(), s.volume(), s.pitch());
     }
 
-    /** enhance.yml effects 의 파티클을 표시 (위치는 feedback.yml effects.origin, 잘못된 이름이면 무시) */
+    /** enhance.yml effects 의 파티클을 표시 (위치는 config.yml effects.origin, 잘못된 이름이면 무시) */
     public void playEffect(Player p, String key, Location block) {
         CommonConfig commonConfig = darkforest.commonConfig();
         if (!commonConfig.effectsEnabled()) return;

@@ -3,13 +3,13 @@ package io.github.lumpq.darkforest;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,9 +34,16 @@ class ResourcesTest {
 
     @Test
     void backgroundsMatchTheirWindowSize() throws Exception {
-        assertBackground("enhance", YamlConfiguration.loadConfiguration(RESOURCES.resolve("enhance/gui.yml").toFile()).getInt("gui.rows"));
-        assertBackground("enchant", YamlConfiguration.loadConfiguration(RESOURCES.resolve("enchant/gui.yml").toFile()).getInt("gui.rows"));
+        assertBackground("enhance", YamlConfiguration.loadConfiguration(RESOURCES.resolve("enhance.yml").toFile()).getInt("gui.rows"));
+        assertBackground("enchant", YamlConfiguration.loadConfiguration(RESOURCES.resolve("enchant.yml").toFile()).getInt("gui.rows"));
         for (int rows = 2; rows <= 6; rows++) assertBackground("lock_" + rows, rows);
+        YamlConfiguration pylon = YamlConfiguration.loadConfiguration(RESOURCES.resolve("pylon.yml").toFile());
+        for (String name : pylon.getConfigurationSection("pylon-menu").getKeys(false)) {
+            var window = pylon.getConfigurationSection("pylon-menu." + name);
+            int rows = window.getInt("design.rows");
+            assertBackground(window.getString("design.name").substring("gui/".length()), rows);
+            if (!name.equals("storage")) assertEquals(window.getInt("rows"), rows, name + ": 배경과 창의 줄 수");
+        }
     }
 
     private static void assertBackground(String name, int rows) throws IOException {
@@ -44,6 +51,21 @@ class ResourcesTest {
         assertEquals(176 + MARGIN * 2, image.getWidth(), name);
         assertEquals(114 + rows * 18 + MARGIN * 2, image.getHeight(), name);
         assertTrue(image.getHeight() <= 256, name + ": 리소스팩 글자 이미지는 256픽셀까지");
+    }
+
+    /** 메뉴의 기능마다 스위치와 버튼이 있고 버튼 위치가 겹치지 않음 */
+    @Test
+    void everyPylonFeatureHasSwitchAndButton() {
+        YamlConfiguration pylon = YamlConfiguration.loadConfiguration(RESOURCES.resolve("pylon.yml").toFile());
+        java.util.Set<String> ids = java.util.Arrays.stream(io.github.lumpq.darkforest.pylon.PylonFeature.values()).map(io.github.lumpq.darkforest.pylon.PylonFeature::id).collect(java.util.stream.Collectors.toSet());
+        assertEquals(ids, pylon.getConfigurationSection("pylon.features").getKeys(false));
+        assertEquals(ids, pylon.getConfigurationSection("pylon-menu.main.items").getKeys(false));
+        java.util.Set<Integer> slots = new java.util.HashSet<>();
+        for (String id : ids) {
+            int slot = pylon.getInt("pylon-menu.main.items." + id + ".slot", -1);
+            assertTrue(slot >= 0 && slot < pylon.getInt("pylon-menu.main.rows") * 9 && slots.add(slot), id);
+        }
+        for (String type : pylon.getStringList("pylon.log.types")) assertTrue(pylon.contains("pylon-menu.log.entries." + type), type);
     }
 
     @Test

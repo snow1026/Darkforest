@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.core.enhance;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.core.config.Configs;
 import io.github.lumpq.darkforest.core.cost.CostSpec;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreParser;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreRenderer;
@@ -10,6 +11,7 @@ import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 import io.github.lumpq.darkforest.enhance.lore.LoreSection;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.AbstractArrow;
@@ -48,6 +50,8 @@ public final class EnhanceApiImpl implements EnhanceApi {
     private final NamespacedKey levelKey;
     private final NamespacedKey skillsKey;
     private final NamespacedKey extraKey;
+    private static final String ABILITIES = "abilities.yml";
+    private YamlConfiguration abilities;
     private volatile boolean active;
     private EnhanceGui gui;
 
@@ -249,6 +253,7 @@ public final class EnhanceApiImpl implements EnhanceApi {
     @Override
     public void reloadAll() {
         refreshActive();
+        abilities = darkforest.configs().load(ABILITIES);
         states.forEach(this::configure);
         engine.reloadCosts(true);
     }
@@ -259,17 +264,30 @@ public final class EnhanceApiImpl implements EnhanceApi {
         boolean def = effect.owner() == plugin || main.getBoolean("registry.auto-enable-external", true);
         state.enabled(main.getBoolean("registry." + section + "." + effect.id(), def));
 
-        File file = new File(plugin.getDataFolder(), "enhance/" + effect.folder() + "/" + effect.id() + ".yml");
-        if (!file.exists()) copyDefault(effect, file);
-        YamlConfiguration yaml = file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
-        applyDefaults(effect, yaml);
+        ConfigurationSection settings = effect.owner() == plugin ? builtin(effect) : external(effect);
         try {
-            state.load(yaml, plugin.getLogger());
+            state.load(settings, plugin.getLogger());
         } catch (RuntimeException e) {
             plugin.getLogger().warning("[" + effect.id() + "] 설정 로드 실패: " + e.getMessage());
             return;
         }
         validateGroups(effect, state);
+    }
+
+    /** 내장 효과는 abilities.yml 한 파일에서 읽음 */
+    private ConfigurationSection builtin(EnhanceEffect effect) {
+        if (abilities == null) abilities = darkforest.configs().load(ABILITIES);
+        ConfigurationSection section = Configs.section(abilities, effect.folder() + "." + effect.id());
+        return section == null ? new YamlConfiguration() : section;
+    }
+
+    /** 애드온 효과는 애드온이 제공하는 기본 설정을 enhance/<attributes|skills>/<id>.yml 로 복사해 사용 */
+    private ConfigurationSection external(EnhanceEffect effect) {
+        File file = new File(plugin.getDataFolder(), "enhance/" + effect.folder() + "/" + effect.id() + ".yml");
+        if (!file.exists()) copyDefault(effect, file);
+        YamlConfiguration yaml = file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
+        applyDefaults(effect, yaml);
+        return yaml;
     }
 
     /** 서버의 설정 파일에 빠진 키는 jar 안의 기본값으로 대체 (파일은 수정하지 않음) */

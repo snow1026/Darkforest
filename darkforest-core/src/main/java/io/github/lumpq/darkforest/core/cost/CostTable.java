@@ -3,7 +3,7 @@ package io.github.lumpq.darkforest.core.cost;
 import java.util.ArrayList;
 import java.util.List;
 
-/** "목표 단계 범위 → 비용 목록" 표 (costs.yml 의 default / groups 항목 하나) */
+/** "목표 단계 범위 → 비용 목록" 표 (items.yml 의 default / groups 항목 하나) */
 public final class CostTable {
     private record Range(int min, int max, List<CostSpec> costs) {}
 

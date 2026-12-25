@@ -33,7 +33,7 @@ public final class DiscordBot {
         DiscordPermissionPolicy permissions = new DiscordPermissionPolicy(settings);
         familyDiscordSync = new FamilyDiscordSync(darkforest, auth, this::guild, () -> closed);
         evaluationService = new EvaluationService(darkforest, auth, settings, this::guild, permissions::isAdmin);
-        DiscordCommandRouter commandRouter = new DiscordCommandRouter(darkforest, settings, this::async, permissions::isAdmin);
+        DiscordCommandRouter commandRouter = new DiscordCommandRouter(darkforest, settings, plugin.getConfig().getConfigurationSection("family.discord.commands"), this::async, permissions::isAdmin);
         memberService = new DiscordMemberService(darkforest, auth, settings, this::guild);
         DiscordAuthCommands authCommands = new DiscordAuthCommands(darkforest, auth, settings, permissions, memberService);
         DiscordCommandRegistrar commandRegistrar = new DiscordCommandRegistrar(darkforest, settings, commandRouter);
@@ -77,6 +77,10 @@ public final class DiscordBot {
 
     public void syncFamily(FamilyData family, String joinedUserName) {
         familyDiscordSync.sync(family, joinedUserName);
+    }
+
+    public void sendFamily(FamilyData family, String message) {
+        familyDiscordSync.send(family, message);
     }
 
     public void removeFamily(FamilyData family) {

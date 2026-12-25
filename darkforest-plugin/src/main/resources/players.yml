@@ -1,0 +1,130 @@
+# 플레이어 설정. 순서: Discord 인증 → 유저 평가 → 접속 종료 아바타
+# 바꾼 뒤 /darkforest reload auth 또는 avatar
+
+# ============================== Discord 인증 ==============================
+# 인증 사용자 정보는 plugins/Darkforest/info/user/<uuid>.json 에 저장됩니다.
+# Discord 봇 토큰은 비밀번호입니다. 공개 저장소 등에 올리지 마세요.
+auth:
+  enabled: true
+  bypass-ops: false
+  use-username: true
+  rename:
+    minecraft: true
+    nametag: true
+    discord: true
+  username-pattern: "^[A-Za-z0-9_가-힣]{2,16}$"
+  max-per-discord: 1
+  uuid-mode: auto
+  discord:
+    token: ""
+    guild-id: ""
+    command-channel-id: ""
+    log-channel-id: ""
+    register-role-ids: []
+    admin-role-ids: []
+    registered-role-id: ""
+    face-url: "https://mc-heads.net/avatar/{uuid}/128"
+  commands:
+    prefix: "/"
+    register: "등록 {minecraft} {username}"
+    delete: "등록삭제 {username}"
+    block: "등록차단 {username}"
+    unblock: "차단해제 {username}"
+    stop: "등록정지"
+    start: "등록시작"
+  messages:
+    kick: "<red>연동된 아바타가 존재하지 않습니다!</red>"
+    registered: "✅ 등록되었습니다! {minecraft} → {username}"
+    embed-title: "✅ 아바타 등록 완료"
+    deleted: "{username} 의 등록을 삭제했습니다."
+    blocked-done: "{username} 을(를) 차단했습니다."
+    unblocked: "{username} 의 차단을 해제했습니다."
+    stop-done: "등록을 정지했습니다."
+    started: "등록을 다시 시작했습니다."
+    stopped: "지금은 등록이 정지되어 있습니다."
+    blocked: "차단되어 등록할 수 없습니다."
+    invalid-minecraft: "마인크래프트 닉네임 형식이 올바르지 않습니다."
+    unknown-minecraft: "존재하지 않는 마인크래프트 닉네임이거나 조회에 실패했습니다."
+    invalid-username: "사용할 수 없는 userName 입니다."
+    minecraft-taken: "이미 등록된 마인크래프트 계정입니다."
+    username-taken: "이미 사용 중인 userName 입니다."
+    discord-limit: "이 디스코드 계정은 더 등록할 수 없습니다."
+    not-found: "해당 userName 을 찾을 수 없습니다."
+    no-permission: "권한이 없습니다."
+    wrong-channel: "이 채널에서는 등록할 수 없습니다."
+    nickname-failed: "⚠ 디스코드 닉네임은 바꾸지 못했습니다. (봇 권한/역할 순서 확인, 서버 소유자는 변경 불가)"
+    role-failed: "⚠ 역할을 지급하지 못했습니다. (봇 권한/역할 순서 확인)"
+    error: "처리 중 오류가 발생했습니다. 콘솔을 확인하세요."
+
+# ============================== Discord 유저 평가 ==============================
+# auth.enabled 와 Discord 봇 연동이 필요합니다.
+evaluation:
+  enabled: true
+  discord:
+    command: "평가시작"
+    cancel-command: "평가취소"
+    category-name: "유저평가"
+    channel-name: "유저평가-{username}"
+    result-channel-id: "" # 모든 평가가 끝난 후 결과를 올릴 Discord 텍스트 채널 ID
+  criteria:
+    health: "체력"
+    attack: "공격력"
+    intelligence: "지능"
+    humor: "예능감"
+  messages:
+    introduction: |-
+      안녕하세요 {username}님! 팀 뽑기를 위해 유저 평가를 진행해야 합니다.
+      점수는 5점 만점이며 익명으로 진행됩니다.
+      각 항목에서 대상 유저의 능력치를 평가해 주세요!
+    target-title: "{targetName}"
+    target-description: "마인크래프트 이름: {minecraftName}"
+    question: "{targetName}님의 {criterion}을 평가해 주세요!"
+    button: "⭐ {score}점"
+    completed: "모든 대상의 평가가 완료되었습니다. 감사합니다!"
+    no-targets: "평가할 대상이 없습니다."
+    saved: "평가가 저장되었습니다."
+    results-completed: "투표가 완료되었습니다. 최종 유저 평가 결과입니다."
+    result-score: "{criterion} : 별{score}개"
+    result-unrated: "{criterion} : 평가 없음"
+
+# ============================== 접속 종료 아바타 ==============================
+# 접속을 종료한 자리에 남는 마네킹입니다.
+avatar:
+  enabled: true
+  registered-only: true
+  skip-gamemodes: [SPECTATOR]
+  pose: SLEEPING
+  immovable: true
+  gravity: true
+  show-name: true
+  sync-equipment: true
+  sync-health: true
+  keep-chunk-loaded: true
+  teleport-to-avatar: true
+  killable: true
+  environment-damage: true
+  despawn-unregistered: true
+  death:
+    kill-on-join: true
+    drop-mode: AVATAR
+    no-avatar-if-dead: true
+    respect-keep-inventory: true
+    broadcast: "<red>{name} 의 아바타가 죽었습니다.</red>"
+  gui:
+    enabled: true
+    editable: true
+    max-distance: 8
+    show-head: true
+    filler: true
+    restrict-armor-slot: true
+    binding-curse:
+      lock: true
+      scope: ARMOR
+  hitbox:
+    enabled: true
+    type: INTERACTION
+    poses: [SLEEPING]
+    segments: 3
+    length: 1.8
+    width: 0.7
+    height: 0.6

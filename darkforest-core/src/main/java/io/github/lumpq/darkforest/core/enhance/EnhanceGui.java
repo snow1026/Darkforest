@@ -39,7 +39,7 @@ import java.util.Set;
 /** 모루를 대체하는 강화 창입니다. 창 자체는 SnowGui가 관리하며, 원본 아이템은 플레이어 인벤토리에 그대로 둡니다. */
 public final class EnhanceGui {
     /** lore 에서 한 줄 전체가 이 토큰이면 해당 블록으로 확장됨 */
-    private static final Set<String> TOKENS = Set.of("chances", "costs", "stats", "skills", "protections");
+    private static final Set<String> TOKENS = Set.of("chances", "costs", "stats", "skills", "protections", "item");
     private static final String ID = "darkforest-enhance";
     private static final String VIEW = "view";
 
@@ -172,11 +172,12 @@ public final class EnhanceGui {
         EnhanceConfig.Rule rule = enhance.ruleOf(real);
         int level = enhance.getLevel(real);
         int max = rule.maxLevel();
-        if (level >= max) return new Preview(real, level, max, enhance.placeholders(p, real, level, level, max, null), Map.of());
+        if (level >= max) return new Preview(real, level, max, enhance.placeholders(p, real, level, level, max, null), Map.of("item", ItemUtil.lore(real.getItemMeta())));
 
         EnhanceChance chance = enhance.chance(rule, level + 1);
         CostContext context = new CostContext(p, real, view.sourceSlot, rule.name(), level, level + 1);
         Map<String, List<String>> blocks = new HashMap<>();
+        blocks.put("item", ItemUtil.lore(real.getItemMeta()));
         blocks.put("chances", PreviewRenderer.chanceLines(enhance, chance, level, max));
         blocks.put("costs", CostService.lines(enhance.costs().costsFor(rule, level + 1), context, enhance.costs().lines().base()));
         blocks.put("stats", PreviewRenderer.statLines(enhance, rule, level, real));

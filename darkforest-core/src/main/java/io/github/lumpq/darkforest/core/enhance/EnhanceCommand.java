@@ -3,7 +3,6 @@ package io.github.lumpq.darkforest.core.enhance;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.command.SettingsCommand;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreParser;
-import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.text.Reply;
 import io.github.lumpq.darkforest.enhance.*;
 import io.github.lumpq.snowlib.command.Argument;
@@ -19,7 +18,7 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/** /darkforest enhance: 강화 창, 아이템 지급, 강화 단계 관리 */
+/** /darkforest enhance: 손에 든 장비의 강화 정보와 단계 관리. 강화 창은 모루로 엶 */
 public final class EnhanceCommand {
     private final DarkforestImpl darkforest;
     private final SettingsCommand settings;
@@ -32,26 +31,13 @@ public final class EnhanceCommand {
     }
 
     public void build(Commands root) {
-        Argument<Player> player = Arguments.player("플레이어");
-        Argument<String> item = Arguments.string("아이템").suggests(ctx -> List.copyOf(darkforest.items().ids()));
-        Argument<Integer> amount = Arguments.integer("수량", 1, 6400).suggests(ctx -> List.of("1", "16", "64")).optional(sender -> 1);
         Argument<Integer> level = Arguments.integer("단계", 0, 1000).suggests(ctx -> {
             EnhanceConfig.Rule rule = ctx.player() == null ? null : enhance.ruleOf(ctx.player().getInventory().getItemInMainHand());
             return IntStream.rangeClosed(0, rule == null ? enhance.config().maxLevel() : rule.maxLevel()).mapToObj(String::valueOf).toList();
         });
 
         root.sub("enhance", node -> node.description("장비 강화")
-                .sub("open", sub -> sub.description("강화 창 열기").permission("darkforest.use").playerOnly()
-                        .executes(ctx -> darkforest.enhance().open(ctx.player())))
                 .sub("info", sub -> admin(sub, "손에 든 아이템의 강화 정보").playerOnly().executes(ctx -> info(ctx.player())))
-                .sub("give", sub -> admin(sub, "커스텀 아이템 지급").argument(player).argument(item).argument(amount).executes(ctx -> {
-                    Player target = ctx.get(player);
-                    String id = ctx.get(item);
-                    if (enhance.costs().items().get(id) == null) throw new CommandException("정의되지 않은 커스텀 아이템: " + id);
-                    int count = ctx.get(amount);
-                    Scheduler.runOwned(darkforest.plugin(), target, () -> darkforest.items().give(target, id, count));
-                    Reply.ok(ctx.sender(), target.getName() + " 에게 " + id + " x" + count + " 지급");
-                }))
                 .sub("setlevel", sub -> admin(sub, "손에 든 아이템의 강화 단계 설정").playerOnly().argument(level).executes(ctx -> {
                     ItemStack hand = held(ctx.player());
                     enhance.setLevel(hand, ctx.get(level));

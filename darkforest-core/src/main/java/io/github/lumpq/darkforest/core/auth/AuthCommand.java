@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.core.auth;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.core.command.Targets;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.text.Reply;
 import io.github.lumpq.snowlib.command.Argument;
@@ -26,7 +27,10 @@ public final class AuthCommand {
     public void build(Commands root) {
         Argument<String> minecraftName = Arguments.string("마크닉네임");
         Argument<String> newName = Arguments.string("userName").optional();
-        Argument<String> user = Arguments.string("userName").suggests(ctx -> auth.store().all().stream().map(AuthUser::userName).toList());
+        Argument<List<String>> users = Targets.names("userName", player -> {
+            AuthUser user = auth.store().byUuid(player.getUniqueId());
+            return user == null ? null : user.userName();
+        }, () -> auth.store().all().stream().map(AuthUser::userName).toList());
         Argument<String> blocked = Arguments.string("userName").suggests(ctx -> auth.store().blockedNames());
 
         root.sub("auth", node -> node.description("디스코드 인증 관리").permission("darkforest.admin")
@@ -41,10 +45,10 @@ public final class AuthCommand {
                         return result;
                     });
                 }))
-                .sub("delete", sub -> sub.aliases("삭제", "등록삭제").description("등록 삭제").argument(user)
-                        .executes(ctx -> run(ctx.sender(), () -> auth.delete(ctx.get(user)))))
-                .sub("block", sub -> sub.aliases("차단", "등록차단").description("삭제하고 다시 등록하지 못하게 차단").argument(user)
-                        .executes(ctx -> run(ctx.sender(), () -> auth.block(ctx.get(user)))))
+                .sub("delete", sub -> sub.aliases("삭제", "등록삭제").description("등록 삭제").argument(users)
+                        .executes(ctx -> ctx.get(users).forEach(name -> run(ctx.sender(), () -> auth.delete(name)))))
+                .sub("block", sub -> sub.aliases("차단", "등록차단").description("삭제하고 다시 등록하지 못하게 차단").argument(users)
+                        .executes(ctx -> ctx.get(users).forEach(name -> run(ctx.sender(), () -> auth.block(name)))))
                 .sub("unblock", sub -> sub.aliases("차단해제").description("차단 해제").argument(blocked)
                         .executes(ctx -> run(ctx.sender(), () -> auth.unblock(ctx.get(blocked)))))
                 .sub("start", sub -> sub.aliases("시작", "등록시작").description("등록 받기")
@@ -52,7 +56,7 @@ public final class AuthCommand {
                 .sub("stop", sub -> sub.aliases("정지", "등록정지").description("등록 정지")
                         .executes(ctx -> run(ctx.sender(), () -> auth.setRegistrationOpen(false))))
                 .sub("list", sub -> sub.aliases("목록").description("등록과 차단 목록").executes(ctx -> list(ctx.sender())))
-                .sub("info", sub -> sub.aliases("정보").description("등록 정보").argument(user).executes(ctx -> info(ctx.sender(), ctx.get(user)))));
+                .sub("info", sub -> sub.aliases("정보").description("등록 정보").argument(users).executes(ctx -> ctx.get(users).forEach(name -> info(ctx.sender(), name)))));
     }
 
     private void list(CommandSender sender) {

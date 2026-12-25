@@ -18,14 +18,17 @@ public record FamilySettings(
         String discordCategoryFormat,
         String discordTextChannelFormat,
         String discordVoiceChannelFormat,
-        String discordJoinMessage
+        String discordJoinMessage,
+        boolean bypassOps,
+        boolean applyDisplayName,
+        boolean mergeIgnoresLimit
 ) {
     public static FamilySettings from(FileConfiguration config) {
         int defaultMaxMembers = config.getInt("family.default-max-members", -1);
         if (defaultMaxMembers < -1) defaultMaxMembers = -1;
         return new FamilySettings(
                 config.getBoolean("family.enabled", true),
-                Math.max(0, config.getInt("family.max-members", 20)),
+                Math.max(0, config.getInt("family.max-members", 4)),
                 string(config, "family.default-prefix", "가문"),
                 string(config, "family.default-description", ""),
                 defaultMaxMembers,
@@ -37,7 +40,10 @@ public record FamilySettings(
                 string(config, "family.discord.category-name", "{family}"),
                 string(config, "family.discord.text-channel-name", "{family}"),
                 string(config, "family.discord.voice-channel-name", "{family}"),
-                string(config, "family.discord.member-joined-message", "{username}님이 {family} 가문에 참여했습니다.")
+                string(config, "family.discord.member-joined-message", "{username}님이 {family} 가문에 참여했습니다."),
+                config.getBoolean("family.bypass-ops", false),
+                config.getBoolean("family.apply-display-name", true),
+                config.getBoolean("family.merge.ignore-max-members", true)
         );
     }
 

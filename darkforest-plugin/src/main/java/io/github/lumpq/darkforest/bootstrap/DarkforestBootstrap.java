@@ -26,6 +26,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -63,6 +64,9 @@ public final class DarkforestBootstrap {
         report.run("게임룰 / 핑 표시", this::startGameRules);
         report.run("월드 경계 / 나침반", this::startWorldSettings);
         report.run("디스코드 인증", this::startAuth);
+        report.run("가문", this::startFamily);
+        report.run("팀 게임", this::startGame);
+        report.run("파일런", this::startPylons);
         report.run("접속 종료 아바타", this::startAvatars);
         report.run("능력치 검사 / 투사체", this::startStatEngine);
         report.run("엔드 / 네더", this::startEndNether);
@@ -71,7 +75,7 @@ public final class DarkforestBootstrap {
         report.run("외부 연동", this::checkIntegrations);
         report.print(false);
 
-        // 애드온이 비용 종류를 등록한 뒤(모든 플러그인이 켜진 첫 틱)에 costs.yml 을 한 번 더 검사
+        // 애드온이 비용 종류를 등록한 뒤(모든 플러그인이 켜진 첫 틱)에 items.yml 을 한 번 더 검사
         Scheduler.runGlobal(plugin, this::checkAfterStart);
         // 디스코드 봇처럼 비동기로 시작하는 기능의 경고까지 모은 뒤 수집을 끝냄
         Scheduler.runGlobalLater(plugin, () -> {
@@ -103,6 +107,11 @@ public final class DarkforestBootstrap {
     }
 
     private Outcome loadConfigs() {
+        try {
+            darkforest.configs().migrate();
+        } catch (IOException e) {
+            throw new IllegalStateException("예전 설정 파일을 옮기지 못했습니다.", e);
+        }
         plugin.saveDefaultConfig();
         darkforest.reloadManagedConfig();
         return Outcome.ok("plugins/" + plugin.getName(),
@@ -152,7 +161,7 @@ public final class DarkforestBootstrap {
         darkforest.startGameRules();
         String ping = "탭 핑 표시: " + onOff(config().getBoolean("gamerules.ping-display.enabled", true));
         return config().getBoolean("gamerules.enabled", true)
-                ? Outcome.ok("게임룰 동기화 켜짐", ping) : Outcome.off("gamerules.yml gamerules.enabled=false", ping);
+                ? Outcome.ok("게임룰 동기화 켜짐", ping) : Outcome.off("world.yml gamerules.enabled=false", ping);
     }
 
     private Outcome startWorldSettings() {
@@ -164,7 +173,7 @@ public final class DarkforestBootstrap {
     private Outcome startAuth() {
         darkforest.startAuth();
         AuthSettings settings = darkforest.auth().settings();
-        if (!settings.enabled()) return Outcome.off("auth.yml auth.enabled=false. 누구나 접속할 수 있습니다");
+        if (!settings.enabled()) return Outcome.off("players.yml auth.enabled=false. 누구나 접속할 수 있습니다");
 
         List<String> lines = new ArrayList<>();
         boolean warn = false;
@@ -183,11 +192,33 @@ public final class DarkforestBootstrap {
         return Outcome.of(warn, "auth.enabled=true", lines);
     }
 
+    private Outcome startFamily() {
+        if (darkforest.familyService() == null) return Outcome.skip("인증 모듈이 시작되지 않음");
+        if (!darkforest.familyService().enabled()) return Outcome.off("team.yml family.enabled=false");
+        int families = darkforest.familyService().store().all().size();
+        return Outcome.ok("가문 " + families + "개, " + (darkforest.familyService().linked() ? "인증과 Discord 연동" : "단독 사용 (마인크래프트 이름, Discord 연동 없음)"));
+    }
+
+    private Outcome startGame() {
+        if (darkforest.familyService() == null) return Outcome.skip("가문 모듈이 시작되지 않음");
+        darkforest.startGame();
+        if (!config().getBoolean("game.enabled", true)) return Outcome.off("team.yml game.enabled=false");
+        return Outcome.ok(darkforest.gameService().running() ? "진행 중" : "대기 중 (/darkforest start)",
+                "채팅: " + config().getString("game.chat.mode", "blocked") + ", 사망 접속 제한 " + onOff(config().getBoolean("game.death-ban.enabled", true)));
+    }
+
+    private Outcome startPylons() {
+        if (darkforest.gameService() == null) return Outcome.skip("팀 게임 모듈이 시작되지 않음");
+        darkforest.startPylons();
+        if (!config().getBoolean("pylon.enabled", true)) return Outcome.off("pylon.yml pylon.enabled=false");
+        return Outcome.ok("파일런 " + darkforest.pylonService().all().size() + "개");
+    }
+
     private Outcome startAvatars() {
         if (darkforest.auth() == null) return Outcome.skip("디스코드 인증 모듈이 시작되지 않음");
         darkforest.startAvatars();
         if (!config().getBoolean("avatar.enabled", true)) {
-            return Outcome.off("avatar.yml avatar.enabled=false. 남은 데이터는 접속할 때 복구합니다");
+            return Outcome.off("players.yml avatar.enabled=false. 남은 데이터는 접속할 때 복구합니다");
         }
         return Outcome.ok("등록자만 생성: " + (config().getBoolean("avatar.registered-only", true) ? "예" : "아니오"));
     }
@@ -280,12 +311,12 @@ public final class DarkforestBootstrap {
         int on = 0;
         for (EnhanceEffect effect : effects) {
             if (!effect.enabled()) {
-                lines.add(label + " 비활성: " + effect.id() + " (registry.yml registry." + section + "." + effect.id() + ")");
+                lines.add(label + " 비활성: " + effect.id() + " (config.yml registry." + section + "." + effect.id() + ")");
                 continue;
             }
             on++;
             if (effect.groups().isEmpty()) {
-                lines.add(label + " 대상 없음: " + effect.id() + " (enhance/" + effect.folder() + "/" + effect.id() + ".yml 의 targets 확인)");
+                lines.add(label + " 대상 없음: " + effect.id() + " (abilities.yml 의 " + effect.folder() + "." + effect.id() + ".targets 확인)");
             }
         }
         return on + "/" + effects.size();

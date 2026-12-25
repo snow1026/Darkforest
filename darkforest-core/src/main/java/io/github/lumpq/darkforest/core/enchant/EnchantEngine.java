@@ -2,6 +2,7 @@ package io.github.lumpq.darkforest.core.enchant;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.Feedback;
+import io.github.lumpq.darkforest.core.config.Configs;
 import io.github.lumpq.darkforest.core.enchant.cost.EnchantCostConfig;
 import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.text.Names;
@@ -16,6 +17,7 @@ import io.github.lumpq.snowlib.item.SnowItem;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -32,7 +34,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * (enhance 의 EnhanceEngine 클래스와 같은 역할)
  */
 public final class EnchantEngine {
-    private static final String FILE = "enchant/enchant.yml";
+    private static final String FILE = "enchant.yml";
 
 
     /** 아이템별 상태: 슬롯 수, 굴린 횟수, 고정 목록 (키 순서 유지) */
@@ -65,22 +67,18 @@ public final class EnchantEngine {
         reload();
     }
 
-    /** enchant/enchant.yml 다시 읽기. 실패하면 예외가 나고 기존 설정이 유지됨 */
+    /** enchant.yml 다시 읽기. 실패하면 예외가 나고 기존 설정이 유지됨 */
     public void reload() {
         YamlConfiguration yaml;
         try {
-            yaml = darkforest.configs().loadFeature(FILE, Map.of(
-                    "enchant/gui.yml", List.of("gui", "lock-gui"),
-                    "enchant/feedback.yml", List.of("sounds", "effects", "messages"),
-                    "enchant/display.yml", List.of("display", "item-lore")
-            ));
+            yaml = darkforest.configs().load(FILE);
         } catch (Exception e) {
             throw new IllegalStateException("인챈트 설정 파일을 읽지 못했습니다.", e);
         }
         EnchantConfig loaded = EnchantConfig.load(plugin.getLogger(), yaml);
         darkforest.commonConfig().reload();
-        YamlConfiguration sharedCosts = darkforest.configs().load("costs.yml");
-        EnchantCostConfig c = EnchantCostConfig.load(plugin.getLogger(), Objects.requireNonNull(sharedCosts.getConfigurationSection("enchant")),
+        ConfigurationSection shared = Configs.section(darkforest.configs().load("items.yml"), "costs.enchant");
+        EnchantCostConfig c = EnchantCostConfig.load(plugin.getLogger(), Objects.requireNonNull(shared),
                 darkforest.commonConfig(), darkforest.costs(), darkforest.enhanceEngine().costs().items());
         config = loaded;
         costs = c;

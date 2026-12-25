@@ -2,7 +2,6 @@ package io.github.lumpq.darkforest.core.config;
 
 import io.github.lumpq.snowlib.config.SnowConfig;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
@@ -23,16 +22,11 @@ public final class Configs {
     private record MainFile(String path, List<String> roots) {}
 
     private static final List<MainFile> MAIN_FILES = List.of(
-            new MainFile("world.yml", List.of("world")),
-            new MainFile("registry.yml", List.of("registry")),
-            new MainFile("enhance/logging.yml", List.of("logging")),
-            new MainFile("end.yml", List.of("end-access", "end-fall", "dragon", "end-close", "end-city", "structure-loot", "messages")),
-            new MainFile("nether.yml", List.of("nether-fire", "warden-drop")),
-            new MainFile("family.yml", List.of("family")),
-            new MainFile("auth.yml", List.of("auth")),
-            new MainFile("evaluation.yml", List.of("evaluation")),
-            new MainFile("avatar.yml", List.of("avatar")),
-            new MainFile("gamerules.yml", List.of("gamerules")));
+            new MainFile("world.yml", List.of("world", "gamerules", "nether-fire", "warden-drop", "item-rules",
+                    "end-access", "end-fall", "dragon", "end-close", "end-city", "structure-loot", "end-messages")),
+            new MainFile("players.yml", List.of("auth", "evaluation", "avatar")),
+            new MainFile("team.yml", List.of("family", "game")),
+            new MainFile("pylon.yml", List.of("pylon", "pylon-menu")));
 
     private final Plugin plugin;
     private final Map<String, SnowConfig> files = new ConcurrentHashMap<>();
@@ -59,21 +53,19 @@ public final class Configs {
         return yaml;
     }
 
-    /** 여러 파일로 나뉜 기능 설정을 하나로 합침. splitFiles는 파일 경로와 가져올 최상위 키 */
-    public YamlConfiguration loadFeature(String basePath, Map<String, List<String>> splitFiles) {
-        YamlConfiguration base = load(basePath);
-        YamlConfiguration merged = new YamlConfiguration();
-        try {
-            merged.loadFromString(base.saveToString()); // 등록된 설정 원본은 바꾸지 않음
-        } catch (InvalidConfigurationException e) {
-            throw new IllegalStateException(basePath + " 을(를) 읽지 못했습니다.", e);
-        }
-        if (base.getDefaults() != null) merged.setDefaults(base.getDefaults());
-        splitFiles.forEach((path, roots) -> {
-            YamlConfiguration extra = load(path);
-            for (String root : roots) copy(extra, merged, root);
-        });
-        return merged;
+    /**
+     * 파일 안의 한 구역. 파일에 구역이 없으면 JAR의 기본 구역 전체를 사용합니다. 기본값으로만 채운 구역은 키 목록이
+     * 비어 보이기 때문에 이름을 자유롭게 정하는 구역(비용 그룹, 능력 대상 등)은 이 메서드로 읽어야 합니다.
+     *
+     * @return 어디에도 없으면 null
+     */
+    public static ConfigurationSection section(YamlConfiguration yaml, String path) {
+        return yaml.isSet(path) || yaml.getDefaults() == null ? yaml.getConfigurationSection(path) : yaml.getDefaults().getConfigurationSection(path);
+    }
+
+    /** 예전처럼 여러 파일로 나뉜 설정이 있으면 묶음 파일로 옮김. 파일을 읽기 전에 한 번 호출 */
+    public void migrate() throws IOException {
+        new LegacyConfigs(plugin.getDataFolder().toPath(), plugin::getResource, plugin.getLogger()).migrate();
     }
 
     /** 기능별 파일의 내용을 플러그인의 config.yml 메모리 사본에 합침. 파일은 바꾸지 않음 */

@@ -1,7 +1,19 @@
+# 아이템과 비용 설정. 순서: 커스텀 아이템 → 장비 그룹 → 비용. 바꾼 뒤 /darkforest reload item
+# 지급: /darkforest item give <플레이어|@a> <아이템> [수량]
+
 # 모든 기능에서 공유하는 사용자 정의 아이템
 # 이미 지급한 아이템의 id, custom-model-data, item-model, match 는 바꾸지 않는 것을 권장합니다.
 # texture 는 SnowLibrary 서버 리소스팩의 텍스처이며, 팩을 사용하지 않으면 material 모양으로 표시됩니다.
 # 직접 만든 텍스처는 plugins/Darkforest/pack/items 에 넣고 texture: <파일 이름> 으로 지정하세요.
+#
+# 추가로 쓸 수 있는 항목. 새로 만드는 아이템에만 적용됩니다.
+#   item-model, custom-model-data-strings   모델을 직접 지정
+#   enchants: { unbreaking: 3 }             붙어 있을 인챈트와 레벨
+#   unbreakable: true                       내구도가 닳지 않음
+#   max-stack-size: 16                      한 칸에 겹치는 개수 (1~99)
+#   rarity: EPIC                            COMMON, UNCOMMON, RARE, EPIC
+#   hide-details: true                      인챈트, 속성 같은 기본 설명 숨김
+#   match                                   같은 아이템인지 판단할 항목: material, custom-model-data, item-model, marker, name, pdc
 custom:
   enchant-dust:
     material: GLOWSTONE_DUST
@@ -30,8 +42,17 @@ custom:
     glow: false
     match: [material, custom-model-data]
     texture: item/protect_stone
+  # 파일런 규칙(pylon.yml)이 적용되는 신호기. 제작한 신호기도 같은 아이템이 됩니다.
+  pylon:
+    material: BEACON
+    name: "<#7fe0c8>파일런"
+    lore:
+      - "<gray>해수면 높이 이하에 설치하고 아래에 철 블록 9개를 놓으면"
+      - "<gray>가문의 보호 구역이 생깁니다."
+    glow: false
+    match: [marker]
 
-# 강화 가능한 장비 그룹. 효과 YAML과 costs.yml 의 그룹별 비용에서 참조합니다.
+# 강화 가능한 장비 그룹. abilities.yml과 아래 costs 의 그룹별 비용에서 참조합니다.
 groups:
   sword:          { match: ["*_SWORD"] }
   spear:          { match: ["*_SPEAR"] }
@@ -51,3 +72,66 @@ groups:
   nautilus-armor: { match: ["*_NAUTILUS_ARMOR"] }
   elytra:
     match: [ELYTRA]
+
+# 강화와 랜덤 인챈트의 비용
+# 비용 종류: item | exp-level | exp-points | food | health | money(Vault) | 다른 플러그인이 등록한 종류
+# item 비용에는 위의 custom 에 정의한 ID를 씁니다.
+costs:
+  display:
+    header: "<gray>필요 비용:"
+    format: "<gray>- <name> <white><amount><unit> <status>"
+    free: ""
+    status-ok: "<green>✔"
+    status-no: "<red>✘"
+
+  enhance:
+    enabled: true
+    refund:
+      success: 0
+      fail: 0
+      down: 0
+      destroy: 0
+    lines:
+      free: ""
+      protection: "<aqua>보호: <name> <white>x<amount> <gray>(보유 <have>) <dark_gray>- <protects> 방지"
+      protect-names:
+        destroy: "파괴"
+        down: "하락"
+    protections:
+      destroy-guard:
+        enabled: false
+        item: protect-stone
+        amount: 1
+        protects: [destroy, down]
+        levels: "6-10"
+        groups: []
+    costs:
+      default:
+        "1-10": { type: item, item: enhance-stone, amount: 1 }
+      groups: {}
+
+  enchant:
+    roll:
+      costs:
+        - { type: item, item: enchant-dust, amount: 1 }
+      scaling:
+        mode: add
+        variable: locks
+        step: 1
+    lock:
+      costs:
+        - { type: item, item: enchant_dust, amount: 1 }
+      scaling:
+        mode: multiply
+        variable: locks
+        factor: 2
+        round: ceil
+        min: 0
+        max: 0
+    unlock:
+      costs:
+        - { type: exp-level, amount: 10 }
+      scaling:
+        mode: none
+    lines:
+      free: "<gray>필요 비용: <green>무료"

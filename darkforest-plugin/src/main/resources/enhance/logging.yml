@@ -1,5 +1,0 @@
-# 강화 결과 기록 설정
-logging:
-  enhance-results: false
-  max-size-mb: 10
-  max-files: 5

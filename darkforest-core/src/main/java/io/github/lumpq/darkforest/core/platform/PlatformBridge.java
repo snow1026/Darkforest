@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.platform;
 
+import org.bukkit.World;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
@@ -63,6 +64,9 @@ public interface PlatformBridge {
     // ---- 서버 구조 ----
     /** 서버를 껐다 켜면 사라지는 속성 변경. 지원하지 않는 플랫폼에서는 저장되므로 다시 만날 때 정리해야 함 */
     void addTransient(AttributeInstance instance, AttributeModifier modifier);
+
+    /** 청크를 불러온 뒤 완료. Spigot은 메인 스레드에서 바로 불러옴 */
+    CompletableFuture<Void> loadChunk(World world, int x, int z);
 
     /** 실행 중에 월드를 새로 만들 수 있는지. Folia는 불가능 */
     default boolean canCreateWorlds() { return true; }

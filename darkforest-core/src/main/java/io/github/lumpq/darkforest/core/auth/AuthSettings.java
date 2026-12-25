@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * auth.yml 의 auth 구역을 읽어둔 스냅샷.
+ * players.yml 의 auth 구역을 읽어둔 스냅샷.
  * 디스코드/비동기 스레드에서도 안전하게 읽을 수 있도록 리로드 때마다 새로 만듭니다.
  */
 public record AuthSettings(

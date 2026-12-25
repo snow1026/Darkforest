@@ -1,10 +1,10 @@
 package io.github.lumpq.darkforest.core.family;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
-import io.github.lumpq.darkforest.core.auth.AuthUser;
 import io.github.lumpq.darkforest.family.Family;
 import io.github.lumpq.darkforest.family.FamilyApi;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -40,9 +40,15 @@ public final class FamilyApiImpl implements FamilyApi {
     @Override
     public Optional<Family> of(OfflinePlayer player) {
         if (!isEnabled()) return Optional.empty();
-        AuthUser user = darkforest.auth().store().byUuid(player.getUniqueId());
-        return user == null ? Optional.empty()
-                : Optional.ofNullable(darkforest.familyService().store().containing(user.userName())).map(FamilyApiImpl::view);
+        return Optional.ofNullable(darkforest.familyService().familyOf(player.getUniqueId())).map(FamilyApiImpl::view);
+    }
+
+    @Override public boolean isLeader(OfflinePlayer player) { return isEnabled() && darkforest.familyService().isLeader(player.getUniqueId()); }
+
+    @Override
+    public Collection<Player> online(String family) {
+        FamilyData data = isEnabled() ? darkforest.familyService().store().byName(family) : null;
+        return data == null ? List.of() : List.copyOf(darkforest.familyService().online(data));
     }
 
     static Family view(FamilyData data) {

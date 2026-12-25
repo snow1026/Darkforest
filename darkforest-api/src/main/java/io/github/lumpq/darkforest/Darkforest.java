@@ -6,7 +6,9 @@ import io.github.lumpq.darkforest.enchant.EnchantApi;
 import io.github.lumpq.darkforest.end.EndApi;
 import io.github.lumpq.darkforest.enhance.EnhanceApi;
 import io.github.lumpq.darkforest.family.FamilyApi;
+import io.github.lumpq.darkforest.game.GameApi;
 import io.github.lumpq.darkforest.item.ItemApi;
+import io.github.lumpq.darkforest.pylon.PylonApi;
 
 import java.util.Optional;
 
@@ -96,4 +98,18 @@ public interface Darkforest {
      * @return 엔드 API
      */
     EndApi end();
+
+    /**
+     * 팀 게임 서비스를 반환합니다.
+     *
+     * @return 게임 API
+     */
+    GameApi game();
+
+    /**
+     * 파일런과 보호 구역 서비스를 반환합니다.
+     *
+     * @return 파일런 API
+     */
+    PylonApi pylons();
 }

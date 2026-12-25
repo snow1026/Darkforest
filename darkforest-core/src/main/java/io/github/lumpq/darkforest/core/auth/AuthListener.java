@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.core.auth;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
-import io.github.lumpq.darkforest.core.family.FamilyService;
+import io.github.lumpq.darkforest.core.family.Identity;
 import io.github.lumpq.darkforest.core.text.Mini;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -47,13 +47,6 @@ public final class AuthListener implements Listener {
         }
 
         AuthUser user = auth.store().byUuid(event.getUniqueId());
-        FamilyService families = darkforest.familyService();
-        if (families != null && families.requiresMembership()
-                && (user == null || families.store().containing(user.userName()) == null)) {
-            darkforest.platform().disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_WHITELIST,
-                    Mini.escape("가문에 가입된 사용자만 접속할 수 있습니다."));
-            return;
-        }
         if (user == null) return;
 
         // 마인크래프트 닉네임을 바꾼 경우 저장 정보 갱신
@@ -83,6 +76,6 @@ public final class AuthListener implements Listener {
             darkforest.platform().listName(player, name);
             darkforest.platform().joinMessage(event, name + Mini.escape(" joined the game"));
         }
-        if (darkforest.familyService() != null) darkforest.familyService().applyLeaderSkin(player, user);
+        if (darkforest.familyService() != null) darkforest.familyService().applyLeaderSkin(player, new Identity(user.uniqueId(), user.userName(), user.minecraftName()));
     }
 }

@@ -750,7 +750,7 @@ public final class AvatarManager {
     }
 
     /** 우리가 관리 중인 아바타/히트박스면 주인 UUID, 아니면 null */
-    UUID ownerOf(Entity entity) {
+    public UUID ownerOf(Entity entity) {
         String value = entity.getPersistentDataContainer().get(ownerKey, PersistentDataType.STRING);
         if (value == null) return null;
         UUID owner = UUID.fromString(value);

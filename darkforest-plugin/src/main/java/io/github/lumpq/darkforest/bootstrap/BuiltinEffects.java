@@ -10,14 +10,14 @@ import io.github.lumpq.darkforest.cost.CostRegistry;
 import io.github.lumpq.darkforest.enhance.EnhanceApi;
 import org.bukkit.plugin.Plugin;
 
-/** 내장 비용 종류, 능력치, 특수 능력을 등록합니다. 사용 여부는 registry.yml 에서 설정합니다. */
+/** 내장 비용 종류, 능력치, 특수 능력을 등록합니다. 사용 여부는 config.yml 에서 설정합니다. */
 final class BuiltinEffects {
     private BuiltinEffects() {}
 
     static void register(DarkforestImpl darkforest) {
         Plugin plugin = darkforest.plugin();
 
-        // 세부 설정은 costs.yml
+        // 세부 설정은 items.yml
         CostRegistry costs = darkforest.costs();
         costs.register(new ItemCostType(plugin));
         costs.register(new ExpCostType(plugin, ExpCostType.Unit.LEVEL));

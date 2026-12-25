@@ -38,6 +38,18 @@ public record AuthUser(
         return UUID.fromString(uuid);
     }
 
+    /**
+     * 받은 평가의 평균 별점입니다.
+     *
+     * @param latest 가장 최근 평가만 사용. false면 모든 평가의 평균
+     */
+    public OptionalDouble averageRating(boolean latest) {
+        String session = !latest ? null : evaluations.stream().filter(rating -> rating.updatedAt() != null)
+                .max(Comparator.comparing(EvaluationRating::updatedAt)).map(EvaluationRating::sessionId).orElse(null);
+        return evaluationAverages.entrySet().stream().filter(entry -> session == null || entry.getKey().equals(session))
+                .flatMap(entry -> entry.getValue().values().stream()).mapToDouble(Double::doubleValue).average();
+    }
+
     public AuthUser withMinecraftName(String name) {
         return new AuthUser(uuid, name, userName, discordId, discordName, previousNickname, registeredAt, registeredBy,
                 evaluations, evaluationAverages);

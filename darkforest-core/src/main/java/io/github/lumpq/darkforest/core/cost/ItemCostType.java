@@ -10,7 +10,7 @@ import org.bukkit.plugin.Plugin;
 
 /**
  * type: item
- * item: <costs.yml items 의 id>   또는   material / custom-model-data / item-model / name / pdc ... 를 직접 적음
+ * item: <items.yml items 의 id>   또는   material / custom-model-data / item-model / name / pdc ... 를 직접 적음
  * amount: 개수
  * 강화 중인 아이템 자신은 비용으로 소모되지 않고, 장착 중인 장비와 보조 손은 제외됩니다.
  */

@@ -8,7 +8,7 @@ import java.util.Set;
 
 /** 등록된 {@link EnhanceEffect}에 서버 설정을 적용한 상태입니다. {@link EnhanceApi#state(EnhanceEffect)}로 조회합니다. */
 public interface EffectState {
-    /** @return {@code registry.yml}에서 켜져 있으면 {@code true} */
+    /** @return {@code config.yml}에서 켜져 있으면 {@code true} */
     boolean enabled();
 
     /** @return 설정된 강화 그룹 이름 */

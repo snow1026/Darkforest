@@ -40,8 +40,6 @@ public final class EnchantCommand {
                 .keySet().stream().map(enchant::keyOf).toList());
 
         root.sub("enchant", node -> node.description("랜덤 인챈트")
-                .sub("open", sub -> sub.description("랜덤 인챈트 창 열기").permission("darkforest.use").playerOnly()
-                        .executes(ctx -> darkforest.enchant().open(ctx.player())))
                 .sub("info", sub -> sub.description("손에 든 아이템의 슬롯과 고정 정보").playerOnly().executes(ctx -> info(ctx.player())))
                 .sub("roll", sub -> admin(sub, "비용 없이 굴리기").executes(ctx -> {
                     ItemStack hand = held(ctx.player());

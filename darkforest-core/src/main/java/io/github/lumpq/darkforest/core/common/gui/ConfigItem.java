@@ -47,7 +47,9 @@ public record ConfigItem(Material material, String name, List<String> lore, bool
     public SnowItem build(Var vars, Map<String, List<String>> blocks, Set<String> tokens, boolean textured) {
         SnowItem item = SnowItem.of(material);
         if (name != null) item.name(Mini.mm(name, vars));
-        if (!lore.isEmpty()) item.lore(expand(lore, vars, blocks, tokens).toArray(String[]::new));
+        List<String> lines = expand(lore, vars, blocks, tokens);
+        while (!lines.isEmpty() && lines.getFirst().isBlank()) lines.removeFirst(); // 토큰에 내용이 없어 맨 위에 남은 빈 줄
+        if (!lines.isEmpty()) item.lore(lines.toArray(String[]::new));
         if (hideTooltip) item.hideTooltip();
         if (textured && texture != null) item.texture(ItemTexture.fromId(texture));
         return item;

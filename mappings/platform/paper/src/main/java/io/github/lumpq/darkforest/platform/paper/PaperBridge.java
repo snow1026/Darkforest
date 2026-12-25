@@ -9,6 +9,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
@@ -140,5 +141,10 @@ public class PaperBridge implements PlatformBridge {
     @Override
     public void addTransient(AttributeInstance instance, AttributeModifier modifier) {
         instance.addTransientModifier(modifier);
+    }
+
+    @Override
+    public CompletableFuture<Void> loadChunk(World world, int x, int z) {
+        return world.getChunkAtAsync(x, z).thenApply(chunk -> null);
     }
 }

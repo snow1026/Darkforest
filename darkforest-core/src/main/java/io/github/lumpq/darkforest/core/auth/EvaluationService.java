@@ -193,7 +193,7 @@ public final class EvaluationService {
                 ? null : guild.getTextChannelById(evaluation.resultChannelId());
         if (resultChannel == null) {
             starting.set(false);
-            return CompletableFuture.completedFuture("evaluation.yml의 evaluation.discord.result-channel-id 에 결과를 보낼 텍스트 채널 ID를 설정하세요.");
+            return CompletableFuture.completedFuture("players.yml의 evaluation.discord.result-channel-id 에 결과를 보낼 텍스트 채널 ID를 설정하세요.");
         }
 
         List<AuthUser> registered = auth.store().all();

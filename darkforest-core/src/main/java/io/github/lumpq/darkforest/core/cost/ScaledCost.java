@@ -10,7 +10,7 @@ import java.util.logging.Logger;
 
 /**
  * "상황에 따라 변하는 비용". 비용 항목의 amount 가 숫자 또는 수식이고, scaling 으로 증가 규칙을 줄 수 있습니다.
- * 항목 종류(type)는 costs.yml 과 같은 CostType 을 그대로 사용하므로
+ * 항목 종류(type)는 items.yml 과 같은 CostType 을 그대로 사용하므로
  * item / exp-level / exp-points / food / health / money / 외부 플러그인 비용을 모두 쓸 수 있습니다.
  *
  * <pre>

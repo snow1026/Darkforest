@@ -3,7 +3,7 @@ package io.github.lumpq.darkforest.end;
 import java.time.Instant;
 import java.util.Optional;
 
-/** {@code end.yml}의 엔드 개방 일정과 드래곤 처치 후 폐쇄를 조회하고 제어하는 서비스입니다. */
+/** {@code world.yml}의 엔드 개방 일정과 드래곤 처치 후 폐쇄를 조회하고 제어하는 서비스입니다. */
 @SuppressWarnings("unused")
 public interface EndApi {
     /**

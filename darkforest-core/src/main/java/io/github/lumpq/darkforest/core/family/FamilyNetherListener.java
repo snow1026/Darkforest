@@ -1,7 +1,6 @@
 package io.github.lumpq.darkforest.core.family;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
-import io.github.lumpq.darkforest.core.auth.AuthUser;
 import io.github.lumpq.darkforest.core.game.world.WorldSettings;
 import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.util.TextUtil;
@@ -72,9 +71,7 @@ public final class FamilyNetherListener implements Listener {
     }
 
     private FamilyData family(Player player) {
-        if (darkforest.auth() == null) return null;
-        AuthUser user = darkforest.auth().store().byUuid(player.getUniqueId());
-        return user == null || darkforest.familyService() == null ? null : darkforest.familyService().store().containing(user.userName());
+        return darkforest.familyService() == null ? null : darkforest.familyService().familyOf(player.getUniqueId());
     }
 
     private World familyNether(FamilyData family) {

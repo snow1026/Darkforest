@@ -90,6 +90,11 @@ public final class AuthService {
         if (currentBot != null) currentBot.syncFamily(family, joinedUserName);
     }
 
+    public void sendFamilyDiscord(FamilyData family, String message) {
+        DiscordBot currentBot = bot;
+        if (currentBot != null) currentBot.sendFamily(family, message);
+    }
+
     public void removeFamilyDiscord(FamilyData family) {
         DiscordBot currentBot = bot;
         if (currentBot != null) currentBot.removeFamily(family);
@@ -97,7 +102,7 @@ public final class AuthService {
 
     public String displayName(AuthUser user) {
         FamilyService families = darkforest.familyService();
-        return families == null ? Mini.escape(user.userName()) : families.displayName(user);
+        return families == null ? Mini.escape(user.userName()) : families.displayName(user.userName());
     }
 
     // ------------------------------------------------------------ 시작 / 리로드 / 종료

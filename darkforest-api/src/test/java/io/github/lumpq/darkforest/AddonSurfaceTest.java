@@ -71,6 +71,8 @@ class AddonSurfaceTest {
             @Override public FamilyApi families() { return null; }
             @Override public AvatarApi avatars() { return null; }
             @Override public EndApi end() { return null; }
+            @Override public io.github.lumpq.darkforest.game.GameApi game() { return null; }
+            @Override public io.github.lumpq.darkforest.pylon.PylonApi pylons() { return null; }
         };
         DarkforestProvider.set(service);
         assertSame(service, Darkforest.get());

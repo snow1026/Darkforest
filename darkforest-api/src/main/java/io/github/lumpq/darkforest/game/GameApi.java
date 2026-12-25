@@ -1,0 +1,65 @@
+package io.github.lumpq.darkforest.game;
+
+import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
+
+import java.time.Duration;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+/** {@code /darkforest start}로 시작하는 팀 게임을 조회하고 진행하는 서비스입니다. */
+@SuppressWarnings("unused")
+public interface GameApi {
+    /**
+     * 팀 게임이 진행 중인지 확인합니다.
+     *
+     * @return 진행 중이면 {@code true}
+     */
+    boolean isRunning();
+
+    /**
+     * 가문이 산개된 위치를 반환합니다. 구성원은 이 위치에서 부활합니다.
+     *
+     * @param family 가문 이름
+     * @return 시작 위치. 정해지지 않았거나 월드가 없으면 빈 값
+     */
+    Optional<Location> spawn(String family);
+
+    /**
+     * 사망으로 접속할 수 없는 남은 시간을 반환합니다.
+     *
+     * @param player 확인할 플레이어
+     * @return 남은 시간. 제한이 없으면 {@link Duration#ZERO}
+     */
+    Duration deathBan(OfflinePlayer player);
+
+    /**
+     * 사망으로 인한 접속 제한을 비용 없이 바로 풉니다. 죽은 횟수는 유지됩니다.
+     *
+     * @param player 부활시킬 플레이어
+     * @return 제한을 풀었으면 {@code true}. 제한 중이 아니면 {@code false}
+     */
+    boolean revive(OfflinePlayer player);
+
+    /**
+     * 팀 게임을 시작하고 가문을 산개합니다. {@code /darkforest start}와 같습니다.
+     *
+     * @return 산개 위치를 모두 찾은 뒤 완료되는 결과. 시작했으면 {@code true}, 이미 진행 중이거나 조건이 맞지 않으면 {@code false}
+     */
+    CompletableFuture<Boolean> start();
+
+    /**
+     * 진행 중인 팀 게임을 끝냅니다. {@code /darkforest stop}과 같습니다.
+     *
+     * @return 끝냈으면 {@code true}. 진행 중이 아니면 {@code false}
+     */
+    boolean stop();
+
+    /**
+     * 이번 게임에서 플레이어가 죽은 횟수를 반환합니다. 접속 제한이 적용된 죽음만 셉니다.
+     *
+     * @param player 확인할 플레이어
+     * @return 죽은 횟수
+     */
+    int deaths(OfflinePlayer player);
+}

@@ -1,10 +1,13 @@
 package io.github.lumpq.darkforest.platform.spigot;
 
+import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.platform.ItemStreams;
+import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.platform.PlatformBridge;
 import io.github.lumpq.darkforest.core.platform.Skin;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
@@ -131,5 +134,19 @@ public final class SpigotBridge implements PlatformBridge {
     @Override
     public void addTransient(AttributeInstance instance, AttributeModifier modifier) {
         instance.addModifier(modifier); // 저장되는 수정자. 접속하거나 탈것에 탈 때 StatTicker가 남은 값을 정리함
+    }
+
+    @Override
+    public CompletableFuture<Void> loadChunk(World world, int x, int z) {
+        CompletableFuture<Void> loaded = new CompletableFuture<>();
+        Scheduler.runGlobal(DarkforestImpl.get().plugin(), () -> {
+            try {
+                world.getChunkAt(x, z).load(true);
+                loaded.complete(null);
+            } catch (RuntimeException e) {
+                loaded.completeExceptionally(e);
+            }
+        });
+        return loaded;
     }
 }

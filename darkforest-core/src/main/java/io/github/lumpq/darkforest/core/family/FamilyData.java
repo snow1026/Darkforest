@@ -11,7 +11,8 @@ public record FamilyData(
         int maxMembers,
         String discordCategoryId,
         String discordTextChannelId,
-        String discordVoiceChannelId
+        String discordVoiceChannelId,
+        FamilySpawn spawn
 ) {
     public FamilyData {
         leader = leader == null || leader.isBlank() ? null : leader;
@@ -25,7 +26,7 @@ public record FamilyData(
 
     public FamilyData(String familyName, String leader, List<String> members, String prefix,
                       String description, int maxMembers) {
-        this(familyName, leader, members, prefix, description, maxMembers, "", "", "");
+        this(familyName, leader, members, prefix, description, maxMembers, "", "", "", null);
     }
 
     public int participantCount() {
@@ -60,12 +61,30 @@ public record FamilyData(
 
     public FamilyData withDiscordChannels(String categoryId, String textChannelId, String voiceChannelId) {
         return new FamilyData(familyName, leader, members, prefix, description, maxMembers,
-                categoryId, textChannelId, voiceChannelId);
+                categoryId, textChannelId, voiceChannelId, spawn);
+    }
+
+    public FamilyData withSpawn(FamilySpawn nextSpawn) {
+        return new FamilyData(familyName, leader, members, prefix, description, maxMembers,
+                discordCategoryId, discordTextChannelId, discordVoiceChannelId, nextSpawn);
+    }
+
+    public boolean isLeader(String userName) {
+        return leader != null && leader.equalsIgnoreCase(userName);
+    }
+
+    /** 리더가 있으면 맨 앞 */
+    public List<String> participants() {
+        if (leader == null) return members;
+        List<String> all = new java.util.ArrayList<>(members.size() + 1);
+        all.add(leader);
+        all.addAll(members);
+        return all;
     }
 
     private FamilyData copy(String nextLeader, List<String> nextMembers, String nextPrefix,
                             String nextDescription, int nextMaxMembers) {
         return new FamilyData(familyName, nextLeader, nextMembers, nextPrefix, nextDescription, nextMaxMembers,
-                discordCategoryId, discordTextChannelId, discordVoiceChannelId);
+                discordCategoryId, discordTextChannelId, discordVoiceChannelId, spawn);
     }
 }

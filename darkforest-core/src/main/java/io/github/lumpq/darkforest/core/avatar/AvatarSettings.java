@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** avatar.yml 의 avatar 구역 */
+/** players.yml 의 avatar 구역 */
 public record AvatarSettings(
         boolean enabled, boolean registeredOnly, Set<String> skipGamemodes,
         Pose pose, boolean immovable, boolean gravity, boolean showName,

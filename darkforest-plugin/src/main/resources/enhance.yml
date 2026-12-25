@@ -1,0 +1,234 @@
+# 강화 설정. 바꾼 뒤 /darkforest reload enhance
+# 순서: 단계와 확률 → 단계 이름·lore·미리보기 → 강화 창 → 소리·파티클·메시지
+#
+# 강화할 수 있는 장비와 비용은 items.yml, 단계별 능력치와 특수 능력은 abilities.yml 에서 설정합니다.
+# 모든 문구는 MiniMessage 형식입니다.
+
+# ============================== 단계와 확률 ==============================
+max-level: 10
+chance-mode: on-fail
+chances:
+  "1":  { success: 100, down: 0, destroy: 0 }
+  "2":  { success: 90, down: 0, destroy: 0 }
+  "3":  { success: 80, down: 0, destroy: 0 }
+  "4":  { success: 70, down: 0, destroy: 0 }
+  "5":  { success: 60, down: 0, destroy: 0 }
+  "6":  { success: 50, down: 0, destroy: 10 }
+  "7":  { success: 50, down: 100, destroy: 20 }
+  "8":  { success: 50, down: 100, destroy: 40 }
+  "9":  { success: 50, down: 100, destroy: 60 }
+  "10": { success: 50, down: 100, destroy: 100 }
+stats:
+  tick-interval: 20
+restrictions:
+  worlds:
+    mode: all
+    list: []
+legendary:
+  broadcast:
+    enabled: true
+    text: "<gold>전설의 <item>이(가) 탄생했습니다."
+    sound: { sound: "ui.toast.challenge_complete", volume: 1.0, pitch: 1.0 }
+  lightning: false
+  rename:
+    enabled: false
+    text: "<yellow><player>의 <item>"
+
+# ============================== 단계 이름과 능력치 표시 ==============================
+display:
+  mode: star
+  position: top
+  star:
+    filled: "<yellow>★</yellow>"
+    empty: "<dark_gray>☆</dark_gray>"
+    show-empty: true
+  number:
+    format: "<gold>+<level>강</gold>"
+lore:
+  enabled: true
+  position: top
+  refresh-on-gui-open: true
+  refresh-on-join: false
+  layout: [level, stats, skills]
+  separator: ""
+  stats:
+    enabled: true
+    mode: minecraft
+    header: ""
+    line: "<namecolor><name></namecolor> <valuecolor><value><unit></valuecolor>"
+    name-color: gray
+    value-color: green
+    locked-line: "<dark_gray><name>"
+    show-locked: false
+    show-zero: false
+    order: [damage-boost, attack-speed, projectile-count, mining-efficiency, max-health, armor, move-speed]
+    minecraft:
+      include-enchantments: true
+      hide-vanilla-tooltip: true
+      extra-lines: true
+      blank-line: true
+      header-color: gray
+      base-color: dark_green
+      plus-color: blue
+      minus-color: red
+      bonus-damage-groups: [mace, spear, axe]
+      bonus-damage-line: "<blue>추가 피해 +<value><unit>"
+  skills:
+    enabled: true
+    header: ""
+    line: "<namecolor><name></namecolor>"
+    color: blue
+    locked-line: "<dark_gray><name>"
+    show-locked: false
+    show-description: false
+    locked-show-description: false
+    description-line: "<dark_gray>  <desc>"
+    order: []
+preview:
+  chances:
+    hide-zero: true
+    success: "<green>성공: <success>%"
+    fail: "<gray>실패(유지): <fail>%"
+    down: "<gold>하락: <down>%"
+    destroy: "<red>파괴: <destroy>%"
+    down-guaranteed: "<gold>※ 실패하면 단계가 하락합니다"
+    destroy-guaranteed: "<red>※ 실패하면 아이템이 파괴됩니다"
+  stats:
+    line: "<namecolor><name></namecolor> <valuecolor><cur><unit></valuecolor> <dark_gray>→ <valuecolor><next><unit></valuecolor>"
+    show-unchanged: false
+  skills:
+    enabled: true
+    line: "<namecolor><name></namecolor> <gray>(해금)"
+    show-active: false
+    active-line: "<namecolor><name></namecolor>"
+    show-description: false
+
+# ============================== 강화 창 ==============================
+# 슬롯 번호는 왼쪽 위가 0이고 오른쪽으로 갈수록 1씩, 아래로 내려갈수록 9씩 커집니다.
+# texture: 리소스팩을 적용한 플레이어에게 보이는 텍스처. 적용하지 않은 플레이어에게는 material 이 보입니다.
+gui:
+  title: "<#9fe8d0>장비 강화"
+  rows: 5
+  open-on-anvil: true
+  permission: ""
+  click-cooldown-ticks: 4
+  target-slot: 13
+  target-click-enhance: false     # true: 가운데 장비를 클릭해도 강화
+  design:
+    enable: true
+    name: gui/enhance             # 배경 텍스처
+    rows: 5                       # 배경이 그려진 줄 수. gui.rows 와 다르면 배경을 사용하지 않음
+    show-title: true
+  filler:                         # 배경을 사용하지 못할 때만 빈칸을 채움
+    enabled: true
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    hide-tooltip: true
+  target-empty:
+    material: LIGHT_GRAY_STAINED_GLASS_PANE
+    texture: item/slot_hint
+    name: "<gray>인벤토리에서 강화할 장비를 선택하세요"
+    hide-tooltip: false
+  target-info:
+    enabled: true
+    position: bottom
+    separator: " "
+    lines: ["<yellow>강화 <level>강 → <next>강", "<stats>", "<skills>"]
+    max-lines: ["<yellow>최대 강화 상태입니다."]
+  info:
+    enabled: true
+    slot: 8
+    click-enhance: false
+    empty:
+      material: PAPER
+      texture: item/button_info
+      name: "<#9fe8d0>강화 안내"
+      lore:
+        - "<gray>1. 아래 인벤토리에서 장비를 클릭합니다."
+        - "<gray>2. 확률과 비용을 확인합니다."
+        - "<gray>3. 망치 버튼을 눌러 강화합니다."
+    ready:
+      material: PAPER
+      texture: item/button_info
+      name: "<#9fe8d0>+<level> → +<next> 강화 확률"
+      lore: ["<chances>", "<protections>"]
+    max:
+      material: PAPER
+      texture: item/button_info
+      name: "<yellow>최대 강화 (+<max>)"
+      lore: []
+  anvil:                          # 강화 버튼
+    enabled: true
+    slot: 31
+    click-enhance: true
+    empty:
+      material: ANVIL
+      texture: item/button_enhance_off
+      name: "<gray>장비를 먼저 선택하세요"
+      lore: []
+    ready:
+      material: ANVIL
+      texture: item/button_enhance
+      name: "<yellow>강화하기 <gray>(+<level> → +<next>)"
+      # <item>: 선택한 장비에 적힌 강화 단계와 능력치를 그대로 보여 줌
+      lore: ["<item>", "", "<chances>", "<costs>", "<protections>", "<dark_gray>클릭하면 강화합니다"]
+    max:
+      material: NETHER_STAR
+      texture: item/button_max
+      name: "<yellow>최대 강화 (+<max>)"
+      lore: ["<item>"]
+
+# ============================== 소리·파티클·메시지 ==============================
+# 파티클 전체 on/off 는 config.yml 의 feedback.effects 에서 설정합니다.
+effects:
+  success:   { particle: "happy_villager", count: 12, spread: 0.4, speed: 0.0 }
+  fail:      { particle: "", count: 8, spread: 0.3, speed: 0.0 }
+  down:      { particle: "", count: 8, spread: 0.3, speed: 0.0 }
+  destroy:   { particle: "large_smoke", count: 12, spread: 0.4, speed: 0.01 }
+  protect:   { particle: "", count: 12, spread: 0.4, speed: 0.0 }
+  legendary: { particle: "totem_of_undying", count: 40, spread: 0.6, speed: 0.3 }
+sounds:
+  invalid: { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+  success: { sound: "block.smithing_table.use", volume: 1.0, pitch: 1.2 }
+  fail:    { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+  down:    { sound: "block.beacon.activate", volume: 1.0, pitch: 1.5 }
+  destroy: { sound: "entity.item.break", volume: 1.0, pitch: 1.0 }
+  max:     { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+  no-cost: { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+  protect: { sound: "item.totem.use", volume: 0.6, pitch: 1.4 }
+messages:
+  success:
+    chat: "<green>강화 성공! <white><item> <gray>+<prev> → <yellow>+<level>"
+    actionbar: ""
+    title: ""
+    subtitle: ""
+    broadcast: ""
+    broadcast-min-level: 0
+  fail:
+    chat: "<gray>강화 실패... <white>+<level>"
+  down:
+    chat: "<gold>강화 실패! 단계가 하락했습니다. <gray>+<prev> → <white>+<level>"
+  destroy:
+    chat: "<red>강화 실패! <white><item><red>이(가) 파괴되었습니다."
+    broadcast: "<gray>누군가의 '<item><gray>'이(가) 연기가 되어 사라졌습니다."
+    broadcast-min-level: 7
+  down-guaranteed:
+    chat: "<gold>강화 실패! 이 구간은 실패하면 단계가 하락합니다. <gray>+<prev> → <white>+<level>"
+  destroy-guaranteed:
+    chat: "<red>강화 실패! 이 구간은 실패하면 파괴됩니다. <white><item><red>이(가) 파괴되었습니다."
+  protected:
+    chat: "<aqua><protection><gray>이(가) 사용되어 <white><blocked><gray>을(를) 막았습니다. <dark_gray>(단계 유지 +<level>)"
+  max-level:
+    chat: "<yellow>이미 최대 강화입니다."
+  not-enhanceable:
+    chat: "<red>강화할 수 없는 아이템입니다."
+  source-missing:
+    chat: "<red>원본 아이템을 찾을 수 없습니다."
+  not-enough-cost:
+    chat: "<red>강화 비용이 부족합니다. <gray>(필요: <missing>)"
+  cost-failed:
+    chat: "<red>강화 비용을 지불하지 못했습니다."
+  gui-denied:
+    chat: "<red>이 곳에서는 강화 창을 사용할 수 없습니다."
+  disabled:
+    chat: "<red>강화 시스템이 비활성화되어 있습니다."

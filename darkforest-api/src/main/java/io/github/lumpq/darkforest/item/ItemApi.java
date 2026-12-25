@@ -48,11 +48,12 @@ public interface ItemApi {
 
     /**
      * 아이템을 지급합니다. 인벤토리에 들어가지 않는 아이템은 플레이어 위치에 떨어뜨립니다.
+     * 파일런 선물보관함에 모으도록 설정한 아이템은 가문의 보관함으로 들어갑니다. {@link io.github.lumpq.darkforest.item.event.ItemGiveEvent}가 먼저 발생합니다.
      *
      * @param player 받을 플레이어
      * @param id 아이템 ID
      * @param amount 개수
-     * @return 지급했으면 {@code true}. 정의되지 않은 ID면 {@code false}
+     * @return 지급했으면 {@code true}. 정의되지 않은 ID거나 이벤트가 취소되면 {@code false}
      */
     boolean give(Player player, String id, int amount);
 
@@ -64,4 +65,14 @@ public interface ItemApi {
      * @return 개수. 정의되지 않은 ID면 0
      */
     int count(Player player, String id);
+
+    /**
+     * 플레이어의 인벤토리에서 커스텀 아이템을 가져갑니다. 모자라면 아무것도 가져가지 않습니다.
+     *
+     * @param player 대상 플레이어
+     * @param id 아이템 ID
+     * @param amount 개수. 1 이상
+     * @return 모두 가져갔으면 {@code true}
+     */
+    boolean take(Player player, String id, int amount);
 }

@@ -4,6 +4,8 @@ import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.cost.CustomItems;
 import io.github.lumpq.darkforest.cost.CostItems;
 import io.github.lumpq.darkforest.item.ItemApi;
+import io.github.lumpq.darkforest.item.event.ItemGiveEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -38,14 +40,29 @@ public final class ItemApiImpl implements ItemApi {
     @Override
     public boolean give(Player player, String id, int amount) {
         CostItems.Def definition = items().get(id);
-        if (definition == null) return false;
-        items().give(player, definition, amount);
+        if (definition == null || amount < 1) return false;
+        ItemGiveEvent event = new ItemGiveEvent(player, definition.id(), amount);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled() || event.getAmount() < 1) return false;
+        if (darkforest.pylonService() == null || !darkforest.pylonService().gifts().deposit(player, id, event.getAmount())) items().give(player, definition, event.getAmount());
         return true;
+    }
+
+    /** 선물보관함을 거치지 않고 인벤토리에 넣음 */
+    public void giveDirect(Player player, String id, int amount) {
+        CostItems.Def definition = items().get(id);
+        if (definition != null) items().give(player, definition, amount);
     }
 
     @Override
     public int count(Player player, String id) {
         CostItems.Def definition = items().get(id);
         return definition == null ? 0 : items().count(player, definition, -1);
+    }
+
+    @Override
+    public boolean take(Player player, String id, int amount) {
+        CostItems.Def definition = items().get(id);
+        return definition != null && amount > 0 && items().count(player, definition, -1) >= amount && items().take(player, definition, amount, -1);
     }
 }

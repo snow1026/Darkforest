@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
-/** enchant/enchant.yml 을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
+/** enchant.yml 을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
 public final class EnchantConfig {
     private static final String FILE = "enchant.yml";
 

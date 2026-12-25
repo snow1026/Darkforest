@@ -9,18 +9,24 @@ import io.github.lumpq.darkforest.cost.CostItems;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.DragonFireball;
 import org.bukkit.entity.EnderDragon;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.world.LootGenerateEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** 드래곤 브레스/공격력/처치 보상/구조물 전리품/엔드 폐쇄 */
@@ -81,7 +87,10 @@ public final class DragonListener implements Listener {
     public void onDragonDeath(EntityDeathEvent e) {
         if (!(e.getEntity() instanceof EnderDragon dragon)) return;
         var cfg = plugin.getConfig();
-        dropDragonRewards(dragon);
+        if (cfg.getBoolean("dragon.rewards.enabled", true)) {
+            dropDragonRewards(dragon);
+            if (cfg.getBoolean("dragon.rewards.replace-experience", true)) e.setDroppedExp(0);
+        }
         if (!cfg.getBoolean("end-close.enabled", true)) return;
 
         Duration delay = Durations.parse(cfg.getString("end-close.delay", "1m"), Duration.ofMinutes(1));
@@ -126,45 +135,64 @@ public final class DragonListener implements Listener {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < maxStacks; i++) {
             if (random.nextDouble() < chance) {
-                event.getLoot().add(items.create(definition, random.nextInt(min, max + 1)));
+                int amount = random.nextInt(min, max + 1);
+                // 상자를 연 사람의 가문 선물보관함으로 바로 보냄
+                if (event.getEntity() instanceof Player player && darkforest.pylonService() != null
+                        && darkforest.pylonService().gifts().deposit(player, id, amount)) continue;
+                event.getLoot().add(reward(id, items.create(definition, amount)));
             }
         }
     }
 
+    /** 무작위로 정한 총 가치만큼 아이템을 골라 주변에 흩뿌림 */
     private void dropDragonRewards(EnderDragon dragon) {
         CustomItems items = darkforest.enhanceEngine().costs().items();
-        CostItems.Def dust = items.get("enchant-dust");
-        CostItems.Def stone = items.get("enhance-stone");
-        if (dust == null && stone == null) {
-            plugin.getLogger().warning("드래곤 처치 보상 아이템을 찾을 수 없습니다. costs.yml의 enchant-dust/enhance-stone 정의를 확인하세요.");
-            return;
+        ConfigurationSection cfg = plugin.getConfig().getConfigurationSection("dragon.rewards");
+        ConfigurationSection prices = cfg == null ? null : cfg.getConfigurationSection("items");
+        if (prices == null) return;
+        List<DragonRewards.Entry> entries = new ArrayList<>();
+        for (String id : prices.getKeys(false)) {
+            if (items.get(id) == null) plugin.getLogger().warning("[world.yml] dragon.rewards.items: items.yml 에 없는 아이템입니다: " + id);
+            else entries.add(new DragonRewards.Entry(items.get(id).id(), prices.getDouble(id + ".price"), prices.getDouble(id + ".weight", 1)));
         }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        double min = Math.max(0, cfg.getDouble("value.min", 0));
+        double max = Math.max(min, cfg.getDouble("value.max", 1_000_000));
+        Map<String, Integer> amounts = DragonRewards.pick(min + random.nextDouble() * (max - min), entries, Math.clamp(cfg.getInt("max-items", 640), 0, 10_000), random);
+        int piles = Math.clamp(cfg.getInt("piles", 14), 1, 200);
 
         Location death = dragon.getLocation().clone();
         World world = dragon.getWorld();
         var battle = world.getEnderDragonBattle();
         Location portal = battle == null ? null : battle.getEndPortalLocation();
-        double startAngle = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+        double startAngle = random.nextDouble(Math.PI * 2);
         int index = 0;
-        if (dust != null) {
-            for (int i = 0; i < 6; i++) index = dropReward(world, death, portal, dust, startAngle, index);
-        }
-        if (stone != null) {
-            for (int i = 0; i < 8; i++) index = dropReward(world, death, portal, stone, startAngle, index);
+        for (Map.Entry<String, Integer> amount : amounts.entrySet()) {
+            CostItems.Def definition = items.get(amount.getKey());
+            for (int count : DragonRewards.split(amount.getValue(), piles)) {
+                for (int left = count; left > 0; left -= definition.material().getMaxStackSize()) {
+                    index = dropReward(world, death, portal, definition, Math.min(left, definition.material().getMaxStackSize()), startAngle, index);
+                }
+            }
         }
     }
 
     private int dropReward(World world, Location death, Location portal, CostItems.Def definition,
-                           double startAngle, int index) {
+                           int amount, double startAngle, int index) {
         double angle = startAngle + index * (Math.PI * (3 - Math.sqrt(5)));
-        double radius = 4.5 + (index % 4) * 0.7;
+        double radius = Math.max(0, plugin.getConfig().getDouble("dragon.rewards.radius", 4.5)) + (index % 4) * 0.7;
         Location drop = death.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
         if (portal != null && Math.hypot(drop.getX() - portal.getX(), drop.getZ() - portal.getZ()) < 4.5) {
             double push = Math.atan2(drop.getZ() - portal.getZ(), drop.getX() - portal.getX());
             drop.setX(portal.getX() + Math.cos(push) * 4.5);
             drop.setZ(portal.getZ() + Math.sin(push) * 4.5);
         }
-        world.dropItemNaturally(drop, darkforest.enhanceEngine().costs().items().create(definition, 1));
+        world.dropItemNaturally(drop, reward(definition.id(), darkforest.enhanceEngine().costs().items().create(definition, amount)));
         return index + 1;
+    }
+
+    /** 가문 구성원이 얻으면 선물보관함으로 들어가도록 표시 */
+    private ItemStack reward(String id, ItemStack item) {
+        return darkforest.pylonService() == null ? item : darkforest.pylonService().gifts().mark(id, item);
     }
 }

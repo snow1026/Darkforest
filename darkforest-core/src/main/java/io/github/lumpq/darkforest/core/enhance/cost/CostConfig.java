@@ -14,7 +14,7 @@ import java.util.*;
 import java.util.logging.Logger;
 
 /**
- * costs.yml 의 강화 구역과 공용 items.yml 을 읽은 결과.
+ * items.yml 의 강화 비용(costs.enhance)과 커스텀 아이템을 읽은 결과.
  * 비용 항목/표/파서/커스텀 아이템은 enchant 와 함께 쓰는 io.github.lumpq.darkforest.api.common.cost 패키지에 있습니다.
  */
 public final class CostConfig {
@@ -59,7 +59,7 @@ public final class CostConfig {
     /** items.yml 의 custom: 섹션. 인챈트 비용에서도 같은 id 를 쓸 수 있습니다. */
     public CustomItems items() { return items; }
 
-    /** costs.yml 에서 참조하는 그룹 이름들 (설정 검증용) */
+    /** items.yml 에서 참조하는 그룹 이름들 (설정 검증용) */
     public Set<String> groupNames() {
         Set<String> out = new HashSet<>(groups.keySet());
         for (Protection p : protections) out.addAll(p.groups());
@@ -107,12 +107,12 @@ public final class CostConfig {
                 names);
 
         ConfigurationSection costs = sec(enhance, "costs");
-        CostTable def = CostParser.table(costs.getConfigurationSection("default"), log, items, warn, "costs.yml enhance.default", registry);
+        CostTable def = CostParser.table(costs.getConfigurationSection("default"), log, items, warn, "items.yml enhance.default", registry);
         Map<String, CostTable> groups = new HashMap<>();
         ConfigurationSection gs = costs.getConfigurationSection("groups");
         if (gs != null) {
             for (String key : gs.getKeys(false)) {
-                CostTable t = CostParser.table(gs.getConfigurationSection(key), log, items, warn, "costs.yml enhance " + key, registry);
+                CostTable t = CostParser.table(gs.getConfigurationSection(key), log, items, warn, "items.yml enhance " + key, registry);
                 for (String g : key.split(",")) groups.put(g.trim(), t);
             }
         }
@@ -144,7 +144,7 @@ public final class CostConfig {
                 out.add(new Protection(id, def, Math.max(1, e.getInt("amount", 1)), protects, r[0], r[1],
                         new HashSet<>(e.getStringList("groups")), name));
             } catch (RuntimeException ex) {
-                log.warning("[costs.yml] protections." + id + " 설정 오류: " + ex.getMessage());
+                log.warning("[items.yml] protections." + id + " 설정 오류: " + ex.getMessage());
             }
         }
         return out;

@@ -7,7 +7,10 @@ import io.github.lumpq.darkforest.core.enchant.EnchantCommand;
 import io.github.lumpq.darkforest.core.enhance.EnhanceCommand;
 import io.github.lumpq.darkforest.core.family.FamilyCommand;
 import io.github.lumpq.darkforest.core.game.ender.EndCommand;
+import io.github.lumpq.darkforest.core.item.ItemCommand;
+import io.github.lumpq.darkforest.core.pylon.PylonCommand;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.core.team.GameCommand;
 import io.github.lumpq.darkforest.core.text.Reply;
 import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.command.Argument;
@@ -39,6 +42,11 @@ public final class DarkforestCommand {
             darkforest.enchantEngine().reload();
             darkforest.enchant().refreshActive();
         });
+        // 아이템 정의와 비용은 강화와 인챈트가 함께 읽음
+        reloads.put("item", () -> {
+            reloads.get("enhance").run();
+            reloads.get("enchant").run();
+        });
         reloads.put("end", () -> {
             if (darkforest.endAccess() != null) darkforest.endAccess().reload();
             darkforest.startTasks();
@@ -50,6 +58,8 @@ public final class DarkforestCommand {
             darkforest.familyService().refreshOnlineNames();
             darkforest.familyService().syncDiscordChannels();
         });
+        reloads.put("game", () -> { }); // 게임 설정은 사용할 때마다 읽으므로 파일만 다시 읽으면 됨
+        reloads.put("pylon", darkforest::reloadPylonTask);
         reloads.put("world", darkforest::reloadWorldSettings);
         reloads.put("avatar", () -> { if (darkforest.avatarManager() != null) darkforest.avatarManager().reload(); });
         reloads.put("gamerule", () -> { if (darkforest.gameRules() != null) darkforest.gameRules().reload(); });
@@ -67,6 +77,7 @@ public final class DarkforestCommand {
                         .sub("build", build -> build.description("리소스팩 다시 만들기").executes(ctx -> build(ctx.sender())))
                         .sub("send", send -> send.description("리소스팩 받기").playerOnly().executes(ctx ->
                                 Reply.result(ctx.sender(), Snow.get().pack().send(ctx.player()), "리소스팩을 요청했습니다."))));
+        if (enhanceReady) new ItemCommand(darkforest, settings).build(root);
         if (enhanceReady) new EnhanceCommand(darkforest, settings).build(root);
         if (enchantReady) new EnchantCommand(darkforest, settings).build(root);
         if (darkforest.endAccess() != null) new EndCommand(darkforest, settings).build(root);
@@ -75,6 +86,8 @@ public final class DarkforestCommand {
             new EvaluationCommand(darkforest).build(root);
         }
         if (darkforest.familyService() != null) new FamilyCommand(darkforest).build(root);
+        if (darkforest.gameService() != null) new GameCommand(darkforest, settings).build(root);
+        if (darkforest.pylonService() != null) new PylonCommand(darkforest, settings).build(root);
         SnowRegistry.registerCommand(darkforest.plugin(), root);
     }
 
@@ -89,7 +102,7 @@ public final class DarkforestCommand {
         Scheduler.runGlobal(darkforest.plugin(), () -> {
             try {
                 darkforest.reloadManagedConfig();
-                reloads.forEach((name, action) -> { if (target.equals("all") || target.equals(name)) action.run(); });
+                reloads.forEach((name, action) -> { if (target.equals(name) || target.equals("all") && !name.equals("item")) action.run(); });
                 Reply.ok(sender, "설정을 다시 불러왔습니다. (" + target + ")");
             } catch (RuntimeException e) {
                 Reply.fail(sender, "설정 로드 실패: " + e.getMessage());

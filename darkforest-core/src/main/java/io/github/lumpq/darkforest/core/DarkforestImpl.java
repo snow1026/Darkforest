@@ -21,15 +21,25 @@ import io.github.lumpq.darkforest.core.enhance.engine.JoinListener;
 import io.github.lumpq.darkforest.core.enhance.engine.ProjectileTagListener;
 import io.github.lumpq.darkforest.core.enhance.engine.StatTicker;
 import io.github.lumpq.darkforest.core.family.FamilyApiImpl;
+import io.github.lumpq.darkforest.core.family.FamilyListener;
 import io.github.lumpq.darkforest.core.family.FamilyNetherListener;
 import io.github.lumpq.darkforest.core.family.FamilyService;
 import io.github.lumpq.darkforest.core.game.GameRuleModule;
+import io.github.lumpq.darkforest.core.game.ItemRules;
 import io.github.lumpq.darkforest.core.game.ender.*;
 import io.github.lumpq.darkforest.core.game.nether.NetherListener;
 import io.github.lumpq.darkforest.core.game.world.WorldSettingsListener;
 import io.github.lumpq.darkforest.core.item.ItemApiImpl;
 import io.github.lumpq.darkforest.core.platform.PlatformBridge;
+import io.github.lumpq.darkforest.core.pylon.PylonApiImpl;
+import io.github.lumpq.darkforest.core.pylon.PylonListener;
+import io.github.lumpq.darkforest.core.pylon.PylonMenus;
+import io.github.lumpq.darkforest.core.pylon.PylonService;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.core.team.BedListener;
+import io.github.lumpq.darkforest.core.team.GameApiImpl;
+import io.github.lumpq.darkforest.core.team.GameListener;
+import io.github.lumpq.darkforest.core.team.GameService;
 import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.core.texture.Textures;
@@ -63,9 +73,15 @@ public final class DarkforestImpl implements Darkforest, Listener {
     private final FamilyApiImpl families = new FamilyApiImpl(this);
     private final AvatarApiImpl avatars = new AvatarApiImpl(this);
     private final EndApiImpl end = new EndApiImpl(this);
+    private final GameApiImpl game = new GameApiImpl(this);
+    private final PylonApiImpl pylons = new PylonApiImpl(this);
 
     private AuthService auth;
     private FamilyService familyService;
+    private GameService gameService;
+    private PylonService pylonService;
+    private PylonMenus pylonMenus;
+    private SnowTask pylonTask;
     private AvatarManager avatarManager;
     private GameRuleModule gameRules;
     private WorldSettingsListener worldSettings;
@@ -106,6 +122,8 @@ public final class DarkforestImpl implements Darkforest, Listener {
     @Override public FamilyApiImpl families() { return families; }
     @Override public AvatarApiImpl avatars() { return avatars; }
     @Override public EndApiImpl end() { return end; }
+    @Override public GameApiImpl game() { return game; }
+    @Override public PylonApiImpl pylons() { return pylons; }
 
     public JavaPlugin plugin() { return plugin; }
     public VersionBridge bridge() { return bridge; }
@@ -121,6 +139,9 @@ public final class DarkforestImpl implements Darkforest, Listener {
     // 아래 모듈은 시작에 실패했거나 아직 시작하지 않았으면 null
     public AuthService auth() { return auth; }
     public FamilyService familyService() { return familyService; }
+    public GameService gameService() { return gameService; }
+    public PylonService pylonService() { return pylonService; }
+    public PylonMenus pylonMenus() { return pylonMenus; }
     public AvatarManager avatarManager() { return avatarManager; }
     public GameRuleModule gameRules() { return gameRules; }
     public EndAccess endAccess() { return endAccess; }
@@ -133,6 +154,7 @@ public final class DarkforestImpl implements Darkforest, Listener {
     }
 
     public void startWorldSettings() {
+        listen(new ItemRules(this));
         worldSettings = new WorldSettingsListener(this);
         listen(worldSettings);
         worldSettings.applyToLoadedWorlds();
@@ -145,6 +167,30 @@ public final class DarkforestImpl implements Darkforest, Listener {
         listen(new FamilyNetherListener(this));
         auth.start();
         listen(new AuthListener(this, auth));
+        listen(new FamilyListener(this));
+    }
+
+    public void startGame() {
+        gameService = new GameService(this);
+        listen(new GameListener(this));
+        if (BedListener.supported()) listen(new BedListener(gameService));
+    }
+
+    public void startPylons() {
+        pylonService = new PylonService(this);
+        pylonMenus = new PylonMenus(this);
+        listen(new PylonListener(this, pylonMenus));
+        listen(pylonMenus.scout());
+        reloadPylonTask();
+    }
+
+    /** pylon.yml 의 검사 주기를 다시 적용합니다. */
+    public void reloadPylonTask() {
+        if (pylonService == null) return;
+        pylonService.reload();
+        if (pylonTask != null) pylonTask.cancel();
+        long interval = Math.max(5L, plugin.getConfig().getLong("pylon.check-interval-ticks", 20L));
+        pylonTask = Scheduler.runGlobalTimer(plugin, guarded("파일런", pylonService::tick), interval, interval);
     }
 
     public void startAvatars() {
@@ -238,11 +284,11 @@ public final class DarkforestImpl implements Darkforest, Listener {
         if (worldSettings != null) worldSettings.applyToLoadedWorlds();
     }
 
-    /** end.yml 의 messages 항목을 보냅니다. 비어 있으면 보내지 않습니다. */
+    /** world.yml 의 end-messages 항목을 보냅니다. 비어 있으면 보내지 않습니다. */
     public void send(CommandSender to, String key, Var... resolvers) {
-        String body = plugin.getConfig().getString("messages." + key, "");
+        String body = plugin.getConfig().getString("end-messages." + key, "");
         if (body.isBlank()) return;
-        String prefix = plugin.getConfig().getString("messages.prefix", "");
+        String prefix = plugin.getConfig().getString("end-messages.prefix", "");
         TextUtil.send(to, Mini.mm(prefix + body, resolvers));
     }
 
@@ -250,13 +296,20 @@ public final class DarkforestImpl implements Darkforest, Listener {
     /** 애드온이 꺼지면 그 애드온이 등록한 효과, 비용 종류, lore 요소를 해제합니다. */
     @EventHandler
     public void onPluginDisable(PluginDisableEvent event) {
-        if (event.getPlugin() != plugin) enhance.unregisterAll(event.getPlugin());
+        if (event.getPlugin() == plugin) return;
+        enhance.unregisterAll(event.getPlugin());
+        pylons.unregisterAll(event.getPlugin());
     }
 
     /** 모든 모듈을 정리합니다. 한 단계가 실패해도 나머지는 계속합니다. */
     public void shutdown() {
         safely("반복 작업", this::stopTasks);
         safely("능력치 검사 작업", () -> { if (statTask != null) statTask.cancel(); });
+        safely("파일런 메뉴", () -> { if (pylonMenus != null) pylonMenus.shutdown(); });
+        safely("파일런", () -> {
+            if (pylonTask != null) pylonTask.cancel();
+            if (pylonService != null) pylonService.shutdown();
+        });
         safely("이름표 패킷", () -> nameTagPackets.unregister(plugin));
         safely("게임룰", () -> { if (gameRules != null) gameRules.stop(); });
         safely("아바타", () -> { if (avatarManager != null) avatarManager.shutdown(); });

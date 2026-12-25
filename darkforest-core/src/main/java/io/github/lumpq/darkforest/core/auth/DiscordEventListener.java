@@ -38,7 +38,7 @@ final class DiscordEventListener extends ListenerAdapter {
             evaluationService.handleStart(event);
         } else if (event.getName().equals(settings.evaluation().cancelCommandName())) {
             evaluationService.handleCancel(event);
-        } else if (settings.slash() && event.getName().equals("family")) {
+        } else if (settings.slash() && event.getName().equals(commandRouter.root())) {
             commandRouter.handleFamilySlash(event);
         } else if (settings.slash()) {
             authCommands.handleSlash(event);
@@ -69,7 +69,7 @@ final class DiscordEventListener extends ListenerAdapter {
                 return;
             }
         }
-        if (parts.length > 0 && (parts[0].equalsIgnoreCase("family") || parts[0].equalsIgnoreCase("가문"))) {
+        if (parts.length > 0 && (parts[0].equalsIgnoreCase(commandRouter.root()))) {
             commandRouter.handleFamilyMessage(event, parts);
             return;
         }

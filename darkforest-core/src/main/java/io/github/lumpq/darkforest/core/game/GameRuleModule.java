@@ -17,7 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** gamerules.yml 의 게임룰 적용·동기화와 탭 목록 핑 표시 */
+/** world.yml 의 게임룰 적용·동기화와 탭 목록 핑 표시 */
 public final class GameRuleModule implements Listener {
     private record Managed(GameRule<Boolean> rule, boolean defaultValue) {}
 

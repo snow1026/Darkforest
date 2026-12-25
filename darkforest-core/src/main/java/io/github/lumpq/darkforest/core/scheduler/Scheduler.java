@@ -64,6 +64,13 @@ public final class Scheduler {
         });
     }
 
+    /** 죽어서 부활 화면에 있는 플레이어에게도 실행 */
+    public static void runPlayerLater(Plugin owner, Player player, Runnable action, long delay) {
+        SnowScheduler.of(owner).entity(player).runLater(delay, () -> {
+            if (player.isOnline()) action.run();
+        });
+    }
+
     /** 이미 소유한 스레드면 바로, 아니면 예약해서 실행 */
     public static void runOwned(Plugin owner, Entity entity, Runnable action) {
         SnowScheduler.of(owner).runOwned(entity, action);

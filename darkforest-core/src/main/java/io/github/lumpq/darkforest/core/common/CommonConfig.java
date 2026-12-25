@@ -14,7 +14,7 @@ import java.util.Map;
 
 /** 공용 이펙트·사운드·아이템 표시 설정 */
 public final class CommonConfig {
-    private static final String FILE = "feedback.yml";
+    private static final String FILE = "config.yml";
 
     private final DarkforestImpl darkforest;
     private volatile boolean effects;
@@ -29,11 +29,11 @@ public final class CommonConfig {
 
     public void reload() {
         YamlConfiguration yaml = darkforest.configs().load(FILE);
-        effects = yaml.getBoolean("effects.enabled", false);
-        blockOrigin = "block".equalsIgnoreCase(yaml.getString("effects.origin", "player"));
-        itemHover = yaml.getBoolean("item-hover.enabled", true);
-        sounds = Feedback.parseSounds(yaml.getConfigurationSection("sounds"), darkforest.plugin().getLogger(), FILE);
-        costLines = darkforest.configs().load("costs.yml").getConfigurationSection("display");
+        effects = yaml.getBoolean("feedback.effects.enabled", false);
+        blockOrigin = "block".equalsIgnoreCase(yaml.getString("feedback.effects.origin", "player"));
+        itemHover = yaml.getBoolean("feedback.item-hover.enabled", true);
+        sounds = Feedback.parseSounds(yaml.getConfigurationSection("feedback.sounds"), darkforest.plugin().getLogger(), FILE);
+        costLines = darkforest.configs().load("items.yml").getConfigurationSection("costs.display");
     }
 
     public boolean effectsEnabled() { return effects; }
@@ -54,7 +54,7 @@ public final class CommonConfig {
         return itemHover && !item.getType().isAir() ? darkforest.platform().hoverItem(name, item) : name;
     }
 
-    /** costs.yml 의 공용 display 설정 위에 기능별 lines 를 덮어쓴 설정 */
+    /** items.yml 의 공용 display 설정 위에 기능별 lines 를 덮어쓴 설정 */
     public ConfigurationSection costLines(ConfigurationSection own) {
         MemoryConfiguration out = new MemoryConfiguration();
         for (String key : List.of("header", "format", "free", "status-ok", "status-no")) {
