@@ -4,6 +4,7 @@ import com.google.common.collect.Multimap;
 import io.github.lumpq.darkforest.core.enhance.EnhanceConfig;
 import io.github.lumpq.darkforest.core.enhance.EnhanceEngine;
 import io.github.lumpq.darkforest.core.text.Names;
+import io.github.lumpq.darkforest.core.util.Keys;
 import io.github.lumpq.darkforest.enhance.*;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
@@ -181,7 +182,7 @@ public final class VanillaRenderer {
 
     /** attribute.modifier.<kind>.<op> 번역 키 (예: "+%s %s", "+%s%% %s") 에 수치와 속성 이름을 넣어 클라이언트가 번역 */
     private static String translated(String kind, int op, double value, Attribute attr) {
-        return Names.translate("attribute.modifier." + kind + "." + op, LoreParser.number(value, 2, false, false), Names.translate(attributeTranslationKey(attr.getKeyOrThrow())));
+        return Names.translate("attribute.modifier." + kind + "." + op, LoreParser.number(value, 2, false, false), Names.translate(attributeTranslationKey(Keys.of(attr))));
     }
 
     static String attributeTranslationKey(NamespacedKey key) {

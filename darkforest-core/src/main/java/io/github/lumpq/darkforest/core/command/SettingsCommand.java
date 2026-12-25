@@ -3,6 +3,7 @@ package io.github.lumpq.darkforest.core.command;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.game.nether.Schedule;
 import io.github.lumpq.darkforest.core.text.Reply;
+import io.github.lumpq.darkforest.core.util.Keys;
 import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.command.Argument;
 import io.github.lumpq.snowlib.command.Arguments;
@@ -643,7 +644,7 @@ public final class SettingsCommand {
         // 블록/색상 같은 추가 데이터가 필요한 파티클은 현재 코드로 재생할 수 없어 제외
         List<String> out = new ArrayList<>();
         for (Particle p : Registry.PARTICLE_TYPE) {
-            var key = p.getKeyOrThrow();
+            var key = Keys.of(p);
             if (p.getDataType() == Void.class) out.add(key.getKey());
         }
         out.sort(null);

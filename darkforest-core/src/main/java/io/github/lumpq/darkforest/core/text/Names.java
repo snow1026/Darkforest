@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.core.text;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.core.util.Keys;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
@@ -22,7 +23,7 @@ public final class Names {
     private Names() {}
 
     public static String enchantment(Enchantment enchantment) {
-        NamespacedKey key = enchantment.getKeyOrThrow();
+        NamespacedKey key = Keys.of(enchantment);
         return translate("enchantment." + key.getNamespace() + "." + key.getKey());
     }
 
@@ -31,7 +32,8 @@ public final class Names {
     }
 
     public static String material(Material material) {
-        String path = material.getKeyOrThrow().getNamespace() + "." + material.getKeyOrThrow().getKey();
+        NamespacedKey key = Keys.of(material);
+        String path = key.getNamespace() + "." + key.getKey();
         return translate((material.isBlock() ? "block." : "item.") + path);
     }
 

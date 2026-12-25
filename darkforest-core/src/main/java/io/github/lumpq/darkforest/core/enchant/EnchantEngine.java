@@ -7,6 +7,7 @@ import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.text.Names;
 import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
+import io.github.lumpq.darkforest.core.util.Keys;
 import io.github.lumpq.darkforest.core.util.TextUtil;
 import io.github.lumpq.darkforest.enchant.AppliedEnchantment;
 import io.github.lumpq.darkforest.enchant.EnchantRollResult;
@@ -95,7 +96,7 @@ public final class EnchantEngine {
     }
 
     public String keyOf(Enchantment e) {
-        return e.getKeyOrThrow().toString();
+        return Keys.of(e).toString();
     }
 
     public Enchantment enchantmentOf(String key) {
