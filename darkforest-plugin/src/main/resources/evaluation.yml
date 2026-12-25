@@ -3,6 +3,7 @@ evaluation:
   enabled: true
   discord:
     command: "평가시작"
+    cancel-command: "평가취소"
     category-name: "유저평가"
     channel-name: "유저평가-{username}"
     result-channel-id: "" # 모든 평가가 끝난 후 결과를 올릴 Discord 텍스트 채널 ID

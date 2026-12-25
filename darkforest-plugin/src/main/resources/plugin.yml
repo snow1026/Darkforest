@@ -6,12 +6,12 @@ version: '${version}'
 description: Paper-only equipment enhancement, random enchantment, and server utility plugin.
 website: https://github.com/snow1026/Darkforest
 
-main: io.github.lumpq.darkforest.DarkforestBootstrap
+main: io.github.lumpq.darkforest.DarkforestPlugin
 api-version: '1.21'
 load: POSTWORLD
 
 authors: [ snow1026 ]
-softdepend: [ Vault ]
+softdepend: [ Vault, SnowLibrary ]
 
 commands:
   darkforest:

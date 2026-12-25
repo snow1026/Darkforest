@@ -1,7 +1,5 @@
 package io.github.lumpq.darkforest.enhance.lore;
 
-import org.bukkit.configuration.ConfigurationSection;
-
 import java.util.List;
 
 /** Resolved lore options for an enhancement effect. */
@@ -9,19 +7,6 @@ public record LoreSpec(Boolean show, String name, String line, String lockedLine
                        Integer decimals, Double scale, List<String> description,
                        String color, String valueColor) {
     public static final LoreSpec EMPTY = new LoreSpec(null, null, null, null, null, null, null, null, null, null);
-
-    public static LoreSpec parse(ConfigurationSection section) {
-        if (section == null) return EMPTY;
-        List<String> description = null;
-        if (section.isList("description")) description = section.getStringList("description");
-        else if (section.isString("description")) description = List.of(section.getString("description", ""));
-        return new LoreSpec(
-                section.contains("show") ? section.getBoolean("show") : null,
-                section.getString("name"), section.getString("line"), section.getString("locked-line"), section.getString("unit"),
-                section.contains("decimals") ? section.getInt("decimals") : null,
-                section.contains("scale") ? section.getDouble("scale") : null,
-                description, section.getString("color"), section.getString("value-color"));
-    }
 
     public LoreSpec over(LoreSpec base) {
         return new LoreSpec(pick(show, base.show), pick(name, base.name), pick(line, base.line),

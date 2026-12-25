@@ -7,17 +7,11 @@ pluginManagement {
 
 rootProject.name = "Darkforest"
 
-include(
-    "darkforest-api",
-    "darkforest-core",
-    "darkforest-plugin",
-    "mappings",
-    "mappings:v1_21_9",
-    "mappings:v1_21_10",
-    "mappings:v1_21_11",
-    "mappings:v26_1",
-    "mappings:v26_1_2",
-    "mappings:v26_2",
-    "mappings:v26_3",
-    "mappings:v26_4"
-)
+include(":darkforest-api", ":darkforest-core", ":darkforest-plugin")
+include(":mappings:platform:paper")
+
+// mappings/version 아래 폴더는 build.gradle.kts만 있으면 자동으로 모듈이 됨
+file("mappings/version")
+    .listFiles { f -> f.isDirectory && f.resolve("build.gradle.kts").exists() }
+    ?.sortedBy { it.name }
+    ?.forEach { include(":mappings:version:${it.name}") }

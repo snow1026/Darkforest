@@ -25,9 +25,8 @@ description: "Darkforest"  # pack.mcmeta 설명
 # min-format/max-format 을 생략하면 선택된 Paper 버전만 지원하도록 자동 설정합니다.
 # 아이템 모델(item-model) 기능은 1.21.4 이상에서 사용할 수 있습니다.
 mcmeta:
-  # min-format: 46          # 이 범위의 버전을 모두 지원한다고 표시 (0 이면 생략)
+  # min-format: 69          # 지원한다고 표시할 범위. 적지 않거나 0이면 서버 버전에 맞게 자동 설정
   # max-format: 9999
-  legacy: false            # 1.21.9 이상 Paper에서는 사용되지 않음
   modern: true             # min_format / max_format 형식 기록
 
 glyph-start: "E000"        # 글리프에 배정할 첫 문자 (16진수, 개인 사용 영역 E000~F7FF)

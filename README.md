@@ -18,12 +18,12 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 
 ## 요구 사항 및 설치
 
-- Paper 전용 통합 JAR 하나가 1.21.9, 1.21.10, 1.21.11, 26.1.1, 26.1.2, 26.2, 26.3, 26.4를 지원합니다. 실행 중 Minecraft 버전은 Paper API로 확인하고 해당 버전의 기능별 adapter와 NMS name-tag provider를 선택합니다.
-- Java: 빌드에는 JDK 24와 JDK 25가 필요합니다(1.21.x Paperweight mappings는 24, core/26.x는 25 toolchain 사용). 1.21.x Paper 서버는 Java 21 이상, 26.x Paper 서버는 Java 25 이상으로 실행하세요.
+- Paper 전용 통합 JAR 하나가 1.21.9, 1.21.10, 1.21.11, 26.1.1, 26.1.2, 26.2, 26.3, 26.4를 지원합니다. 시작할 때 서버 버전에 맞는 모듈을 자동으로 선택합니다.
+- Java: 빌드에는 JDK 21과 JDK 25가 필요합니다. 1.21.x Paper 서버는 Java 21 이상, 26.x Paper 서버는 Java 25 이상으로 실행하세요.
 - 빌드: 저장소 루트에서 `:darkforest-plugin:build` Gradle task를 실행합니다.
 - 설치: `darkforest-plugin/build/libs/Darkforest-1.0.0-SNAPSHOT.jar` 하나를 `plugins/`에 복사하고 서버를 재시작합니다.
-- 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. 버전별 NMS 이름표 provider는 통합 JAR에 포함됩니다.
-- 첫 실행: JDA와 필요한 Adventure 라이브러리는 통합 플러그인 JAR에 포함됩니다. 디스코드 인증을 사용할 때는 서버의 Discord 네트워크 연결이 필요합니다.
+- 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. SnowLibrary가 있으면 스케줄러와 공용 설정에 사용합니다.
+- 첫 실행: JDA는 통합 플러그인 JAR에 포함됩니다. 디스코드 인증을 사용할 때는 서버의 Discord 네트워크 연결이 필요합니다.
 
 플러그인이 처음 실행되면 기능별 기본 설정을 `plugins/Darkforest/`에 생성합니다. `config.yml`은 기능 스위치만 보관하며, 구버전 설정이나 데이터 파일은 새 경로로 자동 이관되지 않습니다. 업데이트 전에 백업하고, 필요한 설정값과 사용자 데이터를 새 형식·경로로 직접 옮기세요. `plugin.yml`은 명령어·권한 등 빌드에 포함되는 메타데이터이며 서버 설정 파일이 아닙니다.
 
@@ -76,11 +76,11 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 - 기본 설정의 `auth.rename.minecraft: true`는 등록된 `userName`을 채팅 표시명·탭 목록·접속 메시지와 Bukkit 엔티티 표시 이름에 적용합니다. 마인크래프트 계정/프로필 이름 자체를 바꾸지는 않습니다. 현재 `username-pattern` 기본값은 영문·숫자·`_`·한글 2~16자이며, 표시명 변경은 해당 플레이어의 다음 접속 때 적용됩니다.
 - `auth.rename.nametag: true`는 지원 Paper 버전별 NMS provider를 사용합니다. 시작할 때 Paper API에서 Minecraft 버전을 가져와 일치하는 provider를 선택하며, 지원 버전이 아니면 매핑 기능만 시작하지 못합니다.
 - 인증된 계정은 서버 whitelist 목록에 추가되지만, 플러그인이 `server.properties`의 `white-list=true`를 자동으로 켜지는 않습니다. 등록 삭제·차단 시 whitelist 항목도 자동 제거되지 않으므로, whitelist를 강제하거나 인증을 끌 때는 필요에 따라 `/whitelist remove <minecraftName>`으로 정리하세요.
-- `plugins/Darkforest/info/user/<uuid>.json`에는 Minecraft UUID/이름, 표시 이름, Discord ID·이름·닉네임, 등록 시간·등록자와 세션별 유저 평가 점수·평균이 저장됩니다. `info/state.json`에는 차단·삭제 기록과 등록 정지 상태가 저장됩니다. 기존 `info/users/` 파일은 자동으로 읽거나 옮기지 않으므로 필요한 경우 서버를 업데이트하기 전에 직접 새 형식으로 옮기세요. 이 파일에는 개인 식별 정보와 익명 평가 기록이 있으므로 백업을 보호하세요.
+- `plugins/Darkforest/info/user/<uuid>.json`에는 Minecraft UUID/이름, 표시 이름, Discord ID·이름·닉네임, 등록 시간·등록자와 세션별 유저 평가 점수·평균이 저장됩니다. 평가 데이터에는 평가자 UUID도 포함되므로 저장 파일을 볼 수 있는 운영자에게까지 익명인 것은 아닙니다. `info/state.json`에는 차단·삭제 기록과 등록 정지 상태가 저장됩니다. 기존 `info/users/` 파일은 자동으로 읽거나 옮기지 않으므로 필요한 경우 서버를 업데이트하기 전에 직접 새 형식으로 옮기세요. 이 파일에는 개인 식별 정보가 있으므로 백업을 보호하세요.
 
 ## Discord 유저 평가
 
-`evaluation.yml`의 `evaluation.enabled`와 `auth.yml`의 `auth.enabled`를 켜고 Discord 봇을 설정하면 OP/`darkforest.admin` 또는 Discord 관리자 역할/`ADMINISTRATOR` 권한자가 `/df evaluation start` 또는 Discord `/평가시작`으로 평가를 시작할 수 있습니다. 모든 인증 등록자에게 Discord 계정을 연결해야 하며, 평가 시작 전에 `evaluation.discord.result-channel-id`에 결과를 게시할 텍스트 채널 ID를 지정하세요. 시작할 때 `유저평가` 카테고리와 인증된 Discord 계정별 비공개 읽기 전용 채널을 만들고, 평가자는 버튼으로 본인을 제외한 인증 등록자 각각의 체력·공격력·지능·예능감을 1~5점으로 평가합니다. 점수마다 평가자 UUID와 세션별 평균이 평가 대상자의 `info/user/<uuid>.json`에 저장되며, 봇 메시지는 평가자를 공개하지 않습니다. 모든 투표가 끝나면 지정한 결과 채널에 사용자별 이름·마인크래프트 이름·프로필 이미지와 항목별 평균 점수(별점)를 게시한 뒤 평가 채널과 카테고리를 삭제합니다. 카테고리·채널 이름, 결과 채널 ID, 명령 이름, 항목 이름, 메시지 양식은 `evaluation.yml`에서 바꿀 수 있습니다.
+`evaluation.yml`의 `evaluation.enabled`와 `auth.yml`의 `auth.enabled`를 켜고 Discord 봇을 설정하면 OP/`darkforest.admin` 또는 Discord 관리자 역할/`ADMINISTRATOR` 권한자가 `/df evaluation start` 또는 Discord `/평가시작`으로 평가를 시작할 수 있습니다. 취소는 `/df evaluation cancel` 또는 Discord `/평가취소`를 사용합니다. 모든 인증 등록자에게 Discord 계정을 연결해야 하며, 평가 시작 전에 `evaluation.discord.result-channel-id`에 결과를 게시할 텍스트 채널 ID를 지정하세요. 시작할 때 `유저평가` 카테고리와 인증된 Discord 계정별 비공개 읽기 전용 채널을 만들고, 평가자는 버튼으로 본인을 제외한 인증 등록자 각각의 체력·공격력·지능·예능감을 1~5점으로 평가합니다. 점수마다 평가자 UUID와 세션별 평균이 평가 대상자의 `info/user/<uuid>.json`에 저장되며, 봇 메시지는 평가자를 공개하지 않습니다. 진행 중인 세션과 Discord 채널 ID, 현재 평가 단계는 `plugins/Darkforest/evaluation/session.json`에 저장되어 재시작 후 자동 복구됩니다. 모든 투표가 끝나면 지정한 결과 채널에 사용자별 이름·마인크래프트 이름·프로필 이미지와 항목별 평균 점수(별점)를 게시한 뒤 평가 채널과 카테고리를 삭제합니다. 카테고리·채널 이름, 결과 채널 ID, 명령 이름, 항목 이름, 메시지 양식은 `evaluation.yml`에서 바꿀 수 있습니다.
 
 ## 가문 시스템
 
@@ -171,7 +171,7 @@ Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family crea
 | `items.yml` | 검·창·도끼·도구·활/쇠뇌·방어구·겉날개·말/앵무조개 갑옷 등 17개 강화 그룹과 마법가루·강화석·보호석 정의입니다. |
 | `costs.yml` | 강화 시도는 강화석 1개, 환급률은 0%, 보호 기능은 꺼져 있습니다. 인챈트 굴리기와 고정은 마법가루를 사용하며 고정 비용은 횟수마다 2배, 고정 해제는 비활성화입니다. |
 | `enchant/enchant.yml` | 책을 제외한 모든 재료가 대상, 슬롯은 1개에서 최대 8개, 저주별 확률은 0.1%, 일반 인챈트 가중치는 동일하고 레벨은 균등 무작위입니다. |
-| `pack.yml` | 리소스팩 생성과 시작/리로드 시 빌드는 켜짐. `mcmeta` 포맷 기본 범위는 선택된 Paper 버전의 adapter가 정하며, 접속 시 자동 전송과 내장 HTTP 호스팅은 꺼져 있습니다. |
+| `pack.yml` | 리소스팩 생성과 시작/리로드 시 빌드는 켜짐. `mcmeta` 포맷 기본 범위는 선택된 버전 모듈이 정하며, 접속 시 자동 전송과 내장 HTTP 호스팅은 꺼져 있습니다. |
 
 강화 능력치의 기본 최대 단계 수치는 다음과 같습니다. 각 파일의 `targets`에서 그룹·단계·수치를 바꾸거나 `levels`로 단계별 값을 지정할 수 있습니다.
 
@@ -333,15 +333,16 @@ Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`만 별칭으로 �
 
 ## 확장 API
 
-애드온은 공개 확장 계약과 기능 API를 제공하는 `darkforest-api`만 Darkforest 의존성으로 사용하면 됩니다. API artifact는 `darkforest-core`에 의존하지 않으며, Paper 기능 adapter의 계약은 API의 `enchant`, `item`, `avatar`, `text`, `registry`, `attribute`, `pack`, `nametag` 패키지에 있고 구현은 통합 플러그인 JAR에 포함됩니다. 런타임 구현은 플러그인 시작 시 Bukkit `ServicesManager`에 등록됩니다.
+애드온은 `darkforest-api`만 컴파일 의존성으로 사용합니다. 구조는 SnowLib과 같습니다. 공개 타입은 `io.github.lumpq.darkforest` 바로 아래에 인터페이스로 있고, 구현은 `core` 패키지에 있으며 플러그인 JAR에만 포함됩니다.
 
-`io.github.lumpq.darkforest.api.DarkforestApi.find()`는 `Optional<DarkforestApi>`를 반환합니다. 애드온은 `enhance()`와 `enchant()`로 기능에 접근하며, 강화 타입과 정적 편의 API는 `io.github.lumpq.darkforest.enhance.api` 패키지의 `Enhance*` 이름을 사용합니다. 정적 편의 API는 `EnhanceApi`입니다. API와 core 클래스를 애드온 JAR에 포함하지 말고, `plugin.yml`에 `depend: [Darkforest]`를 선언하세요.
-
-API의 Bukkit/Paper 타입은 서버가 제공하므로 애드온 JAR에 API/core를 shade하지 마세요. standalone API에 없는 core 내부 구현 helper는 아래 공개 API 예제에서 사용하지 않습니다.
+| 진입점 | 역할 |
+|---|---|
+| `Darkforest.get()` | 실행 중인 서비스. 활성화되지 않았으면 예외. `softdepend`라면 `Darkforest.find()` 사용 |
+| `EnhanceApi.get()` / `Darkforest.get().enhance()` | 강화 단계, 능력치·특수 능력 등록, lore, 투사체 |
+| `EnchantApi.get()` / `Darkforest.get().enchant()` | 랜덤 인챈트 조회, 굴리기, 고정 |
+| `Darkforest.get().costs()` | 강화와 인챈트가 함께 쓰는 비용 종류 registry |
 
 ### Maven Central에서 API 사용하기
-
-API 릴리스는 Maven Central의 `io.github.snow1026:darkforest-api` 좌표로 게시하도록 설정되어 있습니다. 저장소의 기본 버전은 `1.0.0-SNAPSHOT`이며 SNAPSHOT은 Central에 게시할 수 없으므로, 실제로 게시된 release 버전을 확인해 사용하세요. 외부 애드온은 다음처럼 Central과 API를 선언하고, 서버에는 통합 Darkforest 플러그인 JAR을 별도로 설치합니다.
 
 ```kotlin
 repositories {
@@ -353,95 +354,86 @@ dependencies {
 }
 ```
 
-API의 공개 시그니처는 Bukkit/Paper 타입을 사용합니다. 애드온 프로젝트에 대상 서버 API가 아직 compile classpath로 제공되지 않는 경우에는 Paper 저장소와 대상 서버 버전에 맞는 `paper-api` `compileOnly` 의존성을 추가해야 합니다. 이는 Darkforest 모듈 의존성이 아니라 플러그인이 컴파일할 서버 API입니다. API 및 core 클래스를 애드온 JAR에 포함하지 마세요.
-
-GitHub Release를 `v1.0.0`처럼 발행하면 배포 workflow가 플러그인 JAR과 독립 API JAR을 Release 자산으로 올립니다. 별도 `Publish API` workflow는 `v` 접두사를 제거한 버전으로 API를 Maven Central에 게시합니다. Central Portal에서 `io.github.snow1026` namespace를 등록·검증하고 저장소 secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_IN_MEMORY_KEY`, `SIGNING_IN_MEMORY_KEY_ID`, `SIGNING_IN_MEMORY_KEY_PASSWORD`를 설정해야 합니다. 사용자명/비밀번호는 Central Portal에서 발급한 user token이며, GPG 공개키는 공개 keyserver에 올려야 합니다. 비밀 값은 저장소 파일에 넣지 마세요. Java package 경로는 기존 애드온 호환성을 위해 `io.github.lumpq`로 유지하며, Maven group ID와 Java package 경로는 서로 달라도 됩니다.
-
-`plugin.yml`에 Darkforest를 런타임 의존성으로 선언하면 API 클래스 로딩 순서가 보장됩니다.
+저장소의 기본 버전은 `1.0.0-SNAPSHOT`이며 SNAPSHOT은 Central에 게시할 수 없으므로, 실제로 게시된 release 버전을 확인해 사용하세요. 공개 시그니처는 Bukkit/Paper 타입을 사용하므로 대상 서버 버전의 `paper-api`도 `compileOnly`로 추가합니다. API와 core 클래스를 애드온 JAR에 포함하지 말고 `plugin.yml`에 의존성을 선언하세요.
 
 ```yaml
 depend: [Darkforest]
 ```
 
-저장소에서 직접 API를 수정하는 멀티 프로젝트 애드온은 Maven 좌표 대신 `compileOnly(project(":darkforest-api"))`를 사용할 수 있습니다.
-
 ```java
-import io.github.lumpq.darkforest.api.DarkforestApi;
+import io.github.lumpq.darkforest.enhance.EnhanceApi;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 
 public final class AddonExample {
-    public void inspect(Player player) {
-        DarkforestApi api = DarkforestApi.find().orElseThrow();
-        ItemStack item = player.getInventory().getItemInMainHand();
-        int level = api.enhance().level(item);
+    public int heldLevel(Player player) {
+        return EnhanceApi.get().level(player.getInventory().getItemInMainHand());
     }
 }
 ```
 
-### 공개 API 요약
-- 강화: `api.enhance().isActive()`, `isEnhanceable(item)`, `level(item)`, `maxLevel(item)`, `setLevel(item, level)`, `refreshLore(item)` 또는 정적 `EnhanceApi` 편의 메서드.
-- 랜덤 인챈트: `api.enchant()`로 활성 상태, 대상 여부, 슬롯·굴림·고정 목록을 조회하고, 슬롯 변경/굴림/고정·해제/초기화를 수행할 수 있습니다.
-- 굴림 결과는 API 소유 DTO(`DarkforestApi.RollResult`, `AppliedEnchantment`)로 반환되어 core 구현 클래스를 노출하지 않습니다.
+GitHub Release를 `v1.0.0`처럼 발행하면 배포 workflow가 플러그인 JAR과 독립 API JAR을 Release 자산으로 올리고, `Publish API` workflow가 API를 Maven Central에 게시합니다. Central Portal에서 `io.github.snow1026` namespace를 검증하고 저장소 secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_IN_MEMORY_KEY`, `SIGNING_IN_MEMORY_KEY_ID`, `SIGNING_IN_MEMORY_KEY_PASSWORD`를 설정해야 합니다. Maven group ID(`io.github.snow1026`)와 Java package(`io.github.lumpq`)는 서로 다릅니다.
+
+### 이전 API에서 옮기기
+
+| 이전 | 현재 |
+|---|---|
+| `io.github.lumpq.darkforest.api.*` 및 이전의 `enhance.api`, `enchant.api`, `common.cost` | `io.github.lumpq.darkforest.{enhance,enchant,cost}` |
+| `DarkforestApi.find()` (`ServicesManager`) | `Darkforest.get()` / `Darkforest.find()` |
+| 정적 `EnhanceApi.getLevel(item)` | `EnhanceApi.get().level(item)` |
+| `EnhanceApi.registerCostType(type)` | `Darkforest.get().costs().register(type)` |
+| `extends EnhanceStat` / `extends EnhanceSkill` | `implements EnhanceStat` / `implements EnhanceSkill` (`owner()`와 `id()` 구현) |
+| `protected Object parseSettings(...)` | `public Object parseSettings(...)` |
+| `DarkforestApi.RollResult`, `AppliedEnchantment`, `LockedEnchantment` | `enchant.EnchantRollResult`, `enchant.AppliedEnchantment`, `enchant.LockedEnchantment` |
+| `EnhanceApi.Equipped`, `LoreRenderer.Section` | `enhance.EquippedItem`, `enhance.lore.LoreSection` |
 
 ### 랜덤 인챈트 API
 
-`DarkforestApi`는 인챈트 기능 활성화 상태, 아이템 대상 여부, 슬롯·굴림 횟수·고정 목록 조회와 슬롯 설정, 인챈트 고정/해제/초기화 및 lore 갱신을 제공합니다. `api.enchant().roll(item)`은 아이템을 직접 변경하지만 비용을 차감하지 않으므로, 플레이어에게 일반 굴리기를 제공할 때는 GUI 흐름이나 비용 처리를 별도로 고려해야 합니다.
-
-GUI에서 굴리거나 고정/해제할 때는 플러그인의 비용 처리와 이벤트 흐름이 적용됩니다. API를 통한 직접 조작은 비용을 차감하지 않으므로 필요한 검증·처리를 애드온에서 별도로 수행하세요.
-
-### 애드온 확장 계약
-
-`darkforest-api`에는 `EnhanceStat`, `EnhanceSkill`, `EnhanceEffect` 및 관련 모델, `CostType`/`CostEntry` 계약, lore 확장점, Enhance/Enchant 이벤트가 들어 있습니다. 강화 API 타입과 이벤트는 모두 `enhance.api` 하위 패키지에서 `Enhance*` 이름을 사용합니다. Bukkit `Listener`를 구현한 효과는 등록 시 리스너도 연결되고 소유 애드온이 비활성화되면 등록이 해제됩니다. `AttributeStat` 편의 구현은 현재 `darkforest-core`에만 있으므로 standalone API 사용 예제로는 취급하지 않습니다.
+`EnchantApi.get().roll(item)`, `lock`, `unlock`, `setCapacity`, `clear`는 아이템을 직접 수정하며 비용을 받지 않습니다. GUI에서 굴리거나 고정할 때만 비용 처리와 이벤트 흐름이 적용됩니다.
 
 ### 사용자 정의 일반 능력치
 
-바닐라 `Attribute`로 표현할 수 없는 효과는 `EnhanceStat`을 상속해 구현합니다. `bucket(binding)`이 null이 아닌 값이면 장착 중인 아이템들의 `Active.value()`를 버킷별로 합산해 `apply(entity, totals)`에 전달합니다. 이벤트 기반 능력치는 `bucket`에서 null을 반환하고 이벤트 핸들러에서 `activeOn(entity)`로 활성 효과를 조회하면 됩니다. 클래스가 Bukkit `Listener`를 구현하면 `registerStat`이 리스너 등록도 처리합니다.
+`EnhanceStat`을 구현합니다. `bucket(binding)`이 null이 아니면 장착 중인 아이템들의 `Active.value()`를 묶음별로 합산해 `apply(entity, totals)`에 전달합니다. 이벤트로 처리하는 능력치는 `bucket`에서 null을 반환하고 `activeOn(entity)`로 조회합니다. Bukkit `Listener`도 구현하면 등록할 때 이벤트까지 연결됩니다.
 
 ```java
 package example.addon;
 
-import io.github.lumpq.darkforest.enhance.api.Active;
-import io.github.lumpq.darkforest.enhance.api.Binding;
-import io.github.lumpq.darkforest.enhance.api.EnhanceApi;
-import io.github.lumpq.darkforest.enhance.api.EnhanceStat;
+import io.github.lumpq.darkforest.enhance.Active;
+import io.github.lumpq.darkforest.enhance.Binding;
+import io.github.lumpq.darkforest.enhance.EnhanceApi;
+import io.github.lumpq.darkforest.enhance.EnhanceStat;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class ExampleAddon extends JavaPlugin {
     @Override
     public void onEnable() {
-        EnhanceApi.registerStat(new DamageReductionStat(this));
+        EnhanceApi.get().registerStat(new DamageReductionStat(this));
     }
 
-    public static final class DamageReductionStat extends EnhanceStat implements Listener {
-        public DamageReductionStat(JavaPlugin owner) {
-            super(owner, "addon-damage-reduction");
-        }
+    public record DamageReductionStat(Plugin owner) implements EnhanceStat, Listener {
+        @Override
+        public String id() { return "addon-damage-reduction"; }
 
         @Override
-        public String bucket(Binding binding) {
-            return null; // 이벤트에서 직접 처리하므로 틱 합산 대상이 아님
-        }
+        public String bucket(Binding binding) { return null; } // 이벤트에서 직접 처리
 
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onDamage(EntityDamageEvent event) {
             if (!(event.getEntity() instanceof LivingEntity entity)) return;
             double percent = 0;
             for (Active active : activeOn(entity)) percent += active.value();
-            if (percent > 0) {
-                event.setDamage(event.getDamage() * Math.max(0, 1 - percent / 100.0));
-            }
+            if (percent > 0) event.setDamage(event.getDamage() * Math.max(0, 1 - percent / 100.0));
         }
     }
 }
 ```
 
-이 능력치의 설정은 애드온 JAR의 `src/main/resources/enhance/attributes/addon-damage-reduction.yml`에 둡니다. 여기서는 흉갑 그룹에서 최대 강화 시 피해를 15% 줄이는 예입니다.
+설정은 애드온 JAR의 `src/main/resources/enhance/attributes/addon-damage-reduction.yml`에 둡니다.
 
 ```yaml
 lore:
@@ -453,98 +445,98 @@ targets:
     total: 15
 ```
 
-직접 구현한 능력치도 기본 능력치와 똑같이 `registry.yml`의 `registry.stats.addon-damage-reduction`으로 켜고 끌 수 있으며, `enhance/presentation.yml`의 능력치 로어 순서·표시 설정을 따릅니다. 단계별 값은 `targets`의 `total` 또는 `levels`로 설정하고, `Active`에서 단계별 계산값과 `Binding` 설정을 읽을 수 있습니다. 애드온이 비활성화되면 등록한 핸들러와 효과는 자동 해제됩니다.
+`registry.yml`의 `registry.stats.addon-damage-reduction`으로 켜고 끌 수 있습니다. 단계별 값은 `total` 또는 `levels`로 설정합니다.
 
 ### 사용자 정의 특수 능력
 
-특수 능력은 `EnhanceSkill`을 상속하며 필요하면 Bukkit `Listener`를 함께 구현합니다. `EnhanceApi.registerSkill`은 객체가 `Listener`일 때 이벤트 리스너도 등록합니다. `mainHand(entity)`로 주 손의 활성 효과를 확인할 수 있고, 투사체 기반 효과는 `projectile(projectile)`로 발사 시점에 기록된 강화 정보를 조회합니다.
+`EnhanceSkill`을 구현합니다. `mainHand(entity)`는 주로 쓰는 손, `projectile(projectile)`은 발사 순간 기록된 정보, `attackerActive(damager)`는 공격자 기준으로 활성 능력을 조회합니다.
 
 ```java
-import io.github.lumpq.darkforest.enhance.api.Active;
-import io.github.lumpq.darkforest.enhance.api.EnhanceSkill;
+import io.github.lumpq.darkforest.enhance.Active;
+import io.github.lumpq.darkforest.enhance.EnhanceSkill;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.plugin.Plugin;
 
-public final class ExampleSkill extends EnhanceSkill implements Listener {
-    public ExampleSkill(Plugin owner) {
-        super(owner, "addon-example");
-    }
+public record ExampleSkill(Plugin owner) implements EnhanceSkill, Listener {
+    @Override
+    public String id() { return "addon-example"; }
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_AIR
-                && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (!event.getAction().isRightClick()) return;
         Active active = mainHand(event.getPlayer());
         if (active == null) return;
-        // 여기에서 active.value(), active.settings(...) 등을 이용해 효과를 처리합니다.
+        // active.value(), active.settings(...) 등으로 효과를 처리
     }
 }
 ```
 
-이 클래스는 애드온의 `onEnable()`에서 `EnhanceApi.registerSkill(new ExampleSkill(this))`로 등록하고, `src/main/resources/enhance/skills/addon-example.yml`에 대상 그룹/해금 단계/설정값을 둡니다. `EnhanceEffect`를 직접 상속하기보다 `EnhanceStat` 또는 `EnhanceSkill`을 사용하세요. 효과별 `targets.<그룹>`의 숫자·문자열·불리언 값은 `Active`의 `binding().params()`와 lore 치환자에서 접근할 수 있으며, `parseSettings`를 구현하면 사용자 정의 설정 객체를 `Active.settings(...)`로 전달할 수 있습니다.
+`EnhanceApi.get().registerSkill(new ExampleSkill(this))`로 등록하고 `enhance/skills/addon-example.yml`에 대상과 해금 단계를 둡니다. `targets.<그룹>`의 숫자·문자열·불리언 값은 `active.binding().params()`와 lore 치환자로 쓸 수 있고, `parseSettings`를 재정의하면 `active.settings(...)`로 전용 설정 객체를 받을 수 있습니다.
 
 ### 비용 타입과 이벤트
-- 사용자 비용 타입은 `CostType`을 구현해 `id()`, `owner()`, `parse(ConfigurationSection, CostItems)`를 제공하고 `EnhanceApi.registerCostType(...)`로 등록합니다. 이 비용 등록소는 강화와 랜덤 인챈트가 공유합니다. 반환하는 `CostEntry`는 표시명/수량, 보유 확인(`has`), 차감(`take`), 보유량 표시(`haveText`), 선택적 환급(`refund`)을 구현합니다. YAML에서는 `type: <등록한 id>`를 사용합니다.
-- 강화 시도 전에는 `EnhanceEvent`에서 `getPlayer()`, `getItem()`, `getRule()`, `getLevel()`, `getTarget()`, `getChance()`를 읽고 `setCancelled(...)`, `setCancelMessage(...)`, `setChance(...)`를 사용할 수 있습니다. 아이템은 복사본으로 제공됩니다.
-- 강화 직후 `EnhancedEvent`는 `getFromLevel()`, `getToLevel()`, `getResult()`, `isProtectedUsed()`를 제공합니다. 결과 종류는 API의 `EnhanceResult` (`SUCCESS`, `FAIL`, `DOWN`, `DESTROY`)입니다.
+
+- `CostType`을 구현해 `id()`, `owner()`, `parse(ConfigurationSection, CostItems)`를 제공하고 `Darkforest.get().costs().register(...)`로 등록합니다. YAML에서는 `type: <등록한 id>`를 사용합니다. `CostEntry`의 `refund`를 구현해야 여러 비용 중 하나가 실패했을 때 되돌릴 수 있습니다.
+- `EnhanceEvent`는 강화 직전, `EnhancedEvent`는 직후에 발생합니다. `EnhanceEvent`에서는 취소와 확률 변경이 가능하며, 아이템은 복사본으로 제공됩니다.
+- `EnchantRollEvent`/`EnchantRolledEvent`, `EnchantLockEvent`/`EnchantLockedEvent`도 같은 방식입니다.
 
 ## 모듈 및 Paper 버전 설계
 
-모듈 의존 방향은 `darkforest-api`를 독립 계약으로 두고 core, mappings, plugin이 이를 참조합니다. Paper만 지원하며, 각 버전 mappings는 자체 `paperDevBundle`로 NMS를 컴파일합니다.
+SnowLib과 같은 모듈 구조를 사용합니다.
 
-| 모듈 | 역할 |
-|---|---|
-| `darkforest-api` | core에 의존하지 않는 Enhance/Enchant 공개 계약·이벤트·비용 계약과 도메인별 adapter SPI, 버전 descriptor 기반 `PaperAdapterRegistry`를 제공합니다. |
-| `darkforest-core` | 게임 기능 및 Enhance/Enchant 엔진 구현. 수식·비용 계산도 core 안에 포함하며, Paper API 접근은 API adapter facade를 사용합니다. 기본 컴파일 API는 Paper 26.3입니다. |
-| `mappings` | Paper 1.21.9 API를 최저 공통 기준으로 삼는 `enchant`, `registry`, `item`, `avatar`, `text`, `attribute`, `pack`, `nametag` 구현과 공통 패킷 처리를 보관합니다. |
-| `mappings:v1_21_9` … `mappings:v26_4` | 각 Paper 개발 번들로 컴파일한 NMS adapter와 `META-INF/darkforest/adapters/<version>.properties` descriptor를 제공합니다. API 차이가 발견되면 해당 버전 구현에서 override하고, 이름표 구현 클래스명은 `PaperNameTagAdapter`로 통일합니다. |
-| `darkforest-plugin` | bootstrap·기본 리소스·필요한 라이브러리와 8개 mappings output을 단일 JAR로 조립합니다. 기본 개발 서버 버전은 Paper 26.3입니다. |
+| 모듈 | SnowLib의 대응 모듈 | 역할 |
+|---|---|---|
+| `darkforest-api` | `snowlib-api` | 애드온이 컴파일 시 사용하는 공개 인터페이스, 값 record, 이벤트 |
+| `darkforest-core` | `snowlib-core` | `DarkforestImpl`과 모든 기능 구현, 버전 브리지 계약(`core.version`). 서버 내부 클래스를 직접 참조하지 않음 |
+| `mappings:platform:paper` | `mappings:platform:paper` | 모든 지원 버전에서 같은 Paper API로 동작하는 브리지 구현 |
+| `mappings:version:v*` | `mappings:version:v*` | 버전별 `NmsProvider`와 이름표 패킷 처리, 리소스팩 형식 번호 |
+| `darkforest-plugin` | `snowlib-plugin` | `DarkforestPlugin`, 모듈을 순서대로 시작하는 `bootstrap`, 기본 설정, 통합 JAR |
 
-지원 서버는 Paper뿐이며 Spigot과 Folia는 지원하지 않습니다. Paper 26.1 개발 번들이 없어 `mappings:v26_1`은 게시된 26.1.1 Paper 개발 번들을 사용합니다. 공통 adapter는 최저 지원 API로 컴파일하고 버전 고유 NMS/API 차이는 각 `mappings:v*` 모듈에서 처리합니다. 시작 시 `Bukkit.getMinecraftVersion()`으로 descriptor를 선택하고 모든 도메인 adapter의 버전 일치를 검사합니다. 각 버전 모듈의 `PaperNameTagAdapter`가 NMS 채널과 패킷 타입을 처리하며, 패킷 재작성 내부의 reflection은 nametag 구현에 한정됩니다. Smoke workflow는 8개 지원 Paper 버전에서 서버 시작, 플러그인 활성화, API 서비스 등록 및 provider 선택을 확인합니다.
+의존 방향은 `api ← core ← mappings ← plugin`입니다. API, core, 공통 Paper 모듈은 최저 지원 버전인 Paper 1.21.9 API와 Java 21 바이트코드로 컴파일하므로, 상위 버전에만 있는 API를 쓰면 컴파일 단계에서 드러납니다. 26.x 버전 모듈만 Java 25 바이트코드입니다.
 
-모든 지원 Paper 버전은 같은 통합 JAR을 사용하며 아바타는 네이티브 Mannequin 엔티티를 사용합니다. `avatar.pose` 값은 마네킹 자세에 적용됩니다. 스케줄링은 Paper의 Bukkit scheduler를 사용하며 공유 아바타 GUI는 동시 편집을 방지하기 위해 한 명만 열 수 있습니다.
+각 버전 모듈은 `META-INF/darkforest/nms-versions`에 `<Provider 클래스> <시작 버전> <Java>`를 한 줄로 적고, 통합 JAR에서는 한 파일로 합쳐집니다. 시작할 때 `VersionLoader`가 서버와 정확히 일치하는 모듈을, 없으면 같은 계열(예: 26.3.x)의 바로 아래 버전을 경고와 함께 선택합니다. 다른 계열만 있으면 플러그인을 켜지 않습니다. 이 점은 기본 구현으로 계속 동작하는 SnowLib과 다릅니다.
 
-Smoke workflow는 서버 기동과 plugin/provider 등록까지만 검사하며, 로그인·전투·GUI 및 실제 패킷 렌더링은 검증하지 않습니다. 운영 배포 전에는 대상 서버에서 애드온 및 Adventure 런타임 동작을 추가 확인하세요.
+지원 서버는 Paper뿐이며 Spigot과 Folia는 지원하지 않습니다. Paper 26.1 개발 번들이 없어 `v26_1`은 26.1.1 번들을 사용합니다.
+
+### SnowLibrary 연동
+
+SnowLibrary는 선택 의존성(`softdepend`)입니다. 설치되어 있으면 작업 스케줄러와 공용 설정(`feedback.yml`, `costs.yml`)에 사용하고, 없으면 내장 구현으로 동작합니다. SnowLibrary 타입을 쓰는 코드는 `core.snow` 패키지에만 있습니다. 메시지와 아이템은 SnowLibrary를 거치지 않습니다. 이미 완성된 텍스트를 다시 해석하면 플레이어가 지은 아이템 이름 속 PlaceholderAPI 치환자가 실행될 수 있기 때문입니다.
+
+### 새 Paper 버전 추가하기
+
+`gradle.properties`에 개발 번들 버전을 추가한 뒤 실행합니다. `mappings/version` 아래 모듈은 자동으로 포함됩니다.
+
+```bash
+./gradlew newVersion -Pid=v26_5 -Pfrom=v26_4 -Psince=26.5 -Pbundle=paperBundle26_5 -Pjava=25
+```
+
+생성된 `NmsProvider`의 리소스팩 형식 번호와 달라진 API를 수정하고, `.github/workflows/server-smoke.yml`의 버전 목록에도 추가하세요.
 
 ## 코드 구성
 
-| 소스 경로 | 책임 |
+`darkforest-core`의 `io.github.lumpq.darkforest.core` 아래 구성입니다.
+
+| 패키지 | 책임 |
 |---|---|
-| `darkforest-core/src/main/java/io/github/lumpq/darkforest/Darkforest.java` | 플러그인 시작/종료, 내장 효과 등록, 리스너·반복 작업·명령어 초기화 |
-| `darkforest-api/src/main/java/io/github/lumpq/darkforest/enhance/api/`, `.../enchant/api/`, `.../common/cost/` | `EnhanceApi` 진입점과 강화 확장 계약, 인챈트 API, 비용 인터페이스 |
-| `darkforest-api/src/main/java/io/github/lumpq/darkforest/<domain>/adapter/` | 인챈트·registry·아이템·아바타·텍스트·attribute·pack·nametag의 공개 adapter 계약 |
-| `darkforest-plugin/src/main/java/io/github/lumpq/darkforest/integration/DarkforestApiProvider.java` | 공개 API 호출을 core 엔진으로 연결 |
-| `mappings/src/main/java/io/github/lumpq/darkforest/mappings/<domain>/` | Paper 1.21.9 기준 공통 구현과 도메인별 변환 |
-| `mappings/v*/src/main/java/io/github/lumpq/darkforest/mappings/v*/` | 각 Paper 개발 번들 기준 NMS 및 필요한 API 차이 adapter (`PaperNameTagAdapter`) |
-| `auth/` | Discord 봇(JDA), 계정 등록·저장, 접속 차단, 게임 내 이름 변경 및 매핑 어댑터 이름표 연결 |
-| `avatar/` | 접속 종료 플레이어의 인벤토리·체력 저장, 마네킹 복구와 상호작용 GUI |
-| `command/` | `/darkforest` 라우팅, 리로드 및 탭 완성 |
-| `enchant/` | 랜덤 인챈트 엔진·슬롯·가중치·저주·비용, GUI와 명령어 구현 (공개 계약·이벤트는 `darkforest-api`) |
-| `enhance/EnhanceRuntime.java`, `EnhanceConfig.java` | 강화 설정 로드, 단계/PDC, 확률 판정, 메시지·효과·로어 갱신 |
-| `enhance/EnhanceGuiImpl.java`, `EnhanceCommandImpl.java` | 강화 GUI 이벤트와 명령 처리 |
-| `enhance/api/` | 강화 엔진과 공개 API 연결, `AttributeStat` helper |
-| `enhance/cost/` | 강화 비용 타입 구현, 비용 검사/차감/환급, 커스텀 아이템과 보호석 |
-| `common/cost/` | 강화·랜덤 인챈트가 공유하는 비용 파서, 비용 타입 등록소와 비용 처리 (공개 계약은 `darkforest-api`) |
-| `enhance/engine/` | 장비 능력치 주기 처리, 접속 시 처리, 투사체 강화 정보 기록 |
-| `enhance/stat/`, `enhance/skill/` | 내장 능력치 7종과 특수 능력 구현 |
-| `enhance/lore/` | MiniMessage lore 템플릿, 숫자/수식 파싱, 바닐라 속성 툴팁 및 GUI 미리보기 |
-| `game/ender/` | 엔드 일정·출입·드래곤 처치/부활/스킬·관리 명령 |
-| `game/nether/` | 시간 문자열 파싱과 네더 화염 규칙 |
-| `pack/` | 이미지·아이템·사운드 에셋 변환, 글리프 관리, zip 생성·호스팅·전송 |
-| `darkforest-plugin/src/main/resources/` | 사용자 기본 YAML, `plugin.yml`, 효과별 예제 설정 |
-| `darkforest-core/src/test/` | JUnit 테스트 |
+| `DarkforestImpl` | `Darkforest` 구현. 모듈 보관, 반복 작업, 설정 다시 읽기, 종료 정리 |
+| `enhance/` | `EnhanceApiImpl`(API 구현), `EnhanceEngine`(단계·확률·lore), `EffectStateImpl`(효과 설정 상태), GUI, 명령어 |
+| `enhance/stat/`, `enhance/skill/` | 내장 능력치 7종과 특수 능력 14종 |
+| `enhance/engine/`, `enhance/lore/`, `enhance/cost/` | 장비 검사와 투사체 기록, lore와 미리보기, 강화 비용과 보호석 |
+| `enchant/` | `EnchantApiImpl`, `EnchantEngine`(굴림·고정·슬롯), GUI, 명령어 |
+| `cost/` | `CostRegistryImpl`, 내장 비용 종류, 커스텀 아이템, 비용 차감과 환급 |
+| `auth/`, `family/`, `avatar/` | 디스코드 인증과 유저 평가, 가문, 접속 종료 아바타 |
+| `game/`, `pack/` | 엔드·네더·월드·게임룰, 리소스팩 생성과 호스팅 |
+| `command/`, `common/`, `config/`, `util/` | 명령어 라우팅, 공용 도구, 설정 파일 |
+| `scheduler/`, `snow/` | 작업 예약 진입점, SnowLibrary 연동 |
+| `version/` | 버전 모듈 선택과 브리지 인터페이스 |
 
 ## 개발 및 검증
 
-- Java toolchain은 API/core/plugin과 26.x mappings에서 JDK 25, 1.21.x mappings에서 JDK 24를 사용합니다. 빌드 환경에 두 JDK를 설치하세요. 서버 API와 Netty는 compile-only로 사용하며 서버가 런타임에 제공합니다.
-- Java compile release는 21로 맞춰 1.21.x 서버에서 class-file 버전을 읽을 수 있게 합니다. Paper 26.x 실행에는 Java 25가 필요합니다.
-- 테스트는 JUnit 5이며 `.\gradlew.bat test`로 실행합니다. 패키징은 `.\gradlew.bat build`이며, 서버 실행은 `.\gradlew.bat :darkforest-plugin:runServer`입니다.
-- `.github/workflows/build-test.yml`은 pull request와 main push에서 전체 테스트 및 통합 JAR 빌드를 수행합니다.
-- `.github/workflows/server-smoke.yml`은 요청된 8개 Paper 버전의 실제 서버를 matrix로 기동해 통합 JAR을 검증합니다.
-- `.github/workflows/release-assets.yml`은 non-SNAPSHOT Release에 통합 플러그인 JAR과 독립 API JAR을 첨부합니다.
-- `.github/workflows/publish-api.yml`은 독립 `darkforest-api` artifact만 GPG 서명해 Maven Central에 공개합니다. Release 태그의 `v` 접두사는 제거되어 Maven 버전이 되며, 수동 실행은 `version` 입력을 받습니다. 실제 게시에는 Central Portal namespace와 workflow secrets가 필요합니다.
-- 남은 Paper API 직접 사용과 adapter 적용 범위는 `darkforest-core/VERSIONED_API_AUDIT.md`에 구분해 기록했습니다. adapter 계약은 API에, Paper 구현은 기능별 mappings 디렉터리에 둡니다.
-- 변경 후 YAML 들여쓰기와 재료/그룹 ID를 확인하고 서버 로그에서 설정 파싱 경고를 살펴보세요. 운영 서버 설정을 바꾸기 전에 백업하고, 게임 내 `/darkforest enhance info`, `/darkforest end status`, `/darkforest pack info`로 반영 여부를 확인하세요.
+- JDK 21과 JDK 25가 필요합니다. 1.21.x 버전 모듈은 21, 나머지는 25 toolchain을 사용합니다.
+- 테스트는 `./gradlew test`, 통합 JAR 빌드는 `./gradlew build`입니다. 결과는 `darkforest-plugin/build/libs/`에 생깁니다.
+- 테스트 서버는 `./gradlew runServer -Pmc=1.21.11`처럼 버전을 지정해 켭니다. 생략하면 26.3이며 `.server/<버전>`에 따로 보관됩니다.
+- 의존성 버전은 각 모듈의 `gradle.lockfile`로 고정합니다. 의존성을 바꿨다면 `./gradlew resolveAndLockAll --write-locks`를 실행하세요.
+- `build-test.yml`은 전체 테스트와 통합 JAR 빌드를, `server-smoke.yml`은 지원하는 8개 Paper 버전에서 실제 서버를 켜 모듈 선택과 시작 결과를 확인합니다. 로그인, 전투, GUI, 패킷 렌더링은 검증하지 않습니다.
+- `release-assets.yml`은 Release에 플러그인과 API JAR을 첨부하고, `publish-api.yml`은 API를 서명해 Maven Central에 게시합니다.
+- 운영 서버 설정을 바꾸기 전에 백업하고, `/darkforest status`로 모듈별 시작 결과를 확인하세요.

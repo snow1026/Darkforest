@@ -20,7 +20,9 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: |
+            21
+            25
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,13 +46,21 @@ jobs:
       matrix:
         include:
           - version: '1.21.9'
+            module: v1_21_9
           - version: '1.21.10'
+            module: v1_21_10
           - version: '1.21.11'
+            module: v1_21_11
           - version: '26.1.1'
+            module: v26_1
           - version: '26.1.2'
+            module: v26_1_2
           - version: '26.2'
+            module: v26_2
           - version: '26.3'
+            module: v26_3
           - version: '26.4'
+            module: v26_4
     steps:
       - name: Download unified plugin JAR
         uses: actions/download-artifact@v4
@@ -79,7 +89,8 @@ jobs:
 
       - name: Verify server and plugin startup
         env:
-          EXPECTED_ADAPTER: ${{ matrix.version }}
+          EXPECTED_MODULE: ${{ matrix.module }}
+          SERVER_VERSION: ${{ matrix.version }}
         run: |
           ready=false
           for attempt in $(seq 1 60); do
@@ -101,8 +112,11 @@ jobs:
             exit 1
           fi
           printf '%s' "$logs" | grep -Fq 'Enabling Darkforest v'
-          printf '%s' "$logs" | grep -Fq 'Darkforest API service registered'
-          printf '%s' "$logs" | grep -Fq "Paper name-tag adapter ready: $EXPECTED_ADAPTER"
+          printf '%s' "$logs" | grep -Fq "[정상] 버전 모듈: Minecraft $SERVER_VERSION, 모듈 $EXPECTED_MODULE"
+          if printf "%s" "$logs" | grep -Fq "[실패]"; then
+            echo "A Darkforest module failed to start." >&2
+            exit 1
+          fi
 
       - name: Show logs and clean up
         if: always()

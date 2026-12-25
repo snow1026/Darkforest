@@ -1,21 +1,11 @@
 # darkforest-api
 
-This module provides one compile-time entry point for add-ons. It owns the public `EnhanceApi` and `EnchantApi` facades, the stable `DarkforestApi` contract, and the extension types, events, and cost contracts used by add-ons. Enhancement access is exposed only through `EnhanceApi` and `DarkforestApi.enhance()`.
-
-The facades delegate to internal engines in `darkforest-core`; the published API has no core or shared-module dependency. The Paper API remains a separate compile-only server dependency because Bukkit/Paper types appear in public method signatures. Domain adapter contracts and the version-descriptor registry are in this artifact under packages such as `enchant.adapter`, `item.adapter`, and `nametag.adapter`; Paper implementations and NMS classes are bundled by the plugin, not published as API dependencies. At runtime, install the Darkforest plugin JAR; do not package the API or core classes inside the add-on JAR.
-
-## Maven Central
-
-The release workflow publishes the standalone API as `io.github.snow1026:darkforest-api`:
+애드온이 컴파일 시 사용하는 공개 API입니다. `Darkforest`, `EnhanceApi`, `EnchantApi`, `CostRegistry` 인터페이스와 확장 계약, 값 record, 이벤트를 제공합니다. 구현은 `darkforest-core`에 있으며 서버에 설치한 Darkforest 플러그인이 제공합니다.
 
 ```kotlin
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     compileOnly("io.github.snow1026:darkforest-api:<version>")
 }
 ```
 
-If the add-on build does not already provide the target Bukkit/Paper API on its compile classpath, add the Paper repository and a matching `paper-api` `compileOnly` dependency. Maven Central credentials are not needed to consume the published API. To publish a release, configure the Central Portal namespace and GPG/Central Portal secrets documented in the root [README](../README.md). Declare `depend: [Darkforest]` in the add-on's `plugin.yml` so the runtime API is available before the add-on enables.
+애드온의 `plugin.yml`에는 `depend: [Darkforest]`를 적고, API 클래스를 애드온 JAR에 포함하지 마세요. 예제와 이전 API에서 옮기는 방법은 저장소의 [README](../README.md#확장-api)를 참고하세요.

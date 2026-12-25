@@ -1,9 +1,9 @@
 package io.github.lumpq.darkforest.enhance.lore;
 
-import io.github.lumpq.darkforest.enhance.api.Active;
-import io.github.lumpq.darkforest.enhance.api.Binding;
-import io.github.lumpq.darkforest.enhance.api.EnhanceEffect;
-import io.github.lumpq.darkforest.enhance.api.EnhanceRule;
+import io.github.lumpq.darkforest.enhance.Active;
+import io.github.lumpq.darkforest.enhance.Binding;
+import io.github.lumpq.darkforest.enhance.EnhanceEffect;
+import io.github.lumpq.darkforest.enhance.EnhanceRule;
 import org.bukkit.inventory.ItemStack;
 
 /** Context provided when rendering an effect's lore. */
