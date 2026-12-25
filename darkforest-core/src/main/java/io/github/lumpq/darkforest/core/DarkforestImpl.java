@@ -1,5 +1,7 @@
 package io.github.lumpq.darkforest.core;
 
+import io.github.lumpq.darkforest.core.materials.DismantleGui;
+import io.github.lumpq.darkforest.core.materials.MaterialService;
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.DarkforestProvider;
 import io.github.lumpq.darkforest.core.admin.Alerts;
@@ -113,6 +115,7 @@ public final class DarkforestImpl implements Darkforest, Listener {
     private ServerWatch watch;
     private StorageAudit storageAudit;
     private VoteService votes;
+    private MaterialService materials;
     private FamilyBoard board;
     private FamilyRestore familyRestore;
     private EndListener endListener;
@@ -186,6 +189,7 @@ public final class DarkforestImpl implements Darkforest, Listener {
     public ServerWatch watch() { return watch; }
     public StorageAudit storageAudit() { return storageAudit; }
     public VoteService votes() { return votes; }
+    public MaterialService materials() { return materials; }
     public FamilyBoard board() { return board; }
     public FamilyRestore familyRestore() { return familyRestore; }
 
@@ -269,6 +273,13 @@ public final class DarkforestImpl implements Darkforest, Listener {
         if (pylonTask != null) pylonTask.cancel();
         long interval = Math.max(5L, plugin.getConfig().getLong("pylon.check-interval-ticks", 20L));
         pylonTask = Scheduler.runGlobalTimer(plugin, guarded("파일런", pylonService::tick), interval, interval);
+    }
+
+    /** 강화석과 마법가루 얻기: 채굴, 낚시, 제작, 분해 */
+    public void startMaterials() {
+        materials = new MaterialService(this);
+        listen(materials);
+        new DismantleGui(this, materials).register();
     }
 
     public void startAvatars() {
@@ -389,6 +400,7 @@ public final class DarkforestImpl implements Darkforest, Listener {
             if (pylonTask != null) pylonTask.cancel();
             if (pylonService != null) pylonService.shutdown();
         });
+        safely("재료 조합법", () -> { if (materials != null) materials.shutdown(); });
         safely("이름표 패킷", () -> nameTagPackets.unregister(plugin));
         safely("게임룰", () -> { if (gameRules != null) gameRules.stop(); });
         safely("아바타", () -> { if (avatarManager != null) avatarManager.shutdown(); });

@@ -50,6 +50,7 @@ public final class SettingsCommand {
             "family.vote.tie", List.of("leader", "fail"),
             "pylon.place.height-rule", List.of("at-or-below", "exact", "at-or-above"),
             "game.chat.mode", List.of("blocked", "family", "all"),
+            "materials.dismantle.grindstone", List.of("menu", "blocked", "vanilla"),
             "pylon.break.drop", List.of("own", "always", "never"),
             "pylon.recruit.algorithm.sessions", List.of("latest", "all"));
 
@@ -72,7 +73,10 @@ public final class SettingsCommand {
             case "enhance" -> enhance(l);
             case "enchant" -> enchant(l);
             case "end" -> end(l);
-            case "item" -> auto(l, "world.yml", "item-rules");
+            case "item" -> {
+                auto(l, "world.yml", "item-rules");
+                auto(l, "items.yml", "materials");
+            }
             case "pylon" -> auto(l, "pylon.yml", "pylon");
             case "game" -> {
                 auto(l, "team.yml", "game");
@@ -465,7 +469,10 @@ public final class SettingsCommand {
                 darkforest.enchant().refreshActive();
                 darkforest.enchantEngine().reload();
             }
-            case "item" -> darkforest.reloadManagedConfig();
+            case "item" -> {
+                darkforest.reloadManagedConfig();
+                if (darkforest.materials() != null) darkforest.materials().reload();
+            }
             case "pylon" -> {
                 darkforest.reloadManagedConfig();
                 darkforest.reloadPylonTask();

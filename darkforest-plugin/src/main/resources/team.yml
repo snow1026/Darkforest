@@ -333,7 +333,7 @@ game:
 rules:
   title: "게임 규칙"
   extra: []                       # 직접 추가할 규칙. 예) ["버그를 악용하지 마세요.", "욕설을 하지 마세요."]
-  hidden-sections: []             # 적지 않을 항목. family, game, pylon, zone, destroy, death, features, info, items, world, end, hours, avatar, equipment, extra
+  hidden-sections: []             # 적지 않을 항목. materials, family, game, pylon, zone, destroy, death, features, info, items, world, end, hours, avatar, equipment, extra
   ingame:
     full: false                   # 모두에게 보낼 때 true: 전체 내용 | false: 눌러서 볼 수 있는 목록
   # 규칙 글 하나를 계속 고쳐 쓰고, yml 을 고쳐 다시 읽으면 달라진 내용을 패치 글로 올립니다. 인증과 Discord 봇이 필요합니다.

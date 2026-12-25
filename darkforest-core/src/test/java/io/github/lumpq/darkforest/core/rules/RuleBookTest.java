@@ -21,7 +21,7 @@ class RuleBookTest {
     @BeforeEach
     void load() {
         main = new YamlConfiguration();
-        for (String file : List.of("config.yml", "world.yml", "players.yml", "team.yml", "pylon.yml")) {
+        for (String file : List.of("config.yml", "world.yml", "players.yml", "team.yml", "pylon.yml", "items.yml")) {
             YamlConfiguration yaml = yaml(file);
             for (String key : yaml.getKeys(true)) if (!yaml.isConfigurationSection(key)) main.set(key, yaml.get(key));
         }

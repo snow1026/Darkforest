@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @SuppressWarnings("unused")
 public final class Textures implements Listener {
     /** 창 줄 수에 맞춰 그린 이미지라 줄 수가 다르면 사용하지 않음 */
-    private static final List<String> GUIS = List.of("enhance", "enchant", "lock_2", "lock_3", "lock_4", "lock_5", "lock_6",
+    private static final List<String> GUIS = List.of("enhance", "enchant", "dismantle", "lock_2", "lock_3", "lock_4", "lock_5", "lock_6",
             "pylon_recruit", "pylon_revive", "pylon_gift", "pylon_list");
     /**
      * 줄 수나 버튼에 맞춰 고르는 배경과 그 줄 수. 창 제목에 넣을 글자 이미지로 등록하며, 버튼 테두리는 {@link #FRAMES}를
@@ -49,7 +49,7 @@ public final class Textures implements Listener {
     /** 모서리 장식이 창 밖으로 나오도록 이미지 둘레에 둔 여백 */
     private static final int MARGIN = 12;
     private static final List<String> ITEMS = List.of("enhance_stone", "enchant_dust", "protect_stone",
-            "button_enhance", "button_enhance_off", "button_max", "button_info", "button_roll", "button_roll_off",
+            "button_enhance", "button_enhance_off", "button_max", "button_info", "button_dismantle", "button_dismantle_off", "result_hint", "button_roll", "button_roll_off",
             "button_lock", "button_lock_off", "button_back", "slot_hint",
             "tome_free", "tome_locked", "tome_unlockable", "tome_cursed", "tome_limit",
             "pylon_recruit", "pylon_revive", "pylon_shop", "pylon_scout", "pylon_gift", "pylon_storage", "pylon_draw",

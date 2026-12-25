@@ -31,7 +31,7 @@ final class SettingsMenu {
             new Source("players.yml", "플레이어", Material.PLAYER_HEAD, "Discord 인증, 유저 평가, 접속 종료 아바타"),
             new Source("team.yml", "가문과 팀 게임", Material.WHITE_BANNER, "가문, 산개, 승리 조건, 사망 제한, 채팅"),
             new Source("pylon.yml", "파일런", Material.BEACON, "파일런 규칙, 창고, 메뉴, 상점"),
-            new Source("items.yml", "아이템과 비용", Material.CHEST, "커스텀 아이템, 장비 그룹, 강화·인챈트 비용"),
+            new Source("items.yml", "아이템과 비용", Material.CHEST, "커스텀 아이템, 강화석·마법가루 얻기, 장비 그룹, 비용"),
             new Source("enhance.yml", "강화", Material.ANVIL, "단계와 확률, 표시, 강화 창, 메시지"),
             new Source("abilities.yml", "능력", Material.BLAZE_POWDER, "강화 능력치와 특수 능력"),
             new Source("enchant.yml", "랜덤 인챈트", Material.ENCHANTING_TABLE, "후보, 슬롯, 저주, 고정, 창, 메시지"));

@@ -1,4 +1,4 @@
-# 아이템과 비용 설정. 순서: 커스텀 아이템 → 장비 그룹 → 비용. 바꾼 뒤 /darkforest reload item
+# 아이템과 비용 설정. 순서: 커스텀 아이템 → 강화석·마법가루 얻기 → 장비 그룹 → 비용. 바꾼 뒤 /darkforest reload item
 # 지급: /darkforest item give <플레이어|@a> <아이템> [수량]
 
 # 모든 기능에서 공유하는 사용자 정의 아이템
@@ -61,6 +61,138 @@ custom:
       - "<gray>부순 적은 함정에 걸립니다."
     glow: false
     match: [marker]
+
+# ============================== 강화석과 마법가루 얻기 ==============================
+# 기본값은 한 가지에 집중했을 때 1시간에 강화석 약 50개, 마법가루 약 65개를 얻도록 맞췄습니다.
+#   강화석   광산에서 1시간: 채굴로 약 30개 + 캔 철 원석 40개로 제작해 20개
+#   마법가루 낚시로 1시간: 낚시로 약 43개 + 청금석과 레드스톤 28개씩으로 제작해 21개
+# 얻은 재료는 게임 중이고 가문이 있으면 파일런의 선물보관함으로 들어갑니다. 제작과 분해로 얻은 것은 바로 인벤토리에 들어갑니다.
+# 기본으로 적혀 있는 항목은 줄을 지우면 기본값을 쓰므로, 없애려면 0 이나 enabled: false 로 바꾸세요.
+materials:
+  # 광물을 캘 때. 캘 수 있는 도구로 캐야 하며 행운 인챈트는 영향을 주지 않습니다.
+  mining:
+    enabled: true
+    only-during-game: false       # true: 팀 게임 중에만 나옴
+    allow-silk-touch: false       # false: 섬세한 손길로 광물을 그대로 얻으면 나오지 않음 (고대 잔해는 제외)
+    allow-placed: false           # false: 플레이어가 놓거나 피스톤으로 옮긴 광물에서는 나오지 않음
+    drops:                        # custom 의 ID. 여러 개를 적으면 따로따로 확률을 계산
+      enhance-stone:
+        min: 1                    # 나왔을 때의 개수
+        max: 4
+        chances:                  # 블록 이름과 확률(%)
+          IRON_ORE: 5
+          DEEPSLATE_IRON_ORE: 5
+          GOLD_ORE: 8
+          DEEPSLATE_GOLD_ORE: 8
+          NETHER_GOLD_ORE: 0      # 네더 금광석은 흔하고 빨리 캐므로 기본으로 제외
+          DIAMOND_ORE: 15
+          DEEPSLATE_DIAMOND_ORE: 15
+          EMERALD_ORE: 30
+          DEEPSLATE_EMERALD_ORE: 30
+          ANCIENT_DEBRIS: 40
+      # enchant-dust: { min: 1, max: 2, chances: { LAPIS_ORE: 10 } }   # 마법가루도 광물에서 나오게 하는 예
+
+  # 물고기, 보물, 쓰레기 가운데 무엇이든 낚았을 때. 낚은 것과 함께 얻습니다.
+  fishing:
+    enabled: true
+    only-during-game: false
+    open-water-only: false        # true: 넓은 물에서 낚을 때만 나옴 (좁은 자동 낚시터 방지)
+    drops:
+      enchant-dust: { chance: 13, min: 1, max: 3 }   # 확률(%)과 개수
+
+  # 제작대 조합법. shape 는 1~3줄이고 빈칸은 공백입니다. 재료는 재질 이름, custom 의 ID, 또는 [재질, 재질] 처럼 아무거나 되는 목록입니다.
+  crafting:
+    enabled: true
+    recipes:
+      enhance-stone:
+        enabled: true
+        result: enhance-stone
+        amount: 2
+        shape: ["SIS", "IRI", "SIS"]
+        ingredients:
+          S: [COBBLESTONE, COBBLED_DEEPSLATE]
+          I: RAW_IRON             # 철 원석은 광산에서만 나오므로 철 골렘 농장으로는 만들 수 없음
+          R: REDSTONE
+      enchant-dust:
+        enabled: true
+        result: enchant-dust
+        amount: 3
+        shape: ["LRL", "RBR", "LRL"]
+        ingredients:
+          L: LAPIS_LAZULI
+          R: REDSTONE
+          B: BONE_MEAL
+
+  # 장비 분해. 숫돌을 누르면 열리는 창에서 장비를 골라 분해합니다.
+  dismantle:
+    enabled: true
+    grindstone: menu              # menu(분해 창) | blocked(사용 금지) | vanilla(원래 숫돌)
+    result: enhance-stone         # custom 의 ID
+    allow-enhanced: false         # false: 강화한 장비는 실수로 분해하지 않도록 막음
+    allow-enchanted: true         # 인챈트된 장비. 인챈트는 사라짐
+    scale-by-durability: false    # true: 남은 내구도에 비례해 줄고 소수점은 버림
+    # 장비마다 나오는 개수. 0 이면 분해할 수 없습니다. 적지 않은 장비도 분해할 수 없습니다.
+    # 기준: 철은 들어간 철 3개마다 1개, 다이아몬드는 1개마다 1개, 네더라이트는 다이아몬드 장비의 개수 + 네더라이트 주괴 1개당 3개
+    items:
+      IRON_HELMET: 1
+      IRON_CHESTPLATE: 2
+      IRON_LEGGINGS: 2
+      IRON_BOOTS: 1
+      IRON_PICKAXE: 1
+      IRON_AXE: 1
+      DIAMOND_HELMET: 5
+      DIAMOND_CHESTPLATE: 8
+      DIAMOND_LEGGINGS: 7
+      DIAMOND_BOOTS: 4
+      DIAMOND_SWORD: 2
+      DIAMOND_PICKAXE: 3
+      DIAMOND_AXE: 3
+      DIAMOND_SHOVEL: 1
+      DIAMOND_HOE: 2
+      NETHERITE_HELMET: 8
+      NETHERITE_CHESTPLATE: 11
+      NETHERITE_LEGGINGS: 10
+      NETHERITE_BOOTS: 7
+      NETHERITE_SWORD: 5
+      NETHERITE_PICKAXE: 6
+      NETHERITE_AXE: 6
+      NETHERITE_SHOVEL: 4
+      NETHERITE_HOE: 5
+    sounds:                       # sound: none 이면 소리 없음
+      select: { sound: "item.armor.equip_iron", volume: 1.0, pitch: 1.1 }
+      success: { sound: "block.grindstone.use", volume: 1.0, pitch: 1.0 }
+      invalid: { sound: "block.anvil.land", volume: 1.0, pitch: 1.2 }
+    # 슬롯 번호는 왼쪽 위가 0이고 오른쪽으로 갈수록 1씩, 아래로 내려갈수록 9씩 커집니다.
+    menu:
+      title: "장비 분해"
+      rows: 5
+      design: { enable: true, name: gui/dismantle, rows: 5, show-title: true }
+      filler: { enabled: true, material: GRAY_STAINED_GLASS_PANE, name: " ", hide-tooltip: true }
+      target-slot: 11             # 고른 장비
+      result-slot: 15             # 나올 재료
+      target-empty: { material: LIGHT_GRAY_STAINED_GLASS_PANE, texture: item/slot_hint, name: "<gray>인벤토리에서 분해할 장비를 선택하세요" }
+      result-empty: { material: LIGHT_GRAY_STAINED_GLASS_PANE, texture: item/result_hint, name: "<gray>분해하면 나올 재료" }
+      info:
+        enabled: true
+        slot: 8
+        material: PAPER
+        texture: item/button_info
+        name: "<#ffd86b>분해 안내"
+        lore: ["<gray>1. 아래 인벤토리에서 장비를 클릭합니다.", "<gray>2. 나올 개수를 확인합니다.", "<gray>3. 숫돌 버튼을 누르면 분해합니다.", "", "<gray>철과 다이아몬드, 네더라이트 장비를 분해할 수 있습니다.", "<red>분해한 장비는 되돌릴 수 없습니다."]
+      button:
+        slot: 31
+        empty: { material: GRINDSTONE, texture: item/button_dismantle_off, name: "<gray>장비를 먼저 선택하세요" }
+        ready: { material: GRINDSTONE, texture: item/button_dismantle, name: "<yellow>분해하기", lore: ["<item> <gray>→ <result> <white><amount>개", "", "<red>장비가 사라집니다", "<dark_gray>클릭하면 분해합니다"] }
+
+  # 값은 문자열(채팅)이거나 chat, actionbar, title, subtitle, sound 항목을 가질 수 있습니다.
+  messages:
+    mined: { actionbar: "<item> <white>+<amount>", sound: "entity.experience_orb.pickup" }
+    fished: { actionbar: "<item> <white>+<amount>", sound: "entity.experience_orb.pickup" }
+    dismantled: "<green>분해했습니다. <item> <gray>→ <result> <white><amount>개"
+    not-dismantlable: "<red>분해할 수 없는 아이템입니다."
+    enhanced: "<red>강화한 장비는 분해할 수 없습니다."
+    enchanted: "<red>인챈트된 장비는 분해할 수 없습니다."
+    grindstone-blocked: "<red>숫돌은 사용할 수 없습니다."
 
 # 강화 가능한 장비 그룹. abilities.yml과 아래 costs 의 그룹별 비용에서 참조합니다.
 groups:

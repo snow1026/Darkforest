@@ -36,6 +36,7 @@ class ResourcesTest {
     void backgroundsMatchTheirWindowSize() throws Exception {
         assertBackground("enhance", YamlConfiguration.loadConfiguration(RESOURCES.resolve("enhance.yml").toFile()).getInt("gui.rows"));
         assertBackground("enchant", YamlConfiguration.loadConfiguration(RESOURCES.resolve("enchant.yml").toFile()).getInt("gui.rows"));
+        assertBackground("dismantle", YamlConfiguration.loadConfiguration(RESOURCES.resolve("items.yml").toFile()).getInt("materials.dismantle.menu.rows"));
         for (int rows = 2; rows <= 6; rows++) assertBackground("lock_" + rows, rows);
         YamlConfiguration pylon = YamlConfiguration.loadConfiguration(RESOURCES.resolve("pylon.yml").toFile());
         for (String name : pylon.getConfigurationSection("pylon-menu").getKeys(false)) {
@@ -108,6 +109,37 @@ class ResourcesTest {
                 assertEquals(16, image.getHeight(), file.toString());
             }
         }
+    }
+
+    /** 한 가지에 집중했을 때 1시간에 강화석 약 50개, 마법가루 약 65개. 채굴과 낚시의 속도는 가정한 값 */
+    @Test
+    void materialsPerHourMatchTheTarget() {
+        var materials = YamlConfiguration.loadConfiguration(RESOURCES.resolve("items.yml").toFile()).getConfigurationSection("materials");
+        var stone = materials.getConfigurationSection("mining.drops.enhance-stone");
+        double mined = 0;
+        for (var ore : java.util.Map.of("IRON", 130, "GOLD", 30, "DIAMOND", 18, "EMERALD", 2).entrySet()) {
+            assertEquals(stone.getDouble("chances." + ore.getKey() + "_ORE"), stone.getDouble("chances.DEEPSLATE_" + ore.getKey() + "_ORE"), ore.getKey());
+            mined += ore.getValue() * stone.getDouble("chances." + ore.getKey() + "_ORE") / 100 * (stone.getInt("min") + stone.getInt("max")) / 2;
+        }
+        double stones = mined + 40 / 4 * materials.getInt("crafting.recipes.enhance-stone.amount"); // 철 원석 40개
+        assertEquals(50, stones, 3);
+        var dust = materials.getConfigurationSection("fishing.drops.enchant-dust");
+        double fished = 167 * dust.getDouble("chance") / 100 * (dust.getInt("min") + dust.getInt("max")) / 2; // 한 번에 약 21.5초
+        assertEquals(65, fished + 7 * materials.getInt("crafting.recipes.enchant-dust.amount"), 3);
+    }
+
+    /** 분해로 나오는 개수: 철 3개당 1개, 다이아몬드 1개당 1개, 네더라이트 주괴 1개당 3개를 더함 */
+    @Test
+    void dismantleYieldsFollowTheIngredients() {
+        var items = YamlConfiguration.loadConfiguration(RESOURCES.resolve("items.yml").toFile()).getConfigurationSection("materials.dismantle.items");
+        java.util.Map<String, Integer> used = java.util.Map.of("HELMET", 5, "CHESTPLATE", 8, "LEGGINGS", 7, "BOOTS", 4, "SWORD", 2, "PICKAXE", 3, "AXE", 3, "SHOVEL", 1, "HOE", 2);
+        used.forEach((part, count) -> {
+            assertEquals(count / 3, items.getInt("IRON_" + part), part);
+            assertEquals(count, items.getInt("DIAMOND_" + part), part);
+            assertEquals(count + 3, items.getInt("NETHERITE_" + part), part);
+            assertFalse(items.contains("GOLDEN_" + part), part);
+        });
+        for (String name : items.getKeys(false)) assertNotNull(org.bukkit.Material.getMaterial(name), name);
     }
 
     @Test

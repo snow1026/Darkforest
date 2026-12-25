@@ -51,6 +51,7 @@ final class RuleBook {
         if (game) death(pylon);
         if (pylon) features();
         chat(game, pylon);
+        materials();
         items();
         world();
         end();
@@ -322,6 +323,48 @@ final class RuleBook {
         }
         addIf(pylon, "coordinates", on("pylon.coordinates.game") ? "파일런의 좌표는 가문 구성원에게 보입니다." : "파일런의 좌표는 알려 주지 않습니다.");
         if (on("world.compass.enabled")) add("compass", "나침반은 월드의 " + number(c.getDouble("world.compass.target-x")) + ", " + number(c.getDouble("world.compass.target-z")) + " 지점을 가리킵니다.");
+    }
+
+    /** 강화석과 마법가루를 얻는 방법 */
+    private void materials() {
+        section("materials", "강화석과 마법가루");
+        ConfigurationSection mined = c.getConfigurationSection("materials.mining.drops");
+        if (on("materials.mining.enabled") && mined != null) for (String id : mined.getKeys(false)) {
+            ConfigurationSection chances = mined.getConfigurationSection(id + ".chances");
+            if (chances == null) continue;
+            Map<String, String> shown = new java.util.LinkedHashMap<>(); // 심층암 광석은 확률이 같으면 한 번만 적음
+            for (String ore : chances.getKeys(false)) {
+                if (chances.getDouble(ore) <= 0) continue;
+                String base = ore.replace("DEEPSLATE_", "");
+                if (!base.equals(ore) && chances.getDouble(base) == chances.getDouble(ore)) continue;
+                shown.put(ore, item(ore) + " " + number(chances.getDouble(ore)) + "%");
+            }
+            addIf(!shown.isEmpty(), "mine-" + id, "광물을 캐면 " + josa(item(id), "이", "가") + " " + range(mined, id) + "개 나옵니다: " + String.join(", ", shown.values()) + ". 섬세한 손길로 캐거나 직접 놓은 광물에서는 나오지 않습니다.");
+        }
+        ConfigurationSection fished = c.getConfigurationSection("materials.fishing.drops");
+        if (on("materials.fishing.enabled") && fished != null) for (String id : fished.getKeys(false)) {
+            addIf(fished.getDouble(id + ".chance") > 0, "fish-" + id, "낚시에 성공하면 " + number(fished.getDouble(id + ".chance")) + "% 확률로 " + josa(item(id), "이", "가") + " " + range(fished, id) + "개 나옵니다.");
+        }
+        ConfigurationSection recipes = c.getConfigurationSection("materials.crafting.recipes");
+        if (on("materials.crafting.enabled") && recipes != null) for (String id : recipes.getKeys(false)) {
+            ConfigurationSection recipe = recipes.getConfigurationSection(id);
+            if (recipe == null || !recipe.getBoolean("enabled")) continue;
+            Map<String, Integer> need = new java.util.LinkedHashMap<>();
+            for (char symbol : String.join("", recipe.getStringList("shape")).toCharArray()) {
+                if (symbol == ' ') continue;
+                String path = "ingredients." + symbol;
+                need.merge(recipe.isList(path) ? recipe.getStringList(path).stream().map(this::item).collect(Collectors.joining("·")) : item(recipe.getString(path, "")), 1, Integer::sum);
+            }
+            add("craft-" + id, "제작대에서 " + need.entrySet().stream().map(entry -> entry.getKey() + " " + entry.getValue() + "개").collect(Collectors.joining(", ")) + "로 " + item(recipe.getString("result", id)) + " " + recipe.getInt("amount") + "개를 만들 수 있습니다.");
+        }
+        String grindstone = text("materials.dismantle.grindstone");
+        if (on("materials.dismantle.enabled") && grindstone.equals("menu")) add("dismantle", "숫돌을 누르면 장비를 분해해 " + josa(item(text("materials.dismantle.result")), "을", "를") + " 얻을 수 있습니다. 숫돌의 원래 기능은 사용할 수 없습니다.");
+        else addIf(!grindstone.equals("vanilla"), "grindstone", "숫돌은 사용할 수 없습니다.");
+    }
+
+    private static String range(ConfigurationSection drops, String id) {
+        int min = drops.getInt(id + ".min"), max = drops.getInt(id + ".max");
+        return min >= max ? String.valueOf(min) : min + "~" + max;
     }
 
     private void items() {

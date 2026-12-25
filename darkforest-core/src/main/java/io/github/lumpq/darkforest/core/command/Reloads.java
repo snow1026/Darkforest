@@ -27,6 +27,7 @@ public final class Reloads {
         actions.put("item", () -> {
             actions.get("enhance").run();
             actions.get("enchant").run();
+            if (darkforest.materials() != null) darkforest.materials().reload();
         });
         actions.put("end", () -> {
             if (darkforest.endAccess() != null) darkforest.endAccess().reload();
@@ -54,6 +55,7 @@ public final class Reloads {
     public void run(String target) {
         darkforest.reloadManagedConfig();
         actions.forEach((name, action) -> { if (target.equals(name) || target.equals("all") && !name.equals("item")) action.run(); });
+        if (target.equals("all") && darkforest.materials() != null) darkforest.materials().reload();
     }
 
     /**
