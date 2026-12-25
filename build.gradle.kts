@@ -15,6 +15,7 @@ subprojects {
     repositories {
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
+        maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
     }
 
     dependencyLocking {
@@ -75,6 +76,6 @@ tasks.register("newVersion") {
                 }
                 out.writeText(text)
             }
-        println("생성됨: ${target.relativeTo(rootDir)}  (NmsProvider의 리소스팩 형식 번호와 달라진 API를 수정하세요)")
+        println("생성됨: ${target.relativeTo(rootDir)}  (NameTagPackets에서 달라진 서버 내부 API를 수정하세요)")
     }
 }

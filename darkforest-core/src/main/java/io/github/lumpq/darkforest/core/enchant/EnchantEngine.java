@@ -1,22 +1,20 @@
 package io.github.lumpq.darkforest.core.enchant;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
-import io.github.lumpq.darkforest.core.common.Common;
 import io.github.lumpq.darkforest.core.common.Feedback;
-import io.github.lumpq.darkforest.core.config.ConfigFiles;
-import io.github.lumpq.darkforest.core.config.CostFiles;
 import io.github.lumpq.darkforest.core.enchant.cost.EnchantCostConfig;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.text.Names;
+import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.util.TextUtil;
 import io.github.lumpq.darkforest.enchant.AppliedEnchantment;
 import io.github.lumpq.darkforest.enchant.EnchantRollResult;
 import io.github.lumpq.darkforest.enchant.LockedEnchantment;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import io.github.lumpq.snowlib.item.SnowItem;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -34,7 +32,6 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class EnchantEngine {
     private static final String FILE = "enchant/enchant.yml";
-    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
 
 
     /** 아이템별 상태: 슬롯 수, 굴린 횟수, 고정 목록 (키 순서 유지) */
@@ -71,7 +68,7 @@ public final class EnchantEngine {
     public void reload() {
         YamlConfiguration yaml;
         try {
-            yaml = ConfigFiles.loadFeature(plugin, FILE, Map.of(
+            yaml = darkforest.configs().loadFeature(FILE, Map.of(
                     "enchant/gui.yml", List.of("gui", "lock-gui"),
                     "enchant/feedback.yml", List.of("sounds", "effects", "messages"),
                     "enchant/display.yml", List.of("display", "item-lore")
@@ -81,8 +78,8 @@ public final class EnchantEngine {
         }
         EnchantConfig loaded = EnchantConfig.load(plugin.getLogger(), yaml);
         darkforest.commonConfig().reload();
-        YamlConfiguration sharedCosts = CostFiles.loadCosts(plugin);
-        EnchantCostConfig c = EnchantCostConfig.load(plugin.getLogger(), sharedCosts.getConfigurationSection("enchant"),
+        YamlConfiguration sharedCosts = darkforest.configs().load("costs.yml");
+        EnchantCostConfig c = EnchantCostConfig.load(plugin.getLogger(), Objects.requireNonNull(sharedCosts.getConfigurationSection("enchant")),
                 darkforest.commonConfig(), darkforest.costs(), darkforest.enhanceEngine().costs().items());
         config = loaded;
         costs = c;
@@ -94,17 +91,16 @@ public final class EnchantEngine {
 
     // ------------------------------------------------------------ 인챈트 조회
     private Iterable<Enchantment> enchantments() {
-        return DarkforestImpl.get().bridge().enchants().enchantments();
+        return Registry.ENCHANTMENT;
     }
 
     public String keyOf(Enchantment e) {
-        NamespacedKey k = DarkforestImpl.get().bridge().enchants().key(e);
-        return k.toString();
+        return e.getKeyOrThrow().toString();
     }
 
     public Enchantment enchantmentOf(String key) {
         NamespacedKey k = NamespacedKey.fromString(EnchantConfig.normalizeKey(key));
-        return k == null ? null : DarkforestImpl.get().bridge().enchants().enchantment(k);
+        return k == null ? null : Registry.ENCHANTMENT.get(k);
     }
 
     public boolean isCurse(String key) { return config().curses().isCurse(key); }
@@ -125,7 +121,7 @@ public final class EnchantEngine {
         int rolls = 0;
         Map<String, LockedEnchantment> locks = new LinkedHashMap<>();
         if (item != null && item.hasItemMeta()) {
-            var pdc = item.getItemMeta().getPersistentDataContainer();
+            var pdc = Objects.requireNonNull(item.getItemMeta()).getPersistentDataContainer();
             Integer c = pdc.get(CAP_KEY, PersistentDataType.INTEGER);
             if (c != null) cap = c;
             Integer r = pdc.get(ROLLS_KEY, PersistentDataType.INTEGER);
@@ -151,38 +147,30 @@ public final class EnchantEngine {
             if (!sb.isEmpty()) sb.append(';');
             sb.append(l.key()).append('|').append(l.level()).append('|').append(l.permanent() ? 'P' : 'U');
         }
-        List<Component> block = loreBlock(item, st);
-        ItemUtil.editMeta(item, meta -> {
+        List<String> block = loreBlock(item, st);
+        String old = SnowItem.get(item, LINE_KEY, PersistentDataType.STRING);
+        List<String> lore = ItemUtil.lore(item.getItemMeta());
+        if (old != null && !old.isEmpty()) ItemUtil.removeBlock(lore, old);
+        lore.addAll(config().itemLore().top() ? 0 : lore.size(), block);
+        ItemUtil.lore(item, lore, meta -> {
             var pdc = meta.getPersistentDataContainer();
             pdc.set(CAP_KEY, PersistentDataType.INTEGER, st.capacity());
             pdc.set(ROLLS_KEY, PersistentDataType.INTEGER, st.rolls());
             if (sb.isEmpty()) pdc.remove(LOCKS_KEY);
             else pdc.set(LOCKS_KEY, PersistentDataType.STRING, sb.toString());
-
-            String old = pdc.get(LINE_KEY, PersistentDataType.STRING);
-            List<Component> lore = meta.hasLore() ? new ArrayList<>(TextUtil.lore(meta)) : new ArrayList<>();
-            if (old != null && !old.isEmpty()) removeBlock(lore, old);
-            if (block.isEmpty()) {
-                pdc.remove(LINE_KEY);
-            } else {
-                pdc.set(LINE_KEY, PersistentDataType.STRING, joinPlain(block));
-                if (config().itemLore().top()) lore.addAll(0, block); else lore.addAll(block);
-            }
-            TextUtil.lore(meta, lore.isEmpty() ? null : lore);
+            if (block.isEmpty()) pdc.remove(LINE_KEY);
+            else pdc.set(LINE_KEY, PersistentDataType.STRING, joinPlain(block));
         });
     }
 
     /** 상태/lore 를 모두 지우고 인챈트도 제거 (관리자용 초기화) */
     public void clear(ItemStack item) {
         for (Enchantment e : new ArrayList<>(item.getEnchantments().keySet())) item.removeEnchantment(e);
-        ItemUtil.editMeta(item, meta -> {
+        String old = SnowItem.get(item, LINE_KEY, PersistentDataType.STRING);
+        List<String> lore = ItemUtil.lore(item.getItemMeta());
+        if (old != null && !old.isEmpty()) ItemUtil.removeBlock(lore, old);
+        ItemUtil.lore(item, lore, meta -> {
             var pdc = meta.getPersistentDataContainer();
-            String old = pdc.get(LINE_KEY, PersistentDataType.STRING);
-            if (old != null && !old.isEmpty() && meta.hasLore()) {
-                List<Component> lore = new ArrayList<>(TextUtil.lore(meta));
-                removeBlock(lore, old);
-                TextUtil.lore(meta, lore.isEmpty() ? null : lore);
-            }
             pdc.remove(CAP_KEY);
             pdc.remove(ROLLS_KEY);
             pdc.remove(LOCKS_KEY);
@@ -193,7 +181,7 @@ public final class EnchantEngine {
     /** lore 를 현재 설정으로 다시 만든다 */
     public void refreshLore(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return;
-        if (item.getItemMeta().getPersistentDataContainer().has(CAP_KEY, PersistentDataType.INTEGER)) {
+        if (Objects.requireNonNull(item.getItemMeta()).getPersistentDataContainer().has(CAP_KEY, PersistentDataType.INTEGER)) {
             writeState(item, state(item));
         }
     }
@@ -387,59 +375,57 @@ public final class EnchantEngine {
 
     // ------------------------------------------------------------ 표시
     /** "날카로움 IV" 형태의 이름 (설정의 display 형식) */
-    public Component enchantLine(Enchantment e, int level) {
+    public String enchantLine(Enchantment e, int level) {
         String key = keyOf(e);
         String fmt = isCurse(key) ? config().display().curse() : config().display().normal();
-        return Common.mm(fmt, enchantTags(e, level));
+        return Mini.mm(fmt, enchantTags(e, level));
     }
 
-    public TagResolver enchantTags(Enchantment e, int level) {
-        Component lvl = e.getMaxLevel() == 1 && level == 1 ? Component.empty()
-                : level >= 1 && level <= 10 ? Component.translatable("enchantment.level." + level)
-                : Component.text(level);
-        return TagResolver.resolver(
-                Placeholder.component("enchant", Component.translatable("enchantment." + keyOf(e).replace(':', '.'))),
-                Placeholder.component("level", lvl),
-                Placeholder.unparsed("level-number", String.valueOf(level)));
+    public Var enchantTags(Enchantment e, int level) {
+        String lvl = e.getMaxLevel() == 1 && level == 1 ? "" : Names.enchantmentLevel(level);
+        return Var.all(
+                Var.mini("enchant", Names.enchantment(e)),
+                Var.mini("level", lvl),
+                Var.text("level-number", String.valueOf(level)));
     }
 
     /** 아이템에 붙어 있는 인챈트 목록 줄들 (고정 표시 포함) */
-    public List<Component> enchantLines(ItemStack item, State st) {
-        List<Component> out = new ArrayList<>();
+    public List<String> enchantLines(ItemStack item, State st) {
+        List<String> out = new ArrayList<>();
         List<Map.Entry<Enchantment, Integer>> list = new ArrayList<>(item.getEnchantments().entrySet());
         list.sort(Comparator.comparing((Map.Entry<Enchantment, Integer> en) -> isCurse(keyOf(en.getKey()))).thenComparing(en -> keyOf(en.getKey())));
         for (Map.Entry<Enchantment, Integer> en : list) {
             LockedEnchantment l = st.locks().get(keyOf(en.getKey()));
-            Component line = enchantLine(en.getKey(), en.getValue());
+            String line = enchantLine(en.getKey(), en.getValue());
             if (l != null) {
                 String mark = l.permanent() ? config().display().permanentMark() : config().display().lockedMark();
-                line = Common.mm(mark + " ").append(line);
+                line = mark + "<reset> " + line;
             }
             out.add(line);
         }
         return out;
     }
 
-    private List<Component> loreBlock(ItemStack item, State st) {
+    private List<String> loreBlock(ItemStack item, State st) {
         EnchantConfig.ItemLore il = config().itemLore();
         if (!il.enabled()) return List.of();
-        TagResolver res = TagResolver.resolver(
-                Placeholder.unparsed("enchants", String.valueOf(item.getEnchantments().size())),
-                Placeholder.unparsed("capacity", String.valueOf(st.capacity())),
-                Placeholder.unparsed("max", String.valueOf(config().count().max())),
-                Placeholder.unparsed("rolls", String.valueOf(st.rolls())),
-                Placeholder.unparsed("locked", String.valueOf(st.locks().size())));
-        List<Component> out = new ArrayList<>();
+        Var res = Var.all(
+                Var.text("enchants", String.valueOf(item.getEnchantments().size())),
+                Var.text("capacity", String.valueOf(st.capacity())),
+                Var.text("max", String.valueOf(config().count().max())),
+                Var.text("rolls", String.valueOf(st.rolls())),
+                Var.text("locked", String.valueOf(st.locks().size())));
+        List<String> out = new ArrayList<>();
         for (String line : slotLines(il.lines())) {
             if (line.trim().equals("<lock-list>")) {
                 for (LockedEnchantment l : st.locks().values()) {
                     Enchantment e = enchantmentOf(l.key());
                     if (e == null) continue;
-                    out.add(Common.mm(l.permanent() ? il.permanentLine() : il.lockLine(), enchantTags(e, l.level())));
+                    out.add(Mini.mm(l.permanent() ? il.permanentLine() : il.lockLine(), enchantTags(e, l.level())));
                 }
                 continue;
             }
-            out.add(Common.mm(line, res));
+            out.add(Mini.mm(line, res));
         }
         return out;
     }
@@ -450,47 +436,32 @@ public final class EnchantEngine {
         return lines.stream().filter(l -> !l.contains("<capacity>")).toList();
     }
 
-    private String joinPlain(List<Component> lines) {
+    private String joinPlain(List<String> lines) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < lines.size(); i++) {
             if (i > 0) sb.append('\n');
-            sb.append(PLAIN.serialize(lines.get(i)));
+            sb.append(Mini.plain(lines.get(i)));
         }
         return sb.toString();
     }
 
-    /** 저장해 둔 블록과 같은 줄들이 연속으로 있으면 통째로 제거 */
-    private void removeBlock(List<Component> lore, String stored) {
-        List<String> old = List.of(stored.split("\n", -1));
-        List<String> plain = new ArrayList<>(lore.size());
-        for (Component c : lore) plain.add(PLAIN.serialize(c));
-        int idx = Collections.indexOfSubList(plain, old);
-        if (idx >= 0) {
-            for (int i = 0; i < old.size(); i++) lore.remove(idx);
-            return;
-        }
-        Set<String> set = new HashSet<>(old);
-        set.remove("");
-        lore.removeIf(c -> set.contains(PLAIN.serialize(c)));
-    }
-
     // ------------------------------------------------------------ 메시지 / 사운드 / 이펙트
     /** 공통 치환자 (item 은 null 가능) */
-    public TagResolver placeholders(Player p, ItemStack item, State st, TagResolver... extra) {
-        List<TagResolver> l = new ArrayList<>();
-        l.add(Placeholder.unparsed("player", p.getName()));
-        l.add(item != null ? Placeholder.component("item", TextUtil.effectiveName(item)) : Placeholder.unparsed("item", ""));
-        l.add(Placeholder.unparsed("capacity", String.valueOf(st == null ? config().count().initial() : st.capacity())));
-        l.add(Placeholder.unparsed("max", String.valueOf(config().count().max())));
-        l.add(Placeholder.unparsed("rolls", String.valueOf(st == null ? 0 : st.rolls())));
-        l.add(Placeholder.unparsed("locked", String.valueOf(st == null ? 0 : st.locks().size())));
-        l.add(Placeholder.unparsed("enchants", String.valueOf(item == null ? 0 : item.getEnchantments().size())));
-        l.add(Placeholder.unparsed("max-locks", String.valueOf(config().lock().maxLocks())));
+    public Var placeholders(Player p, ItemStack item, State st, Var... extra) {
+        List<Var> l = new ArrayList<>();
+        l.add(Var.text("player", p.getName()));
+        l.add(item != null ? Var.mini("item", TextUtil.effectiveName(item)) : Var.text("item", ""));
+        l.add(Var.text("capacity", String.valueOf(st == null ? config().count().initial() : st.capacity())));
+        l.add(Var.text("max", String.valueOf(config().count().max())));
+        l.add(Var.text("rolls", String.valueOf(st == null ? 0 : st.rolls())));
+        l.add(Var.text("locked", String.valueOf(st == null ? 0 : st.locks().size())));
+        l.add(Var.text("enchants", String.valueOf(item == null ? 0 : item.getEnchantments().size())));
+        l.add(Var.text("max-locks", String.valueOf(config().lock().maxLocks())));
         l.addAll(Arrays.asList(extra));
-        return TagResolver.resolver(l);
+        return Var.all(l);
     }
 
-    public void send(Player p, String key, TagResolver res, int level) {
+    public void send(Player p, String key, Var res, int level) {
         Feedback.send(plugin, p, config().messages().get(key), res, level);
     }
 
@@ -504,7 +475,7 @@ public final class EnchantEngine {
     }
 
     /** 슬롯 확장 알림. 슬롯 수를 숨기는 설정이면 개수 없는 메시지(messages.roll-grew-hidden)를 사용 */
-    public void sendGrew(Player p, TagResolver res, int capacity) {
+    public void sendGrew(Player p, Var res, int capacity) {
         if (config().display().showSlotCount()) {
             send(p, "roll-grew", res, capacity);
             return;

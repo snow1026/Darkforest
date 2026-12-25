@@ -3,10 +3,9 @@ package io.github.lumpq.darkforest.core.auth;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.family.FamilyData;
 import io.github.lumpq.darkforest.core.family.FamilyService;
+import io.github.lumpq.darkforest.core.platform.PlatformBridge;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import io.github.lumpq.darkforest.core.text.Mini;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -96,9 +95,9 @@ public final class AuthService {
         if (currentBot != null) currentBot.removeFamily(family);
     }
 
-    public Component displayName(AuthUser user) {
-        FamilyService families = darkforest.families();
-        return families == null ? Component.text(user.userName()) : families.displayName(user);
+    public String displayName(AuthUser user) {
+        FamilyService families = darkforest.familyService();
+        return families == null ? Mini.escape(user.userName()) : families.displayName(user);
     }
 
     // ------------------------------------------------------------ 시작 / 리로드 / 종료
@@ -117,7 +116,7 @@ public final class AuthService {
         }
 
         if (settings.token().isEmpty() || settings.guildId().isEmpty()) {
-            plugin.getLogger().warning("auth.discord.token / guild-id 가 비어 있어 디스코드 봇을 켜지 않습니다. " + "미등록 플레이어는 접속할 수 없습니다. (콘솔: /auth register <마크닉네임> <userName>)");
+            plugin.getLogger().warning("auth.discord.token / guild-id 가 비어 있어 디스코드 봇을 켜지 않습니다. " + "미등록 플레이어는 접속할 수 없습니다. (콘솔: darkforest auth register <마크닉네임> <userName>)");
             return;
         }
         DiscordBot next = new DiscordBot(darkforest, this, settings);
@@ -132,7 +131,7 @@ public final class AuthService {
             if (settings.enabled()) {
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     Scheduler.runEntity(plugin, player, () -> {
-                        if (isDenied(player.getUniqueId())) TextUtil.kick(player, kickMessage(player.getName()));
+                        if (isDenied(player.getUniqueId())) DarkforestImpl.get().platform().kick(player, kickMessage(player.getName()));
                     });
                 }
             }
@@ -163,9 +162,8 @@ public final class AuthService {
         return true;
     }
 
-    public Component kickMessage(String minecraftName) {
-        return MiniMessage.miniMessage().deserialize(
-                settings.message("kick").replace("{minecraft}", minecraftName));
+    public String kickMessage(String minecraftName) {
+        return settings.message("kick").replace("{minecraft}", Mini.escape(minecraftName));
     }
 
     // ------------------------------------------------------------ 등록
@@ -183,10 +181,10 @@ public final class AuthService {
         };
         if (online) {
             try {
-                var profile = Bukkit.createProfile(minecraftName).update().join();
-                uuid = profile.getId();
-                if (uuid == null) return Result.fail(s.message("invalid-minecraft"));
-                if (profile.getName() != null) realName = profile.getName();
+                PlatformBridge.Account account = darkforest.platform().findAccount(minecraftName).join();
+                if (account == null) return Result.fail(s.message("invalid-minecraft"));
+                uuid = account.id();
+                realName = account.name();
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("마인크래프트 프로필 조회 실패: " + e.getMessage());
                 return Result.fail(s.message("error"));
@@ -296,7 +294,7 @@ public final class AuthService {
     }
 
     private void afterDelete(AuthUser user) {
-        FamilyService families = darkforest.families();
+        FamilyService families = darkforest.familyService();
         if (families != null) families.removeIdentity(user.userName());
         DiscordBot current = bot;
         if (current != null) current.restoreMember(user);
@@ -310,7 +308,7 @@ public final class AuthService {
             Player player = Bukkit.getPlayer(user.uniqueId());
             // bypass-ops 로 접속 가능한 OP 는 내보내지 않음
             if (player != null && isDenied(player.getUniqueId())) {
-                Scheduler.runEntity(plugin, player, () -> TextUtil.kick(player, kickMessage(user.minecraftName())));
+                Scheduler.runEntity(plugin, player, () -> DarkforestImpl.get().platform().kick(player, kickMessage(user.minecraftName())));
             }
         });
     }

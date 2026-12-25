@@ -1,7 +1,7 @@
 package io.github.lumpq.darkforest.core.cost;
 
 import io.github.lumpq.darkforest.core.common.math.Expr;
-import io.github.lumpq.darkforest.cost.*;
+import io.github.lumpq.darkforest.cost.CostRegistry;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 

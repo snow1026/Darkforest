@@ -42,7 +42,10 @@ public final class EnchantConfig {
     public record Deco(List<Integer> slots, ConfigItem item) {}
     public record Panel(boolean enabled, int slot, boolean click, ConfigItem empty, ConfigItem ready, ConfigItem blocked) {}
     public record TargetInfo(boolean enabled, boolean top, String separator, List<String> lines, List<String> blockedLines) {}
-    public record Design(boolean enable, String name, boolean showTitle, int xOffset, boolean onlyWithPack) {}
+    /** 리소스팩 배경. rows 는 이미지가 그려진 창 줄 수 */
+    public record Design(boolean enable, String name, boolean showTitle, int rows) {
+        public Design disabled() { return new Design(false, name, showTitle, rows); }
+    }
 
     public record Gui(String title, int rows, boolean openOnTable, String permission, int clickCooldown,
                       int targetSlot, boolean targetClickRoll, ConfigItem filler, List<Deco> decorations,
@@ -225,8 +228,8 @@ public final class EnchantConfig {
     }
 
     private static Design design(ConfigurationSection dz, String defName) {
-        return new Design(dz.getBoolean("enable", dz.getBoolean("enabled", false)), dz.getString("name", defName).trim(),
-                dz.getBoolean("show-title", true), dz.getInt("x-offset", 0), dz.getBoolean("only-with-pack", false));
+        return new Design(dz.getBoolean("enable", true), dz.getString("name", defName).trim(),
+                dz.getBoolean("show-title", true), dz.getInt("rows", 5));
     }
 
     private static ConfigItem item(ConfigurationSection s, Material def, Logger log, boolean hide) {
@@ -280,7 +283,7 @@ public final class EnchantConfig {
         return new Gui(g.getString("title", "랜덤 인챈트"), rows, g.getBoolean("open-on-table", true),
                 g.getString("permission", "").trim(), Math.max(0, g.getInt("click-cooldown-ticks", 4)), target, click,
                 filler, decos, item(g.getConfigurationSection("target-empty"), Material.LIGHT_GRAY_STAINED_GLASS_PANE, log, false),
-                info(sec(g, "target-info"), List.of("<enchants>", "<costs>")), roll, settings, design(sec(g, "design"), "classic"));
+                info(sec(g, "target-info"), List.of("<enchants>", "<costs>")), roll, settings, design(sec(g, "design"), "gui/enchant"));
     }
 
     private static LockGui lockGui(ConfigurationSection g, Logger log) {
@@ -290,7 +293,7 @@ public final class EnchantConfig {
         ConfigurationSection bk = sec(g, "book");
         return new LockGui(g.getString("title", "인챈트 고정"), Math.clamp(g.getInt("item-column", 4), 0, 8),
                 Math.clamp(g.getInt("books-per-row", 9), 1, 9), Math.clamp(g.getInt("max-rows", 6), 2, 6),
-                Math.max(0, g.getInt("click-cooldown-ticks", 4)), design(sec(g, "design"), "lock"), filler,
+                Math.max(0, g.getInt("click-cooldown-ticks", 4)), design(sec(g, "design"), "gui/lock"), filler,
                 new Back(b.getBoolean("enabled", true), Math.clamp(b.getInt("column", 0), 0, 8), item(b, Material.ARROW, log, false)),
                 info(sec(g, "item-info"), List.of()),
                 item(bk.getConfigurationSection("free"), Material.ENCHANTED_BOOK, log, false),

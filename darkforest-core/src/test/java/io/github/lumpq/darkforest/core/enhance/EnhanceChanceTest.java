@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class EnhanceChanceTest {
     @Test
     void normalizesAddonChanceValuesToValidPercentages() {
-        EnhanceChance chance = EnhanceGui.enhanceChance(
+        EnhanceChance chance = EnhanceGui.normalize(
                 new EnhanceChance(-10, 80, 40, 120, Double.NaN));
 
         assertEquals(0, chance.success());

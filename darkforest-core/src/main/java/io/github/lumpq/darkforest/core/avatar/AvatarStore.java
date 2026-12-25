@@ -2,6 +2,7 @@ package io.github.lumpq.darkforest.core.avatar;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import org.bukkit.inventory.ItemStack;
 
@@ -9,7 +10,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
@@ -54,7 +58,7 @@ public final class AvatarStore {
                 data.stacks = new ItemStack[AvatarData.SIZE];
                 for (int i = 0; i < AvatarData.SIZE && i < data.items.length; i++) {
                     if (data.items[i] != null) {
-                        data.stacks[i] = ItemUtil.deserialize(Base64.getDecoder().decode(data.items[i]));
+                        data.stacks[i] = DarkforestImpl.get().platform().deserialize(Base64.getDecoder().decode(data.items[i]));
                     }
                 }
                 result.add(data);
@@ -79,7 +83,7 @@ public final class AvatarStore {
         for (int i = 0; i < AvatarData.SIZE; i++) {
             ItemStack item = snapshot.stacks[i];
             if (!ItemUtil.isEmpty(item)) {
-                snapshot.items[i] = Base64.getEncoder().encodeToString(ItemUtil.serialize(item));
+                snapshot.items[i] = Base64.getEncoder().encodeToString(DarkforestImpl.get().platform().serialize(item));
             }
         }
         return new Snapshot(snapshot.uuid, snapshot.name, gson.toJson(snapshot));

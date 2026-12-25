@@ -1,7 +1,10 @@
 package io.github.lumpq.darkforest.core.cost;
 
-import io.github.lumpq.darkforest.core.DarkforestImpl;
-import io.github.lumpq.darkforest.cost.*;
+import io.github.lumpq.darkforest.core.text.Names;
+import io.github.lumpq.darkforest.cost.CostContext;
+import io.github.lumpq.darkforest.cost.CostEntry;
+import io.github.lumpq.darkforest.cost.CostItems;
+import io.github.lumpq.darkforest.cost.CostType;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 
@@ -41,9 +44,7 @@ public record ItemCostType(Plugin owner) implements CostType {
 
         @Override
         public String displayName() {
-            return def.name() != null ? def.name() : "<lang:item."
-                    + DarkforestImpl.get().bridge().registries().materialKey(def.material())
-                    .toString().replace(':', '.') + ">";
+            return def.name() != null ? def.name() : Names.material(def.material());
         }
 
         @Override

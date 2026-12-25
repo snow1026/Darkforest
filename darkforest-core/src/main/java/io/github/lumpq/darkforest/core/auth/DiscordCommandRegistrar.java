@@ -31,7 +31,7 @@ final class DiscordCommandRegistrar {
             plugin.getLogger().severe("봇이 guild-id 서버에 없습니다: " + settings.guildId());
             return;
         }
-        if (darkforest.families() != null) darkforest.families().syncDiscordChannels();
+        if (darkforest.familyService() != null) darkforest.familyService().syncDiscordChannels();
         try {
             List<SlashCommandData> commands = new ArrayList<>();
             if (settings.slash()) {

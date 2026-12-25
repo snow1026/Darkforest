@@ -1,19 +1,21 @@
 package io.github.lumpq.darkforest;
 
-import io.github.lumpq.darkforest.cost.CostContext;
-import io.github.lumpq.darkforest.cost.CostEntry;
-import io.github.lumpq.darkforest.cost.CostItems;
-import io.github.lumpq.darkforest.cost.CostRegistry;
-import io.github.lumpq.darkforest.cost.CostType;
+import io.github.lumpq.darkforest.avatar.AvatarApi;
+import io.github.lumpq.darkforest.cost.*;
 import io.github.lumpq.darkforest.enchant.EnchantApi;
+import io.github.lumpq.darkforest.end.EndApi;
 import io.github.lumpq.darkforest.enhance.EnhanceApi;
 import io.github.lumpq.darkforest.enhance.EnhanceSkill;
 import io.github.lumpq.darkforest.enhance.EnhanceStat;
+import io.github.lumpq.darkforest.family.FamilyApi;
+import io.github.lumpq.darkforest.item.ItemApi;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,7 +43,7 @@ class AddonSurfaceTest {
         enhance.registerSkill(new SampleSkill(addon, "sample"));
         enhance.registerStat(new SampleStat(addon, "sample"));
         enhance.registerLorePlaceholder(addon, "sample", context -> "x");
-        enhance.registerLoreSection(addon, "sample", (rule, level, item) -> java.util.List.of());
+        enhance.registerLoreSection(addon, "sample", (rule, level, item) -> List.of("<gray>sample"));
         Darkforest.get().costs().register(new SampleCost(addon, "sample"));
     }
 
@@ -65,6 +67,10 @@ class AddonSurfaceTest {
             @Override public EnhanceApi enhance() { return null; }
             @Override public EnchantApi enchant() { return null; }
             @Override public CostRegistry costs() { return null; }
+            @Override public ItemApi items() { return null; }
+            @Override public FamilyApi families() { return null; }
+            @Override public AvatarApi avatars() { return null; }
+            @Override public EndApi end() { return null; }
         };
         DarkforestProvider.set(service);
         assertSame(service, Darkforest.get());

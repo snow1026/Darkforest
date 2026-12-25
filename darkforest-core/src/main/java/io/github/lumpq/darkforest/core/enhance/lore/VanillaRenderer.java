@@ -1,18 +1,10 @@
 package io.github.lumpq.darkforest.core.enhance.lore;
 
 import com.google.common.collect.Multimap;
-import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.enhance.EnhanceConfig;
 import io.github.lumpq.darkforest.core.enhance.EnhanceEngine;
-import io.github.lumpq.darkforest.enhance.Active;
-import io.github.lumpq.darkforest.enhance.AttributeMod;
-import io.github.lumpq.darkforest.enhance.Binding;
-import io.github.lumpq.darkforest.enhance.EnhanceApi;
-import io.github.lumpq.darkforest.enhance.EnhanceStat;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
+import io.github.lumpq.darkforest.core.text.Names;
+import io.github.lumpq.darkforest.enhance.*;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
@@ -31,6 +23,7 @@ import java.util.*;
  *  - 공격 피해/공격 속도는 바닐라처럼 "플레이어 기본값(1.0 / 4.0) 포함 합계"를 진한 초록색으로 표시
  *  - 그 외 속성은 "+3 방어", "+50% 이동 속도" 처럼 파란색(감소는 빨간색)으로 표시
  */
+@SuppressWarnings("UnstableApiUsage")
 public final class VanillaRenderer {
     private VanillaRenderer() {}
 
@@ -51,7 +44,7 @@ public final class VanillaRenderer {
     private static final List<String> GROUP_ORDER =
             List.of("any", "mainhand", "offhand", "hand", "feet", "legs", "chest", "head", "armor", "body");
 
-    public static List<Component> render(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item) {
+    public static List<String> render(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item) {
         EnhanceConfig.VanillaCfg cfg = enhance.config().lore().stats().vanilla();
         Map<String, List<Mod>> byGroup = new LinkedHashMap<>();
 
@@ -59,20 +52,19 @@ public final class VanillaRenderer {
         if (cfg.includeEnchantments()) addEnchantments(item, byGroup);
         addStats(enhance, rule, level, item, byGroup);
 
-        TextColor header = LoreParser.color(cfg.headerColor(), NamedTextColor.GRAY);
-        TextColor baseColor = LoreParser.color(cfg.baseColor(), NamedTextColor.DARK_GREEN);
-        TextColor plus = LoreParser.color(cfg.plusColor(), NamedTextColor.BLUE);
-        TextColor minus = LoreParser.color(cfg.minusColor(), NamedTextColor.RED);
+        String header = LoreParser.color(cfg.headerColor(), "gray");
+        String baseColor = LoreParser.color(cfg.baseColor(), "dark_green");
+        String plus = LoreParser.color(cfg.plusColor(), "blue");
+        String minus = LoreParser.color(cfg.minusColor(), "red");
 
-        List<Component> out = new ArrayList<>();
+        List<String> out = new ArrayList<>();
         for (String group : GROUP_ORDER) {
             List<Mod> mods = byGroup.get(group);
             if (mods == null || mods.isEmpty()) continue;
-            List<Component> lines = groupLines(mods, baseColor, plus, minus);
+            List<String> lines = groupLines(mods, baseColor, plus, minus);
             if (lines.isEmpty()) continue;
-            if (cfg.blankLine()) out.add(Component.empty());
-            out.add(Component.translatable("item.modifiers." + group).color(header)
-                    .decoration(TextDecoration.ITALIC, false));
+            if (cfg.blankLine()) out.add("");
+            out.add("<color:" + header + ">" + Names.translate("item.modifiers." + group));
             out.addAll(lines);
         }
         return out;
@@ -92,10 +84,10 @@ public final class VanillaRenderer {
             return;
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            for (var entry : DarkforestImpl.get().bridge().attributes().defaultModifiers(item, slot)) {
-                AttributeModifier m = entry.modifier();
+            for (Map.Entry<Attribute, AttributeModifier> entry : item.getType().getDefaultAttributeModifiers(slot).entries()) {
+                AttributeModifier m = entry.getValue();
                 out.computeIfAbsent(slotName(slot), ignored -> new ArrayList<>())
-                        .add(new Mod(entry.attribute(), m.getOperation(), m.getAmount(), isBase(m)));
+                        .add(new Mod(entry.getKey(), m.getOperation(), m.getAmount(), isBase(m)));
             }
         }
     }
@@ -145,7 +137,7 @@ public final class VanillaRenderer {
     }
 
     // ------------------------------------------------------------ 줄 만들기
-    private static List<Component> groupLines(List<Mod> mods, TextColor baseColor, TextColor plus, TextColor minus) {
+    private static List<String> groupLines(List<Mod> mods, String baseColor, String plus, String minus) {
         Map<Attribute, Acc> acc = new LinkedHashMap<>();
         for (Mod m : mods) {
             Acc a = acc.computeIfAbsent(m.attribute(), ignored -> new Acc());
@@ -160,7 +152,7 @@ public final class VanillaRenderer {
             }
         }
 
-        List<Component> lines = new ArrayList<>();
+        List<String> lines = new ArrayList<>();
         for (Map.Entry<Attribute, Acc> en : acc.entrySet()) {
             Attribute attr = en.getKey();
             Acc a = en.getValue();
@@ -168,8 +160,7 @@ public final class VanillaRenderer {
                 // 바닐라: 플레이어 기본값을 더한 "합계"를 진한 초록색으로 표시
                 double playerBase = attr.equals(Attribute.ATTACK_DAMAGE) ? 1.0 : 4.0;
                 double v = (playerBase + a.add) * (1.0 + a.mulBase) * a.mulTotalProduct;
-                lines.add(Component.text(" ").append(translated("equals", 0, v, attr)).color(baseColor)
-                        .decoration(TextDecoration.ITALIC, false));
+                lines.add("<color:" + baseColor + "> " + translated("equals", 0, v, attr));
                 continue;
             }
             addLine(lines, 0, a.add, attr, plus, minus);
@@ -179,22 +170,18 @@ public final class VanillaRenderer {
         return lines;
     }
 
-    private static void addLine(List<Component> lines, int op, double amount, Attribute attr,
-                                TextColor plus, TextColor minus) {
+    private static void addLine(List<String> lines, int op, double amount, Attribute attr,
+                                String plus, String minus) {
         if (Math.abs(amount) < 1e-9) return;
         double shown = op == 0 ? amount : amount * 100.0;
         if (op == 0 && attr.equals(Attribute.KNOCKBACK_RESISTANCE)) shown = amount * 10.0;
         boolean positive = amount > 0;
-        Component line = translated(positive ? "plus" : "take", op, Math.abs(shown), attr)
-                .color(positive ? plus : minus).decoration(TextDecoration.ITALIC, false);
-        lines.add(line);
+        lines.add("<color:" + (positive ? plus : minus) + ">" + translated(positive ? "plus" : "take", op, Math.abs(shown), attr));
     }
 
     /** attribute.modifier.<kind>.<op> 번역 키 (예: "+%s %s", "+%s%% %s") 에 수치와 속성 이름을 넣어 클라이언트가 번역 */
-    private static Component translated(String kind, int op, double value, Attribute attr) {
-        return Component.translatable("attribute.modifier." + kind + "." + op,
-                Component.text(LoreParser.number(value, 2, false, false)),
-                Component.translatable(attributeTranslationKey(DarkforestImpl.get().bridge().registries().attributeKey(attr))));
+    private static String translated(String kind, int op, double value, Attribute attr) {
+        return Names.translate("attribute.modifier." + kind + "." + op, LoreParser.number(value, 2, false, false), Names.translate(attributeTranslationKey(attr.getKeyOrThrow())));
     }
 
     static String attributeTranslationKey(NamespacedKey key) {

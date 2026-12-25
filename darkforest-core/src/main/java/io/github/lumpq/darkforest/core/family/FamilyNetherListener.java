@@ -3,7 +3,8 @@ package io.github.lumpq.darkforest.core.family;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.auth.AuthUser;
 import io.github.lumpq.darkforest.core.game.world.WorldSettings;
-import net.kyori.adventure.text.Component;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.util.TextUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -20,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
 
+/** 가문마다 다른 네더 월드로 보냅니다. */
 public final class FamilyNetherListener implements Listener {
     private static final String WORLD_PREFIX = "darkforest_family_nether_";
     private final DarkforestImpl darkforest;
@@ -32,7 +34,7 @@ public final class FamilyNetherListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPortal(PlayerPortalEvent event) {
-        FamilyService families = darkforest.families();
+        FamilyService families = darkforest.familyService();
         if (families == null || !families.separateNetherEnabled()) return;
         Location destination = event.getTo();
         if (destination == null || destination.getWorld() == null
@@ -57,7 +59,7 @@ public final class FamilyNetherListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
         if (event instanceof PlayerPortalEvent) return;
-        FamilyService families = darkforest.families();
+        FamilyService families = darkforest.familyService();
         Location destination = event.getTo();
         if (families == null || !families.separateNetherEnabled() || destination == null
                 || destination.getWorld() == null || destination.getWorld().getEnvironment() != World.Environment.NETHER) return;
@@ -72,7 +74,7 @@ public final class FamilyNetherListener implements Listener {
     private FamilyData family(Player player) {
         if (darkforest.auth() == null) return null;
         AuthUser user = darkforest.auth().store().byUuid(player.getUniqueId());
-        return user == null || darkforest.families() == null ? null : darkforest.families().store().containing(user.userName());
+        return user == null || darkforest.familyService() == null ? null : darkforest.familyService().store().containing(user.userName());
     }
 
     private World familyNether(FamilyData family) {
@@ -95,6 +97,6 @@ public final class FamilyNetherListener implements Listener {
     }
 
     private static void deny(Player player) {
-        player.sendMessage(Component.text("가문에 속한 사용자만 네더에 들어갈 수 있습니다."));
+        TextUtil.send(player, Mini.red("가문에 속한 사용자만 네더에 들어갈 수 있습니다."));
     }
 }

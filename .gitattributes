@@ -9,3 +9,6 @@
 
 # Binary files should be left untouched
 *.jar           binary
+
+# CI 스크립트
+*.sh             text eol=lf

@@ -2,7 +2,6 @@ package io.github.lumpq.darkforest.enhance;
 
 import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 import io.github.lumpq.darkforest.enhance.lore.LoreSpec;
-import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.ItemStack;
@@ -52,7 +51,7 @@ public interface EnhanceEffect {
     }
 
     /** @return 아이템 lore에 표시할 줄 */
-    default List<Component> loreLines(LoreContext context) {
+    default List<String> loreLines(LoreContext context) {
         return EnhanceApi.get().defaultLoreLines(this, context);
     }
 

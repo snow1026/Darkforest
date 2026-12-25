@@ -1,8 +1,8 @@
 package io.github.lumpq.darkforest.core.avatar;
 
+import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
+import io.github.lumpq.darkforest.core.text.Mini;
 import org.bukkit.Location;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
@@ -29,8 +29,13 @@ public final class AvatarListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         if (avatars.isBroken(event.getUniqueId())) {
-            TextUtil.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("아바타 데이터가 손상되었습니다. 관리자에게 문의하세요."));
+            DarkforestImpl.get().platform().disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Mini.escape("아바타 데이터가 손상되었습니다. 관리자에게 문의하세요."));
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onLogin(AsyncPlayerPreLoginEvent event) {
+        if (event.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED) avatars.prepareJoin(event.getUniqueId());
     }
 
     /** 다른 플러그인이 인벤토리를 읽기 전에 복구 */
@@ -71,7 +76,6 @@ public final class AvatarListener implements Listener {
 
     // ------------------------------------------------------------ 공격 / 피해
     /** 히트박스를 때리면 아바타 본체를 때린 것으로 처리 */
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
         // 히트박스(슬라임)가 주는 접촉 피해 차단
@@ -125,7 +129,7 @@ public final class AvatarListener implements Listener {
         if (owner == null || !(event.getEntity() instanceof Mannequin)) return;
         event.getDrops().clear();   // 장비가 중복으로 떨어지지 않도록
         event.setDroppedExp(0);
-        avatars.onBodyDeath(owner, event.getEntity().getLocation());
+        avatars.onBodyDeath(owner, event.getEntity().getLocation(), event.getEntity().getKiller());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

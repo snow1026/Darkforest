@@ -1,7 +1,6 @@
 package io.github.lumpq.darkforest.core.enhance.engine;
 
 import io.github.lumpq.darkforest.core.enhance.EnhanceApiImpl;
-import io.github.lumpq.darkforest.core.util.ItemUtil;
 import org.bukkit.Material;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.LivingEntity;
@@ -30,8 +29,9 @@ public final class ProjectileTagListener implements Listener {
         enhanceApi.handleLaunch(arrow, shooter, weapon);
     }
 
+    @SuppressWarnings("UnstableApiUsage")
     private static ItemStack weaponOf(AbstractArrow arrow, LivingEntity shooter) {
-        if (arrow instanceof Trident t) return ItemUtil.tridentItem(t);
+        if (arrow instanceof Trident t) return t.getItem();
         EntityEquipment eq = shooter.getEquipment();
         if (eq == null) return null;
         ItemStack main = eq.getItemInMainHand();

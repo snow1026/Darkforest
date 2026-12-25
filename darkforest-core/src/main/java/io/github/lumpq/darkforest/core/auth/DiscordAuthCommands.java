@@ -23,8 +23,7 @@ final class DiscordAuthCommands {
     private final DiscordPermissionPolicy permissions;
     private final DiscordMemberService members;
 
-    DiscordAuthCommands(DarkforestImpl darkforest, AuthService auth, AuthSettings settings,
-                        DiscordPermissionPolicy permissions, DiscordMemberService members) {
+    DiscordAuthCommands(DarkforestImpl darkforest, AuthService auth, AuthSettings settings, DiscordPermissionPolicy permissions, DiscordMemberService members) {
         this.plugin = darkforest.plugin();
         this.auth = auth;
         this.settings = settings;

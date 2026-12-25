@@ -16,12 +16,9 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.awt.Color;
-import java.util.ArrayList;
-import java.util.EnumSet;
+import java.awt.*;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -29,6 +26,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** Runs evaluation sessions, handles ratings, and publishes completed results. */
+@SuppressWarnings({"unused", "UnusedReturnValue"})
 public final class EvaluationService {
     private final JavaPlugin plugin;
     private final AuthService auth;
@@ -295,7 +293,7 @@ public final class EvaluationService {
         try {
             List<AuthUser> registered = snapshot.registeredUserUuids.stream()
                     .map(UUID::fromString).map(auth.store()::byUuid).toList();
-            if (registered.stream().anyMatch(user -> user == null)) {
+            if (registered.stream().anyMatch(Objects::isNull)) {
                 throw new IllegalStateException("세션 참가자 중 인증 저장소에 없는 사용자가 있습니다.");
             }
             TextChannel resultChannel = guild.getTextChannelById(snapshot.resultChannelId);
@@ -304,7 +302,7 @@ public final class EvaluationService {
                 AuthUser reviewer = auth.store().byUuid(UUID.fromString(saved.reviewerUuid));
                 List<AuthUser> targets = saved.targetUuids.stream().map(UUID::fromString)
                         .map(auth.store()::byUuid).toList();
-                if (reviewer == null || targets.stream().anyMatch(user -> user == null)
+                if (reviewer == null || targets.stream().anyMatch(Objects::isNull)
                         || saved.targetIndex > targets.size()
                         || saved.criterionIndex >= session.settings.criteria().size()) {
                     throw new IllegalStateException("저장된 평가 참가자 진행 상태가 유효하지 않습니다.");
@@ -543,13 +541,13 @@ public final class EvaluationService {
         if (category == null) return CompletableFuture.completedFuture(null);
         List<CompletableFuture<Void>> deletions = new ArrayList<>();
         for (TextChannel channel : category.getTextChannels()) {
-            deletions.add(channel.delete().submit().thenApply(ignored -> (Void) null));
+            deletions.add(channel.delete().submit().thenApply(ignored ->null));
         }
         for (VoiceChannel channel : category.getVoiceChannels()) {
-            deletions.add(channel.delete().submit().thenApply(ignored -> (Void) null));
+            deletions.add(channel.delete().submit().thenApply(ignored -> null));
         }
         return CompletableFuture.allOf(deletions.toArray(CompletableFuture[]::new))
-                .thenCompose(ignored -> category.delete().submit().thenApply(deleted -> (Void) null));
+                .thenCompose(ignored -> category.delete().submit().thenApply(deleted -> null));
     }
 
     public CompletableFuture<String> cancelEvaluation() {

@@ -1,33 +1,113 @@
 # Darkforest
 
-Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스팩·디스코드 인증·가문·접속 종료 아바타 플러그인입니다. Paper 1.21.9–1.21.11 및 26.1.1, 26.1.2, 26.2–26.4를 통합 JAR로 지원하며, 강화·인챈트 설정과 애드온용 API도 제공합니다.
+장비 강화와 랜덤 인챈트를 중심으로 엔드·네더 규칙, 디스코드 인증, 가문, 접속 종료 아바타를 더하는 생존 서버 플러그인입니다. [SnowLibrary](https://github.com/snow1026/SnowLib) 위에서 동작하며, JAR 하나로 **Paper, Spigot, Folia**를 모두 지원합니다.
+
+| 강화 | 랜덤 인챈트 | 인챈트 고정 |
+|---|---|---|
+| ![강화 창](docs/images/enhance.png) | ![랜덤 인챈트 창](docs/images/enchant.png) | ![인챈트 고정 창](docs/images/lock.png) |
+
+![강화석, 마법가루, 보호석과 버튼 텍스처](docs/images/items.png)
 
 ## 목차
 - [요구 사항 및 설치](#요구-사항-및-설치)
+- [플랫폼별 차이](#플랫폼별-차이)
+- [텍스처와 리소스팩](#텍스처와-리소스팩)
+- [명령어와 권한](#명령어와-권한)
 - [디스코드 인증](#디스코드-인증)
 - [가문 시스템](#가문-시스템)
 - [접속 종료 아바타](#접속-종료-아바타)
 - [설정 파일 전체 목록](#설정-파일-전체-목록)
 - [운영자 설정 가이드](#운영자-설정-가이드)
 - [랜덤 인챈트 시스템](#랜덤-인챈트-시스템)
-- [명령어와 권한](#명령어와-권한)
 - [확장 API](#확장-api)
-- [모듈 및 Paper 버전 설계](#모듈-및-paper-버전-설계)
-- [코드 구성](#코드-구성)
+- [모듈 구조](#모듈-구조)
 - [개발 및 검증](#개발-및-검증)
+- [배포](#배포)
 
 ## 요구 사항 및 설치
 
-- Paper 전용 통합 JAR 하나가 1.21.9, 1.21.10, 1.21.11, 26.1.1, 26.1.2, 26.2, 26.3, 26.4를 지원합니다. 시작할 때 서버 버전에 맞는 모듈을 자동으로 선택합니다.
-- Java: 빌드에는 JDK 21과 JDK 25가 필요합니다. 1.21.x Paper 서버는 Java 21 이상, 26.x Paper 서버는 Java 25 이상으로 실행하세요.
-- 빌드: 저장소 루트에서 `:darkforest-plugin:build` Gradle task를 실행합니다.
-- 설치: `darkforest-plugin/build/libs/Darkforest-1.0.0-SNAPSHOT.jar` 하나를 `plugins/`에 복사하고 서버를 재시작합니다.
-- 선택 연동: Vault와 호환 경제 플러그인은 강화/인챈트에서 `money` 비용을 쓸 때 필요합니다. SnowLibrary가 있으면 스케줄러와 공용 설정에 사용합니다.
-- 첫 실행: JDA는 통합 플러그인 JAR에 포함됩니다. 디스코드 인증을 사용할 때는 서버의 Discord 네트워크 연결이 필요합니다.
+| 항목 | 조건 |
+|---|---|
+| 서버 | Minecraft 1.21.9 이상의 Paper, Spigot, Folia |
+| Java | 1.21.x 서버는 21 이상, 26.x 서버는 25 이상 |
+| 필수 플러그인 | [SnowLibrary 1.0.0](https://github.com/snow1026/SnowLib/releases) |
+| 선택 플러그인 | Vault와 경제 플러그인 (`money` 비용을 쓸 때) |
 
-플러그인이 처음 실행되면 기능별 기본 설정을 `plugins/Darkforest/`에 생성합니다. `config.yml`은 기능 스위치만 보관하며, 구버전 설정이나 데이터 파일은 새 경로로 자동 이관되지 않습니다. 업데이트 전에 백업하고, 필요한 설정값과 사용자 데이터를 새 형식·경로로 직접 옮기세요. `plugin.yml`은 명령어·권한 등 빌드에 포함되는 메타데이터이며 서버 설정 파일이 아닙니다.
+1. `SnowLibrary-1.0.0.jar`와 `Darkforest-<버전>.jar`를 `plugins/`에 넣습니다.
+2. 콘솔에서 관리자 계정을 먼저 등록하거나 인증을 끕니다. 아래 주의 사항을 확인하세요.
+3. 서버를 시작하고 `/darkforest status`로 모듈별 시작 결과를 확인합니다.
 
-> **처음 설치할 때:** `auth.yml`의 `auth.enabled` 기본값은 `true`이고 `auth.bypass-ops`는 `false`입니다. 따라서 미등록 OP도 접속이 거부됩니다. Discord 봇과 관리자 역할을 설정하거나, 콘솔에서 `/darkforest auth register <minecraftName> <userName>`로 관리자 계정을 먼저 등록하세요. 인증 없이 운영하려면 `auth.yml`에서 `auth.enabled: false`로 바꾸고 설정을 다시 읽습니다.
+> **처음 설치할 때:** `auth.yml`의 `auth.enabled` 기본값은 `true`이고 `auth.bypass-ops`는 `false`라서 미등록 OP도 접속이 거부됩니다. 콘솔에서 `darkforest auth register <minecraftName> <userName>`로 관리자를 등록하세요. 가문 가입을 요구하는 `family.require-membership`도 기본으로 켜져 있습니다. 인증 없이 운영하려면 `auth.enabled: false`로 바꾸고 `darkforest reload auth`를 실행합니다.
+
+처음 실행하면 기본 설정이 `plugins/Darkforest/`에 생성됩니다. 모든 파일은 SnowLib의 설정 API로 읽으며, 파일에 없는 키는 기본값으로 동작합니다.
+
+### 이전 버전에서 업데이트
+
+먼저 서버를 끄고 `plugins/Darkforest/`를 백업하세요. 사용자 데이터(`info/`, `family/`, `evaluation/`, `data.yml`)와 이미 지급한 강화석·마법가루는 그대로 쓸 수 있습니다.
+
+- SnowLibrary가 필수가 되었습니다. 없으면 플러그인이 켜지지 않습니다.
+- 리소스팩은 SnowLibrary가 만들고 보냅니다. `pack.yml`과 `plugins/Darkforest/pack/ui`, `icon`, `item` 폴더는 더 이상 읽지 않습니다. 직접 만든 이미지를 옮기는 방법은 [텍스처와 리소스팩](#텍스처와-리소스팩)을 참고하세요.
+- 새 창 모양을 쓰려면 `enhance/gui.yml`과 `enchant/gui.yml`을 지우고 다시 만드세요. 기존 파일을 두면 예전 배치가 유지됩니다.
+- 강화석 등에 새 텍스처를 적용하려면 `items.yml`의 `pack:` 줄을 `texture: item/enhance_stone`, `item/enchant_dust`, `item/protect_stone`으로 바꾸세요. 새로 지급하는 아이템부터 적용되며, 예전 아이템과는 겹쳐 쌓이지 않습니다.
+- API를 쓰는 애드온은 다시 빌드해야 합니다. [이전 API에서 옮기기](#이전-api에서-옮기기)를 참고하세요.
+
+## 플랫폼별 차이
+
+플랫폼은 시작할 때 SnowLib이 감지합니다. 강화, 랜덤 인챈트, 창, 텍스처, 엔드·네더 규칙, 디스코드 인증은 세 플랫폼에서 똑같이 동작합니다.
+
+| 기능 | Paper | Folia | Spigot |
+|---|---|---|---|
+| 머리 위 이름표를 등록 이름으로 변경 | 지원 | 지원 | 미지원. 채팅과 탭 목록 이름만 바뀜 |
+| 아이템·인챈트 이름을 플레이어 언어로 표시 | 지원 | 지원 | 한국어로 고정 |
+| 채팅 속 아이템 위에 마우스를 올려 정보 보기 | 지원 | 지원 | 이름만 표시 |
+| 가문별 네더 월드 | 지원 | 미지원. 공용 네더로 이동 | 지원 |
+| 가문 리더 스킨 적용 | 지원 | 지원 | 미지원 |
+| 아바타 데이터 이동 | Spigot 데이터를 읽을 수 있음 | Spigot 데이터를 읽을 수 있음 | Paper에서 저장한 데이터를 읽을 수 없음 |
+
+지원하지 않는 기능은 경고를 남기고 건너뛰며 나머지는 계속 동작합니다. Folia에서는 아바타 인벤토리를 연 플레이어가 32블록보다 멀어지면 창이 닫힙니다.
+
+이름표는 서버 내부 패킷을 바꾸므로 버전 모듈이 필요합니다. 1.21.9, 1.21.10, 1.21.11, 26.1.1, 26.1.2, 26.2, 26.3, 26.4용 모듈이 들어 있고, 맞는 모듈이 없는 버전에서는 이름표만 빠집니다.
+
+## 텍스처와 리소스팩
+
+강화 창과 인챈트 창의 배경, 버튼, 강화석, 마법가루, 보호석은 이 플러그인을 위해 새로 그린 텍스처입니다. SnowLibrary가 서버 버전에 맞는 리소스팩으로 만들어 플레이어에게 보내므로 따로 배포할 파일은 없습니다.
+
+- 팩 생성과 전송은 `plugins/SnowLibrary/config.yml`의 `pack`에서 설정합니다. 기본 전송 방식은 HTTP 포트 `8163`을 사용하므로, 외부에서 접속하는 서버라면 이 포트를 열거나 SnowLibrary 문서에 따라 다른 방식을 고르세요.
+- 전용 텍스처를 쓰지 않으려면 Darkforest `config.yml`에서 `textures.enabled: false`로 바꿉니다. 바닐라 아이템과 유리판으로 된 창이 표시됩니다.
+- 팩을 받지 않은 플레이어에게는 바닐라 아이템으로 된 창을 자동으로 보여 줍니다. 다만 이미 지급한 강화석 같은 아이템은 팩이 없으면 누락된 텍스처로 보이므로, 팩 적용을 필수로 설정하는 것을 권장합니다.
+
+### 텍스처 바꾸기
+
+`plugins/Darkforest/pack/` 아래에 SnowLibrary와 같은 구조로 파일을 넣고 `/darkforest pack build`를 실행합니다.
+
+| 파일 | 설정 |
+|---|---|
+| `pack/items/ruby.png` | `texture: ruby` (`items.yml`과 모든 창 버튼) |
+| `pack/gui/forge.png` | `design.name: forge` (`enhance/gui.yml`, `enchant/gui.yml`) |
+
+창 배경은 `design.rows`와 `gui.rows`가 같을 때만 사용합니다. 창 크기는 가로 176픽셀, 세로 `114 + 줄 수 × 18`픽셀입니다. 이름을 `이름공간:경로` 형식으로 적으면 다른 플러그인이 SnowLibrary에 등록한 텍스처도 쓸 수 있습니다.
+
+## 명령어와 권한
+
+기본 명령어는 `/darkforest`이고 별칭은 `/df`입니다. 아래에서 `df`는 둘 다 가능하며, 모든 명령은 자동 완성을 지원합니다.
+
+| 명령어 | 권한 | 설명 |
+|---|---|---|
+| `df status` | `darkforest.admin` | 모듈별 시작 결과 |
+| `df reload [대상]` | `darkforest.admin` | 설정 다시 읽기. 대상: `all`, `enhance`, `enchant`, `end`, `auth`, `family`, `world`, `avatar`, `gamerule` |
+| `df enhance open` | `darkforest.use` | 강화 창 열기 |
+| `df enhance give <플레이어> <아이템> [수량]` | `darkforest.admin` | 강화석, 마법가루 등 지급 |
+| `df enhance info`, `setlevel <단계>`, `refresh`, `settings` | `darkforest.admin` | 손에 든 장비의 정보 확인, 단계 변경, lore 갱신, 주요 설정 변경 |
+| `df enchant open` | `darkforest.use` | 랜덤 인챈트 창 열기 |
+| `df enchant info` | 없음 | 손에 든 아이템의 슬롯과 고정 정보 |
+| `df enchant roll`, `setslots <수>`, `lock <인챈트> [-p]`, `unlock <인챈트>`, `clear`, `settings` | `darkforest.admin` | 비용 없이 굴리기, 슬롯 변경, 고정(`-p`는 영구)과 해제, 초기화, 주요 설정 변경 |
+| `df end status` | 없음 | 엔드 상태와 다음 개방 시각 |
+| `df end open`, `reopen`, `settings` | `darkforest.end.admin` | 다음 정기 개방까지 열기, 드래곤 처치 폐쇄 해제, 설정 변경 |
+| `df pack`, `pack build`, `pack send` | `darkforest.admin` | 텍스처 상태, 팩 다시 만들기, 팩 받기 |
+| `df auth ...`, `df evaluation <start\|cancel>` | `darkforest.admin` | [디스코드 인증](#디스코드-인증)과 [유저 평가](#discord-유저-평가) |
+| `df family ...` | `darkforest.admin` | [가문 시스템](#가문-시스템) |
+
+`darkforest.end.bypass`는 엔드 개방 시간, 폐쇄, 엔드시티 제한을 무시합니다. `darkforest.admin`에는 `darkforest.end.admin`이 포함됩니다. 예전 권한인 `enderedit.admin`과 `enderedit.bypass`도 계속 동작합니다.
 
 ## 디스코드 인증
 
@@ -74,7 +154,7 @@ Paper 서버용 장비 강화·랜덤 인챈트·엔드/네더 규칙·리소스
 ### 이름 표시 및 데이터
 
 - 기본 설정의 `auth.rename.minecraft: true`는 등록된 `userName`을 채팅 표시명·탭 목록·접속 메시지와 Bukkit 엔티티 표시 이름에 적용합니다. 마인크래프트 계정/프로필 이름 자체를 바꾸지는 않습니다. 현재 `username-pattern` 기본값은 영문·숫자·`_`·한글 2~16자이며, 표시명 변경은 해당 플레이어의 다음 접속 때 적용됩니다.
-- `auth.rename.nametag: true`는 지원 Paper 버전별 NMS provider를 사용합니다. 시작할 때 Paper API에서 Minecraft 버전을 가져와 일치하는 provider를 선택하며, 지원 버전이 아니면 매핑 기능만 시작하지 못합니다.
+- `auth.rename.nametag: true`이면 머리 위 이름표도 바꿉니다. Paper와 Folia에서만 동작하며 버전 모듈이 필요합니다. [플랫폼별 차이](#플랫폼별-차이)를 참고하세요.
 - 인증된 계정은 서버 whitelist 목록에 추가되지만, 플러그인이 `server.properties`의 `white-list=true`를 자동으로 켜지는 않습니다. 등록 삭제·차단 시 whitelist 항목도 자동 제거되지 않으므로, whitelist를 강제하거나 인증을 끌 때는 필요에 따라 `/whitelist remove <minecraftName>`으로 정리하세요.
 - `plugins/Darkforest/info/user/<uuid>.json`에는 Minecraft UUID/이름, 표시 이름, Discord ID·이름·닉네임, 등록 시간·등록자와 세션별 유저 평가 점수·평균이 저장됩니다. 평가 데이터에는 평가자 UUID도 포함되므로 저장 파일을 볼 수 있는 운영자에게까지 익명인 것은 아닙니다. `info/state.json`에는 차단·삭제 기록과 등록 정지 상태가 저장됩니다. 기존 `info/users/` 파일은 자동으로 읽거나 옮기지 않으므로 필요한 경우 서버를 업데이트하기 전에 직접 새 형식으로 옮기세요. 이 파일에는 개인 식별 정보가 있으므로 백업을 보호하세요.
 
@@ -124,7 +204,7 @@ Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family crea
 
 | 서버 파일 | 조정 대상 |
 |---|---|
-| `config.yml` | 강화·랜덤 인챈트 전체 사용 여부와 디버그 로그 |
+| `config.yml` | 강화·랜덤 인챈트·전용 텍스처 사용 여부와 디버그 로그 |
 | `world.yml` | 월드 경계 크기·중심 좌표와 나침반 목표 좌표 |
 | `registry.yml` | 강화 능력치·특수 능력·비용 타입 등록 및 활성화 |
 | `enhance/logging.yml` | 강화 결과 로그 저장·순환 |
@@ -148,12 +228,11 @@ Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family crea
 | `enchant/feedback.yml` | 인챈트 결과 메시지·사운드·파티클 |
 | `enhance/attributes/*.yml` (7개) | `attack-speed`, `damage-boost`, `mining-efficiency`, `projectile-count`, `max-health`, `armor`, `move-speed` 능력치와 그룹별 값 |
 | `enhance/skills/*.yml` (14개) | `invulnerability-ignore`, `shield-delete`, `shield-break`, `armor-ignore`, `stun`, `double-drop`, `auto-pickup`, `thunder-strike`, `damage-immunity`, `damage-reduction`, `thorns`, `double-jump`, `unbreakable`, `life-steal` |
-| `pack.yml` | 리소스팩 생성 형식, 원본 에셋 변환, zip 출력, 플레이어 전송 및 내장 호스팅 |
-| `plugin.yml` | 플러그인 메타데이터, 루트 명령어·별칭·기본 권한 (서버 설정용이 아님) |
+| `plugin.yml` | 플러그인 메타데이터, 의존성·기본 권한 (서버 설정용이 아님) |
 
 강화와 인챈트 비용은 하나의 `costs.yml`에서 관리하며, 커스텀 아이템은 `items.yml`에서 정의해 두 기능과 전리품에서 공용으로 참조합니다. 구버전 설정을 새 구조로 자동 이관하거나 병합하지 않으므로, 필요한 값은 업데이트 전에 해당 기능별 파일로 직접 옮기세요.
 
-`plugins/Darkforest/`의 `data.yml`, `info/`, `enhance/enhance-log.txt`, `pack/build/`, `pack/registry.yml`은 실행 중 생성·갱신되는 데이터입니다. `data.yml`에는 드래곤 처치에 따른 엔드 폐쇄 상태가, `info/`에는 인증 및 아바타 저장 데이터가 들어갑니다. `pack/registry.yml`은 글리프 코드포인트 배정 기록이므로 직접 삭제하지 마세요.
+`plugins/Darkforest/`의 `data.yml`, `info/`, `enhance/enhance-log.txt`는 실행 중 생성·갱신되는 데이터입니다. `data.yml`에는 드래곤 처치에 따른 엔드 폐쇄 상태가, `info/`에는 인증 및 아바타 저장 데이터가 들어갑니다.
 
 ### 기본값 빠른 참조
 
@@ -161,7 +240,7 @@ Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family crea
 
 | 파일/기능 | 기본 동작 |
 |---|---|
-| `config.yml` | `enhance.enabled: true`, `enchant.enabled: true`, `debug: false`만 관리합니다. |
+| `config.yml` | `enhance.enabled: true`, `enchant.enabled: true`, `textures.enabled: true`, `debug: false`만 관리합니다. |
 | `end.yml` | 엔드는 서울 시간 매일 09:00부터 2시간 열리고, 드래곤 체력은 400·근접 피해는 15입니다. |
 | `auth.yml` | Discord 인증 활성화, OP 우회 비활성화, `userName` 사용 및 게임 표시명·Discord 닉네임 변경 활성화입니다. |
 | `avatar.yml` | 아바타 활성화, 등록자만 생성, 청크 유지 활성화입니다. |
@@ -171,7 +250,6 @@ Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family crea
 | `items.yml` | 검·창·도끼·도구·활/쇠뇌·방어구·겉날개·말/앵무조개 갑옷 등 17개 강화 그룹과 마법가루·강화석·보호석 정의입니다. |
 | `costs.yml` | 강화 시도는 강화석 1개, 환급률은 0%, 보호 기능은 꺼져 있습니다. 인챈트 굴리기와 고정은 마법가루를 사용하며 고정 비용은 횟수마다 2배, 고정 해제는 비활성화입니다. |
 | `enchant/enchant.yml` | 책을 제외한 모든 재료가 대상, 슬롯은 1개에서 최대 8개, 저주별 확률은 0.1%, 일반 인챈트 가중치는 동일하고 레벨은 균등 무작위입니다. |
-| `pack.yml` | 리소스팩 생성과 시작/리로드 시 빌드는 켜짐. `mcmeta` 포맷 기본 범위는 선택된 버전 모듈이 정하며, 접속 시 자동 전송과 내장 HTTP 호스팅은 꺼져 있습니다. |
 
 강화 능력치의 기본 최대 단계 수치는 다음과 같습니다. 각 파일의 `targets`에서 그룹·단계·수치를 바꾸거나 `levels`로 단계별 값을 지정할 수 있습니다.
 
@@ -203,18 +281,17 @@ Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family crea
 모든 개별 YAML의 옵션 주석에는 필드별 허용값과 기본값이 들어 있습니다. 전체 설정은 한꺼번에 덮어쓰지 말고 필요한 키만 수정하세요.
 
 ### 설정 반영과 기본값
-- `/darkforest reload` 또는 `/darkforest reload all`: 공용 피드백·비용·아이템과 강화, 랜덤 인챈트, 리소스팩, 엔드/네더, 인증, 아바타, 게임룰 설정을 다시 읽습니다.
+- `/darkforest reload` 또는 `/darkforest reload all`: 공용 피드백·비용·아이템과 강화, 랜덤 인챈트, 엔드/네더, 인증, 아바타, 게임룰 설정을 다시 읽습니다.
 - `/darkforest reload enhance`: 강화 설정, 아이템 그룹, 효과, 비용을 다시 읽습니다.
 - `/darkforest reload enchant`: 랜덤 인챈트 설정과 활성 아이템 상태를 다시 읽습니다.
-- `/darkforest reload pack`: 리소스팩 설정을 다시 읽습니다.
 - `/darkforest reload end`: `end.yml`과 `nether.yml` 설정을 다시 읽고 관련 반복 작업을 재시작합니다.
 - `/darkforest reload auth`: 인증 설정과 등록 파일을 다시 읽고 디스코드 봇을 재시작합니다.
 - `/darkforest reload avatar`: `avatar.yml` 설정을 다시 읽고 아바타를 다시 소환합니다.
 - `/darkforest reload gamerule`: `gamerules.yml`을 다시 읽고 설정한 게임룰을 적용합니다.
 - `enhance/enhance.yml`의 `stats.tick-interval`은 외부 플러그인이 직접 바꾼 장비 상태를 찾는 안전망 주기입니다. 일반 장비 변경은 이벤트 후 다음 틱에 반영되며 `/darkforest reload enhance` 후 주기 변경도 적용됩니다.
 - 기능별 설정 파일은 누락 시 JAR의 기본 파일로 생성됩니다. 구 설정 파일과 사용자 데이터는 자동 이관되지 않으므로, 필요한 값을 직접 옮기고 기존 파일은 백업 후 수동으로 정리하세요.
-- `enhance/logging.yml`의 `logging.enhance-results`를 켜면 `logging.max-size-mb`(기본 10MB)와 `logging.max-files`(기본 5개)에 따라 강화 기록이 회전합니다. `pack.yml host`는 공개 HTTP 포트를 열므로 방화벽에서 필요한 포트만 허용하고 `max-pack-size-mb`를 서버 리소스에 맞춰 설정하세요.
-- `plugin.yml`의 명령어/권한 변경은 플러그인 재빌드와 서버 재시작이 필요합니다.
+- `enhance/logging.yml`의 `logging.enhance-results`를 켜면 `logging.max-size-mb`(기본 10MB)와 `logging.max-files`(기본 5개)에 따라 강화 기록이 회전합니다.
+- `plugin.yml`의 권한 변경은 플러그인 재빌드와 서버 재시작이 필요합니다.
 
 ### YAML 작성 규칙
 - 들여쓰기는 공백을 사용하고 같은 계층의 들여쓰기 폭을 일관되게 유지합니다. 탭 문자로 들여쓰지 마세요.
@@ -277,19 +354,17 @@ Discord 슬래시 명령은 Discord 명령 이름 제한에 맞춰 `/family crea
 비용 단계 키는 목표 강화 단계이며, 항목이 없으면 비용이 없습니다. `default`에 전역 비용을 넣고 `groups` 아래 그룹별 비용으로 덮어쓸 수 있습니다. `refund`는 결과별 환급률(0~100%)입니다. `protections`는 파괴/하락 결과 때 보호 아이템을 소모해 결과를 단계 유지 실패로 바꿉니다. 해당 기능의 재료 비교 기준(`match`), 적용 단계(`levels`), 그룹(`groups`)을 주석과 함께 조정하세요.
 
 ### 아이템 lore와 GUI
-`enhance/enhance.yml`의 `display`는 강화 단계 표기를 별 또는 숫자로 정하고, `lore.layout`은 아이템 lore에 붙는 블록의 순서를 정합니다. `lore.stats.mode`는 `custom`(사용자 템플릿) 또는 `minecraft`(바닐라 속성 툴팁 형태)입니다. `minecraft` 모드는 실제 능력치가 없는 투사체 수 같은 값도 `extra-lines`로 보일 수 있습니다. `lore.enabled: false`이면 단계 표기만 남기고 능력치/특수 능력 lore를 끕니다.
+`enhance/presentation.yml`의 `display`는 강화 단계 표기를 별 또는 숫자로 정하고, `lore.layout`은 아이템 lore에 붙는 블록의 순서를 정합니다. `lore.stats.mode`는 `custom`(사용자 템플릿) 또는 `minecraft`(바닐라 속성 툴팁 형태)입니다. `minecraft` 모드는 실제 능력치가 없는 투사체 수 같은 값도 `extra-lines`로 보일 수 있습니다. `lore.enabled: false`이면 단계 표기만 남기고 능력치/특수 능력 lore를 끕니다.
 
 효과 줄 템플릿에서 자주 쓰는 값은 `<name>`, `<value>`, `<unit>`, `<level>`, `<max>`, `<req>`, `<group>`, `<id>`입니다. 그룹별 추가 단순 설정값도 `<ticks>`처럼 사용할 수 있습니다. 숫자 서식은 `<value:1:sign>`(소수 1자리, 양수에 `+`) 및 `<value:int>` 등을, 계산식은 `<math:'duration_ticks/20':1>` 형태를 사용합니다. 계산식은 `+ - * / % ( )`, `min`, `max`, `pow`, `floor`, `ceil`, `round`, `abs`를 지원합니다.
 
-GUI의 `rows`는 1~6, `target-slot`과 각 GUI 아이템 `slot`은 0부터 시작하는 슬롯 번호입니다. `filler`, `target-empty`, `info`, `anvil`, `decorations`의 재료·이름·lore·툴팁을 바꿀 수 있습니다. 배경 GUI는 `pack/ui/enhance/<이름>.png` 에셋과 리소스팩이 필요합니다.
+GUI의 `rows`는 1~6, `target-slot`과 각 GUI 아이템 `slot`은 0부터 시작하는 슬롯 번호입니다. `filler`, `target-empty`, `info`, `anvil`, `decorations`의 재료·이름·lore·툴팁을 바꿀 수 있습니다. `design`은 배경 텍스처, 각 아이템의 `texture`는 리소스팩을 적용한 플레이어에게 보일 텍스처입니다. [텍스처 바꾸기](#텍스처-바꾸기)를 참고하세요.
 
 강화 GUI에서 클릭과 드래그는 모두 취소되며, 아이템 이동·shift-click·핫바 스왑으로 강화 재료를 복제하거나 빼낼 수 없습니다. `EnhanceEvent`는 비용 차감 전에 발생하므로 취소하면 비용과 아이템이 바뀌지 않습니다. 시도 처리는 동기 이벤트 안에서 끝나고 GUI를 닫아도 작업이 중간에 남지 않지만, 프로세스 강제 종료나 디스크 손상까지 비용·인벤토리 저장의 원자성을 보장하는 트랜잭션은 아닙니다. `EnhancedEvent`는 결과 반영 이후 발행되며 취소용 이벤트가 아닙니다.
 
-### 엔드·네더·리소스팩
+### 엔드·네더
 - `end.yml`의 엔드 스케줄은 `FIXED`, `DAILY`, `WEEKLY`, `MONTHLY`를 지원합니다. 하나라도 현재 열려 있는 스케줄이 있으면 엔드가 열립니다. `end-access.enabled: false` 또는 유효 스케줄이 없으면 일정 제한 없이 열립니다. 단, 드래곤 처치로 저장된 폐쇄 상태는 별도이며 `/darkforest end reopen`으로 해제해야 합니다. 시간대는 `timezone`으로 지정합니다.
 - `end.yml`의 `dragon`에서 체력, 근접 공격 피해, 브레스, 번개·졸개·포효·운석 스킬을 조정하고, `end-close`에서 드래곤 처치 후 엔드 폐쇄 시점을 설정합니다. `end-city`와 전리품도 이 파일에서, `nether-fire`와 `warden-drop`은 `nether.yml`에서 관리합니다.
-- 리소스팩 원본은 `plugins/Darkforest/pack/`에 둡니다. 경로 첫 폴더가 `pack.yml`의 `types` 키와 연결됩니다. 예: `pack/ui/enhance/classic.png` → `type: ui`, `path: enhance/classic`.
-- `/darkforest pack sample`로 예제 에셋을 만들고, `/darkforest pack build`로 zip을 생성합니다. 플레이어에게 보내려면 외부 URL을 설정하거나 `pack.yml`의 내장 `host`를 켜고, `send.enabled`로 자동 전송을 설정합니다. 내장 서버는 설정된 ZIP 파일 하나의 정확한 파일명 경로만 `GET`/`HEAD`로 제공하고, 요청 대기열·동시 작업 수·최대 파일 크기를 제한하며 SHA-1/ETag 응답 헤더를 보냅니다. 인증/TLS 기능은 없으므로 인터넷에 공개하는 경우 전용 포트만 방화벽에서 허용하고 공개 URL·용량 제한을 확인하세요.
 
 ## 랜덤 인챈트 시스템
 
@@ -304,91 +379,96 @@ GUI의 `rows`는 1~6, `target-slot`과 각 GUI 아이템 `slot`은 0부터 시�
 - `roll.costs`는 굴릴 때, `lock.costs`는 인챈트를 고정할 때 소모됩니다. 비용은 아이템·경험치·음식·체력·Vault 돈 및 등록된 비용 타입을 지원하며 수식과 비용 증가 규칙을 설정할 수 있습니다. 고정 해제는 기본 비활성화(`unlock.enabled: false`)입니다.
 - `restrictions.worlds`에서 월드 허용/차단 목록을 정하고, `gui` 및 `lock-gui`에서 창·슬롯·아이콘·문구를 바꿀 수 있습니다. 설정 문구는 MiniMessage 형식, 슬롯 번호는 0부터 시작합니다.
 
-### 인챈트 명령어
-
-| 명령어 | 권한 | 설명 |
-|---|---|---|
-| `/darkforest enchant open` | `darkforest.use` | 랜덤 인챈트 창을 엽니다. |
-| `/darkforest enchant info` | 없음 | 손에 든 아이템의 슬롯, 굴린 횟수, 고정 상태와 다음 슬롯 확률을 확인합니다. |
-| `/darkforest enchant settings <항목> [값]` | `darkforest.admin` | 주요 설정을 확인하거나 수정합니다. |
-| `/darkforest enchant setmax <수>` | `darkforest.admin` | 최대 슬롯 수를 조정합니다. |
-| `/darkforest enchant roll`, `setslots`, `lock`, `unlock`, `clear` | `darkforest.admin` | 관리자 테스트 및 아이템 상태 관리 명령입니다. `lock <인챈트> [permanent]`로 손에 든 아이템의 인챈트를 고정할 수 있습니다. |
-
-`/darkforest reload enchant`는 설정을 다시 읽고 활성 아이템 상태를 갱신합니다. 설정 예시의 명령어도 `/darkforest enchant ...`를 기준으로 작성되어 있습니다.
-
-## 명령어와 권한
-
-| 명령어 | 권한 | 설명 |
-|---|---|---|
-| `/darkforest enhance open` | `darkforest.use` | 플레이어가 강화 GUI를 엽니다. |
-| `/darkforest enhance give <플레이어> <id> [수량]` | `darkforest.admin` | 커스텀 강화 재료를 지급합니다. |
-| `/darkforest enhance refresh`, `setlevel`, `info`, `settings` | `darkforest.admin` | 손에 든 아이템 lore 갱신, 강화 단계 설정, 적용 능력치와 다음 확률 확인, 지원 설정 조회·변경. |
-| `/darkforest enchant ...` | 하위 명령에 따라 다름 | [랜덤 인챈트](#랜덤-인챈트-시스템) GUI 및 관리 명령입니다. |
-| `/darkforest end [status\|reopen\|settings]` | `reopen`은 `darkforest.end.admin`, `status`는 전체 | 엔드 상태 확인, 드래곤 처치 후 폐쇄 해제, 엔드 설정 관리. |
-| `/darkforest pack <build\|info\|glyphs\|sample\|send\|settings>` | `darkforest.admin` | 리소스팩 생성·정보·글리프·예제·전송 및 지원 설정 관리. |
-| `/darkforest auth <register\|delete\|block\|unblock\|stop\|start\|list\|info>` | `darkforest.admin` | [디스코드 인증](#디스코드-인증) 관리. |
-| `/darkforest reload [all\|enhance\|enchant\|pack\|end\|auth\|avatar\|gamerule]` | `darkforest.admin` | 설정을 다시 읽습니다. 인수를 생략하면 전체 리로드입니다. |
-
-Paper에 등록된 루트 명령은 `/darkforest`이며 `/df`만 별칭으로 제공합니다. `/game`·`/gm`은 다른 플러그인과의 충돌을 줄이기 위해 제거했습니다. `/end`·`/ee`·`/ender` 독립 명령은 등록되어 있지 않습니다. 대부분의 명령은 탭 완성을 지원합니다. 엔드 관리·우회 권한은 `darkforest.end.admin`·`darkforest.end.bypass`이며, 기존 `enderedit.admin`·`enderedit.bypass`도 하위 호환을 위해 유지하고 deprecated로 표시했습니다.
+명령어는 [명령어와 권한](#명령어와-권한)을 참고하세요. `/darkforest reload enchant`는 설정을 다시 읽고 활성 아이템 상태를 갱신합니다.
 
 ## 확장 API
 
-애드온은 `darkforest-api`만 컴파일 의존성으로 사용합니다. 구조는 SnowLib과 같습니다. 공개 타입은 `io.github.lumpq.darkforest` 바로 아래에 인터페이스로 있고, 구현은 `core` 패키지에 있으며 플러그인 JAR에만 포함됩니다.
+애드온은 `darkforest-api`만 컴파일 의존성으로 사용합니다. 모든 공개 타입에 한국어 Javadoc이 있고 소스 JAR도 함께 배포되므로 IDE에서 바로 볼 수 있습니다.
 
 | 진입점 | 역할 |
 |---|---|
-| `Darkforest.get()` | 실행 중인 서비스. 활성화되지 않았으면 예외. `softdepend`라면 `Darkforest.find()` 사용 |
-| `EnhanceApi.get()` / `Darkforest.get().enhance()` | 강화 단계, 능력치·특수 능력 등록, lore, 투사체 |
-| `EnchantApi.get()` / `Darkforest.get().enchant()` | 랜덤 인챈트 조회, 굴리기, 고정 |
-| `Darkforest.get().costs()` | 강화와 인챈트가 함께 쓰는 비용 종류 registry |
+| `Darkforest.get()` | 실행 중인 서비스. 선택 의존성이면 `Darkforest.find()` 사용 |
+| `enhance()` 또는 `EnhanceApi.get()` | 강화 단계·확률·비용 조회, 창 열기, 능력치와 특수 능력 등록, lore |
+| `enchant()` 또는 `EnchantApi.get()` | 랜덤 인챈트 조회, 굴리기, 고정, 창 열기 |
+| `items()` | 강화석·마법가루 등 커스텀 아이템 생성, 식별, 지급, 개수 세기 |
+| `costs()` | 강화와 인챈트가 함께 쓰는 비용 종류 registry |
+| `families()` | 가문 조회와 같은 가문인지 확인 |
+| `avatars()` | 접속 종료 아바타 조회, 엔티티가 아바타인지 확인 |
+| `end()` | 엔드 상태와 다음 개방 시각 조회, 개방, 폐쇄 해제 |
 
-### Maven Central에서 API 사용하기
+### 의존성 추가
 
 ```kotlin
 repositories {
     mavenCentral()
+    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
 }
 
 dependencies {
-    compileOnly("io.github.snow1026:darkforest-api:<published-version>")
+    compileOnly("org.spigotmc:spigot-api:1.21.9-R0.1-SNAPSHOT") // 또는 paper-api
+    compileOnly("io.github.snow1026:darkforest-api:<버전>")
 }
 ```
-
-저장소의 기본 버전은 `1.0.0-SNAPSHOT`이며 SNAPSHOT은 Central에 게시할 수 없으므로, 실제로 게시된 release 버전을 확인해 사용하세요. 공개 시그니처는 Bukkit/Paper 타입을 사용하므로 대상 서버 버전의 `paper-api`도 `compileOnly`로 추가합니다. API와 core 클래스를 애드온 JAR에 포함하지 말고 `plugin.yml`에 의존성을 선언하세요.
 
 ```yaml
+# plugin.yml
 depend: [Darkforest]
+folia-supported: true # Folia에서도 쓸 때
 ```
+
+API 클래스를 애드온 JAR에 포함하지 마세요. Maven group ID(`io.github.snow1026`)와 Java 패키지(`io.github.lumpq`)는 서로 다릅니다.
+
+### 규칙
+
+- **텍스트**는 모두 MiniMessage 문자열입니다. 플레이어가 입력한 값은 `SnowText.escape(...)`로 감싸세요. Spigot에서는 색과 장식만 표시됩니다.
+- **스레드**는 별도 설명이 없으면 메인 스레드입니다. Folia에서는 전달하는 플레이어나 엔티티를 소유한 region의 스레드에서 호출하세요. SnowLib의 `SnowScheduler`를 쓰면 세 플랫폼에서 같은 코드로 처리할 수 있습니다.
+- 애드온이 등록한 능력치, 특수 능력, 비용 종류, lore 요소는 애드온이 꺼질 때 자동으로 해제됩니다.
+
+### 아이템, 가문, 아바타, 엔드
 
 ```java
-import io.github.lumpq.darkforest.enhance.EnhanceApi;
-import org.bukkit.entity.Player;
+Darkforest darkforest = Darkforest.get();
 
-public final class AddonExample {
-    public int heldLevel(Player player) {
-        return EnhanceApi.get().level(player.getInventory().getItemInMainHand());
-    }
-}
+// 강화석 3개 지급, 마법가루 개수 확인
+darkforest.items().give(player, ItemApi.ENHANCE_STONE, 3);
+int dust = darkforest.items().count(player, ItemApi.ENCHANT_DUST);
+
+// NPC를 누르면 강화 창 열기
+darkforest.enhance().open(player);
+
+// 같은 가문이면 공격 취소
+if (darkforest.families().sameFamily(attacker, victim)) event.setCancelled(true);
+
+// 아바타는 보호 구역 검사에서 제외
+Optional<UUID> owner = darkforest.avatars().ownerOf(entity);
+
+// 이벤트 보상으로 엔드 개방
+if (darkforest.end().state() == EndState.SCHEDULE_CLOSED) darkforest.end().open();
 ```
 
-GitHub Release를 `v1.0.0`처럼 발행하면 배포 workflow가 플러그인 JAR과 독립 API JAR을 Release 자산으로 올리고, `Publish API` workflow가 API를 Maven Central에 게시합니다. Central Portal에서 `io.github.snow1026` namespace를 검증하고 저장소 secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_IN_MEMORY_KEY`, `SIGNING_IN_MEMORY_KEY_ID`, `SIGNING_IN_MEMORY_KEY_PASSWORD`를 설정해야 합니다. Maven group ID(`io.github.snow1026`)와 Java package(`io.github.lumpq`)는 서로 다릅니다.
+### 이벤트
 
-### 이전 API에서 옮기기
-
-| 이전 | 현재 |
+| 이벤트 | 시점 |
 |---|---|
-| `io.github.lumpq.darkforest.api.*` 및 이전의 `enhance.api`, `enchant.api`, `common.cost` | `io.github.lumpq.darkforest.{enhance,enchant,cost}` |
-| `DarkforestApi.find()` (`ServicesManager`) | `Darkforest.get()` / `Darkforest.find()` |
-| 정적 `EnhanceApi.getLevel(item)` | `EnhanceApi.get().level(item)` |
-| `EnhanceApi.registerCostType(type)` | `Darkforest.get().costs().register(type)` |
-| `extends EnhanceStat` / `extends EnhanceSkill` | `implements EnhanceStat` / `implements EnhanceSkill` (`owner()`와 `id()` 구현) |
-| `protected Object parseSettings(...)` | `public Object parseSettings(...)` |
-| `DarkforestApi.RollResult`, `AppliedEnchantment`, `LockedEnchantment` | `enchant.EnchantRollResult`, `enchant.AppliedEnchantment`, `enchant.LockedEnchantment` |
-| `EnhanceApi.Equipped`, `LoreRenderer.Section` | `enhance.EquippedItem`, `enhance.lore.LoreSection` |
+| `EnhanceEvent` / `EnhancedEvent` | 비용을 받기 전(취소와 확률 변경 가능) / 결과를 반영한 뒤 |
+| `EnchantRollEvent` / `EnchantRolledEvent` | 굴리기 전(취소 가능) / 굴린 뒤 |
+| `EnchantLockEvent` / `EnchantLockedEvent` | 고정·해제 전(취소 가능) / 뒤 |
+| `FamilyChangeEvent` | 가문이 생성, 변경, 삭제된 뒤 |
+| `AvatarDeathEvent` | 아바타가 죽은 뒤 |
+| `EndStateChangeEvent` | 엔드가 열리거나 닫힌 뒤 |
 
-### 랜덤 인챈트 API
+이벤트가 제공하는 아이템은 복사본입니다. `roll`, `lock`, `unlock`, `setCapacity`, `clear`처럼 API로 직접 바꾸는 동작은 비용을 받지 않고 이벤트도 발생시키지 않습니다.
 
-`EnchantApi.get().roll(item)`, `lock`, `unlock`, `setCapacity`, `clear`는 아이템을 직접 수정하며 비용을 받지 않습니다. GUI에서 굴리거나 고정할 때만 비용 처리와 이벤트 흐름이 적용됩니다.
+### SnowLib에서 바로 쓰기
+
+Darkforest는 SnowLib registry에 다음 항목을 등록합니다. SnowLib을 쓰는 플러그인의 메시지와 YAML 창에서 코드 없이 사용할 수 있습니다.
+
+| 종류 | 이름 | 내용 |
+|---|---|---|
+| placeholder | `<darkforest_level>` | 손에 든 장비의 강화 단계 |
+| placeholder | `<darkforest_family>` | 가문 이름. 없으면 빈 값 |
+| placeholder | `<darkforest_end>` | `열림` 또는 `닫힘` |
+| GUI action | `darkforest_enhance`, `darkforest_enchant` | 강화 창, 랜덤 인챈트 창 열기 |
 
 ### 사용자 정의 일반 능력치
 
@@ -475,68 +555,87 @@ public record ExampleSkill(Plugin owner) implements EnhanceSkill, Listener {
 
 `EnhanceApi.get().registerSkill(new ExampleSkill(this))`로 등록하고 `enhance/skills/addon-example.yml`에 대상과 해금 단계를 둡니다. `targets.<그룹>`의 숫자·문자열·불리언 값은 `active.binding().params()`와 lore 치환자로 쓸 수 있고, `parseSettings`를 재정의하면 `active.settings(...)`로 전용 설정 객체를 받을 수 있습니다.
 
-### 비용 타입과 이벤트
+### 사용자 정의 비용
 
-- `CostType`을 구현해 `id()`, `owner()`, `parse(ConfigurationSection, CostItems)`를 제공하고 `Darkforest.get().costs().register(...)`로 등록합니다. YAML에서는 `type: <등록한 id>`를 사용합니다. `CostEntry`의 `refund`를 구현해야 여러 비용 중 하나가 실패했을 때 되돌릴 수 있습니다.
-- `EnhanceEvent`는 강화 직전, `EnhancedEvent`는 직후에 발생합니다. `EnhanceEvent`에서는 취소와 확률 변경이 가능하며, 아이템은 복사본으로 제공됩니다.
-- `EnchantRollEvent`/`EnchantRolledEvent`, `EnchantLockEvent`/`EnchantLockedEvent`도 같은 방식입니다.
+`CostType`을 구현해 `id()`, `owner()`, `parse(ConfigurationSection, CostItems)`를 제공하고 `Darkforest.get().costs().register(...)`로 등록합니다. YAML에서는 `type: <등록한 id>`를 사용합니다. `CostEntry`의 `refund`를 구현해야 여러 비용 중 하나가 실패했을 때 되돌릴 수 있습니다.
 
-## 모듈 및 Paper 버전 설계
+### 이전 API에서 옮기기
 
-SnowLib과 같은 모듈 구조를 사용합니다.
+| 이전 | 현재 |
+|---|---|
+| Adventure `Component`를 주고받던 메서드와 이벤트 메시지 | MiniMessage `String` |
+| `LoreSection`의 `List<Component>` | `List<String>` |
+| `new CostItems.Def(...)` | `itemModel` 뒤에 `texture` 추가 (없으면 `null`) |
+| `io.github.lumpq.darkforest.api.*` 및 `enhance.api`, `enchant.api`, `common.cost` | `io.github.lumpq.darkforest.{enhance,enchant,cost}` |
+| `DarkforestApi.find()` (`ServicesManager`) | `Darkforest.get()` / `Darkforest.find()` |
+| 정적 `EnhanceApi.getLevel(item)` | `EnhanceApi.get().level(item)` |
+| `EnhanceApi.registerCostType(type)` | `Darkforest.get().costs().register(type)` |
+| `extends EnhanceStat` / `extends EnhanceSkill` | `implements EnhanceStat` / `implements EnhanceSkill` |
 
-| 모듈 | SnowLib의 대응 모듈 | 역할 |
-|---|---|---|
-| `darkforest-api` | `snowlib-api` | 애드온이 컴파일 시 사용하는 공개 인터페이스, 값 record, 이벤트 |
-| `darkforest-core` | `snowlib-core` | `DarkforestImpl`과 모든 기능 구현, 버전 브리지 계약(`core.version`). 서버 내부 클래스를 직접 참조하지 않음 |
-| `mappings:platform:paper` | `mappings:platform:paper` | 모든 지원 버전에서 같은 Paper API로 동작하는 브리지 구현 |
-| `mappings:version:v*` | `mappings:version:v*` | 버전별 `NmsProvider`와 이름표 패킷 처리, 리소스팩 형식 번호 |
-| `darkforest-plugin` | `snowlib-plugin` | `DarkforestPlugin`, 모듈을 순서대로 시작하는 `bootstrap`, 기본 설정, 통합 JAR |
+## 모듈 구조
 
-의존 방향은 `api ← core ← mappings ← plugin`입니다. API, core, 공통 Paper 모듈은 최저 지원 버전인 Paper 1.21.9 API와 Java 21 바이트코드로 컴파일하므로, 상위 버전에만 있는 API를 쓰면 컴파일 단계에서 드러납니다. 26.x 버전 모듈만 Java 25 바이트코드입니다.
+SnowLib과 같은 구조입니다. 의존 방향은 `api ← core ← mappings ← plugin`입니다.
 
-각 버전 모듈은 `META-INF/darkforest/nms-versions`에 `<Provider 클래스> <시작 버전> <Java>`를 한 줄로 적고, 통합 JAR에서는 한 파일로 합쳐집니다. 시작할 때 `VersionLoader`가 서버와 정확히 일치하는 모듈을, 없으면 같은 계열(예: 26.3.x)의 바로 아래 버전을 경고와 함께 선택합니다. 다른 계열만 있으면 플러그인을 켜지 않습니다. 이 점은 기본 구현으로 계속 동작하는 SnowLib과 다릅니다.
+| 모듈 | 역할 |
+|---|---|
+| `darkforest-api` | 애드온이 사용하는 공개 인터페이스, 값 record, 이벤트. Maven Central에 배포 |
+| `darkforest-core` | `DarkforestImpl`과 모든 기능 구현. Spigot API와 SnowLib API로만 컴파일해 Paper 전용 API를 쓰면 빌드가 실패함 |
+| `mappings:platform:{paper,folia,spigot}` | 플랫폼마다 다른 API를 `PlatformBridge` 하나로 맞춘 구현 |
+| `mappings:version:v*` | 서버 내부 클래스가 필요한 이름표 패킷 처리 |
+| `darkforest-plugin` | 플러그인 main, 모듈을 순서대로 시작하는 `bootstrap`, 기본 설정과 텍스처, 통합 JAR |
 
-지원 서버는 Paper뿐이며 Spigot과 Folia는 지원하지 않습니다. Paper 26.1 개발 번들이 없어 `v26_1`은 26.1.1 번들을 사용합니다.
+SnowLib에 맡긴 기능은 메시지(`SnowText`), 아이템(`SnowItem`), 창(`SnowGui`), 명령어(`Commands`), 설정(`SnowConfig`), 작업 예약(`SnowScheduler`), 이벤트 구독(`SnowEvents`), 리소스팩(`ItemTexture`, `GuiTexture`, `PluginPack`), 게임 데이터 조회(`GameLookup`), 서버 버전과 플랫폼 감지입니다. `core/platform`에는 SnowLib이 제공하지 않는 기능만 있습니다.
 
-### SnowLibrary 연동
+### 새 Minecraft 버전의 이름표 모듈 추가
 
-SnowLibrary는 선택 의존성(`softdepend`)입니다. 설치되어 있으면 작업 스케줄러와 공용 설정(`feedback.yml`, `costs.yml`)에 사용하고, 없으면 내장 구현으로 동작합니다. SnowLibrary 타입을 쓰는 코드는 `core.snow` 패키지에만 있습니다. 메시지와 아이템은 SnowLibrary를 거치지 않습니다. 이미 완성된 텍스트를 다시 해석하면 플레이어가 지은 아이템 이름 속 PlaceholderAPI 치환자가 실행될 수 있기 때문입니다.
-
-### 새 Paper 버전 추가하기
-
-`gradle.properties`에 개발 번들 버전을 추가한 뒤 실행합니다. `mappings/version` 아래 모듈은 자동으로 포함됩니다.
+`gradle.properties`에 Paper 개발 번들 버전을 추가한 뒤 실행합니다. `mappings/version` 아래 모듈은 자동으로 포함됩니다.
 
 ```bash
 ./gradlew newVersion -Pid=v26_5 -Pfrom=v26_4 -Psince=26.5 -Pbundle=paperBundle26_5 -Pjava=25
 ```
 
-생성된 `NmsProvider`의 리소스팩 형식 번호와 달라진 API를 수정하고, `.github/workflows/server-smoke.yml`의 버전 목록에도 추가하세요.
-
-## 코드 구성
-
-`darkforest-core`의 `io.github.lumpq.darkforest.core` 아래 구성입니다.
-
-| 패키지 | 책임 |
-|---|---|
-| `DarkforestImpl` | `Darkforest` 구현. 모듈 보관, 반복 작업, 설정 다시 읽기, 종료 정리 |
-| `enhance/` | `EnhanceApiImpl`(API 구현), `EnhanceEngine`(단계·확률·lore), `EffectStateImpl`(효과 설정 상태), GUI, 명령어 |
-| `enhance/stat/`, `enhance/skill/` | 내장 능력치 7종과 특수 능력 14종 |
-| `enhance/engine/`, `enhance/lore/`, `enhance/cost/` | 장비 검사와 투사체 기록, lore와 미리보기, 강화 비용과 보호석 |
-| `enchant/` | `EnchantApiImpl`, `EnchantEngine`(굴림·고정·슬롯), GUI, 명령어 |
-| `cost/` | `CostRegistryImpl`, 내장 비용 종류, 커스텀 아이템, 비용 차감과 환급 |
-| `auth/`, `family/`, `avatar/` | 디스코드 인증과 유저 평가, 가문, 접속 종료 아바타 |
-| `game/`, `pack/` | 엔드·네더·월드·게임룰, 리소스팩 생성과 호스팅 |
-| `command/`, `common/`, `config/`, `util/` | 명령어 라우팅, 공용 도구, 설정 파일 |
-| `scheduler/`, `snow/` | 작업 예약 진입점, SnowLibrary 연동 |
-| `version/` | 버전 모듈 선택과 브리지 인터페이스 |
+생성된 `NameTagPackets`에서 달라진 서버 내부 API를 수정하고 `.github/workflows/build.yml`의 서버 목록에도 추가하세요.
 
 ## 개발 및 검증
 
-- JDK 21과 JDK 25가 필요합니다. 1.21.x 버전 모듈은 21, 나머지는 25 toolchain을 사용합니다.
-- 테스트는 `./gradlew test`, 통합 JAR 빌드는 `./gradlew build`입니다. 결과는 `darkforest-plugin/build/libs/`에 생깁니다.
-- 테스트 서버는 `./gradlew runServer -Pmc=1.21.11`처럼 버전을 지정해 켭니다. 생략하면 26.3이며 `.server/<버전>`에 따로 보관됩니다.
-- 의존성 버전은 각 모듈의 `gradle.lockfile`로 고정합니다. 의존성을 바꿨다면 `./gradlew resolveAndLockAll --write-locks`를 실행하세요.
-- `build-test.yml`은 전체 테스트와 통합 JAR 빌드를, `server-smoke.yml`은 지원하는 8개 Paper 버전에서 실제 서버를 켜 모듈 선택과 시작 결과를 확인합니다. 로그인, 전투, GUI, 패킷 렌더링은 검증하지 않습니다.
-- `release-assets.yml`은 Release에 플러그인과 API JAR을 첨부하고, `publish-api.yml`은 API를 서명해 Maven Central에 게시합니다.
-- 운영 서버 설정을 바꾸기 전에 백업하고, `/darkforest status`로 모듈별 시작 결과를 확인하세요.
+JDK 21과 JDK 25가 필요합니다.
+
+| 명령 | 설명 |
+|---|---|
+| `./gradlew build` | 전체 테스트와 통합 JAR 빌드. 결과는 `darkforest-plugin/build/libs/` |
+| `./gradlew :darkforest-api:javadoc` | API 문서 생성. 주석이 깨져 있으면 실패 |
+| `./gradlew runServer -Pmc=1.21.11` | Paper 테스트 서버. SnowLibrary도 자동으로 받음 |
+| `./gradlew runFolia -Pmc=26.3` | Folia 테스트 서버 |
+| `./gradlew :darkforest-api:publishToMavenLocal` | API를 로컬 Maven 저장소에 게시 |
+| `./gradlew resolveAndLockAll --write-locks --no-configuration-cache` | 의존성을 바꾼 뒤 `gradle.lockfile` 갱신 |
+
+테스트 서버는 `.server/` 아래에 버전별로 따로 보관됩니다.
+
+`build.yml`은 푸시와 PR마다 전체 테스트를 실행하고, 만든 JAR을 Paper 8개 버전, Folia 2개 버전, Spigot 2개 버전에서 실제로 켜 시작 결과와 설정 다시 읽기를 확인합니다. 로그인, 전투, 창 조작은 검사하지 않습니다.
+
+## 배포
+
+`v1.0.0` 같은 태그를 푸시하면 `release.yml`이 모든 검사를 통과한 뒤 다음을 실행합니다. 버전은 태그에서 가져오므로 `gradle.properties`를 고칠 필요가 없습니다.
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+1. `Darkforest-1.0.0.jar`를 첨부한 GitHub 릴리스를 만듭니다. `v1.1.0-beta.1`처럼 뒤에 이름이 붙으면 시험판으로 표시합니다.
+2. `io.github.snow1026:darkforest-api:1.0.0`을 서명해 Maven Central에 배포합니다.
+
+처음 한 번은 [Central Portal](https://central.sonatype.com)에서 `io.github.snow1026` namespace를 인증하고 저장소의 **Settings → Secrets and variables → Actions**에 다음 값을 등록해야 합니다.
+
+| Secret | 값 |
+|---|---|
+| `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` | Central Portal에서 만든 사용자 토큰 |
+| `SIGNING_IN_MEMORY_KEY` | `gpg --armor --export-secret-keys <키 ID>`의 출력 전체 |
+| `SIGNING_IN_MEMORY_KEY_ID` | 키 ID의 마지막 8자리 |
+| `SIGNING_IN_MEMORY_KEY_PASSWORD` | 키의 비밀번호 |
+
+값이 없으면 GitHub 릴리스는 만들어지고 Maven Central 배포만 실패합니다. 등록한 뒤 Actions 화면에서 실패한 작업만 다시 실행하면 됩니다.
+
+## 라이선스
+
+[Apache License 2.0](LICENSE)

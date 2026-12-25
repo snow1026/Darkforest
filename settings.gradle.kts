@@ -8,7 +8,7 @@ pluginManagement {
 rootProject.name = "Darkforest"
 
 include(":darkforest-api", ":darkforest-core", ":darkforest-plugin")
-include(":mappings:platform:paper")
+include(":mappings:platform:spigot", ":mappings:platform:paper", ":mappings:platform:folia")
 
 // mappings/version 아래 폴더는 build.gradle.kts만 있으면 자동으로 모듈이 됨
 file("mappings/version")

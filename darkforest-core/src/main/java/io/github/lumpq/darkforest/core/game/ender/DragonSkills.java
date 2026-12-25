@@ -40,7 +40,7 @@ public final class DragonSkills {
         }
         for (World w : Bukkit.getWorlds()) {
             if (w.getEnvironment() != World.Environment.THE_END) continue;
-            Scheduler.runGlobal(plugin, () -> tickWorld(w, onlinePlayers, ready));
+            Scheduler.runAt(plugin, new Location(w, 0, 64, 0), () -> tickWorld(w, onlinePlayers, ready));
         }
     }
 
@@ -135,10 +135,10 @@ public final class DragonSkills {
         double kb = s.getDouble("knockback", 1.5);
         int blind = s.getInt("blindness-seconds", 3);
         World world = dragonLocation.getWorld();
-        if (world != null) Scheduler.runGlobal(plugin,
+        if (world != null) Scheduler.runAt(plugin, dragonLocation,
                 () -> {
                     world.playSound(dragonLocation,
-                            DarkforestImpl.get().bridge().registries().soundKey(Sound.ENTITY_ENDER_DRAGON_GROWL).toString(),
+                            Sound.ENTITY_ENDER_DRAGON_GROWL,
                             4f, 0.8f);
                     world.spawnParticle(Particle.DRAGON_BREATH, dragonLocation, 80, 2.5, 1.5, 2.5, 0.08);
                     world.spawnParticle(Particle.PORTAL, dragonLocation, 50, 3.0, 1.0, 3.0, 0.15);

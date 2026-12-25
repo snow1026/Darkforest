@@ -1,11 +1,12 @@
 package io.github.lumpq.darkforest.enhance;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.cost.CostEntry;
 import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 import io.github.lumpq.darkforest.enhance.lore.LoreSection;
-import net.kyori.adventure.text.Component;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -74,6 +75,29 @@ public interface EnhanceApi {
     /** @return 장착 중인 1강 이상의 장비 목록 */
     List<EquippedItem> equipped(LivingEntity entity);
 
+    /**
+     * 다음 강화의 확률을 반환합니다. {@code EnhanceEvent}에서 바뀌기 전의 값입니다.
+     *
+     * @param item 확인할 아이템
+     * @return 확률. 강화할 수 없거나 최대 단계면 {@code null}
+     */
+    EnhanceChance chance(ItemStack item);
+
+    /**
+     * 다음 강화에 필요한 비용을 반환합니다.
+     *
+     * @param item 확인할 아이템
+     * @return 비용 목록. 무료이거나 강화할 수 없으면 빈 목록
+     */
+    List<CostEntry> costs(ItemStack item);
+
+    /**
+     * 플레이어에게 강화 창을 엽니다. 월드나 권한 제한에 걸리면 안내 메시지를 보냅니다.
+     *
+     * @param player 창을 볼 플레이어
+     */
+    void open(Player player);
+
     // ---- 능력치와 특수 능력 ----
 
     /**
@@ -136,7 +160,7 @@ public interface EnhanceApi {
     void registerLoreSection(Plugin owner, String name, LoreSection section);
 
     /** @return 서버 설정의 기본 형식으로 만든 효과 설명 줄 */
-    List<Component> defaultLoreLines(EnhanceEffect effect, LoreContext context);
+    List<String> defaultLoreLines(EnhanceEffect effect, LoreContext context);
 
     // ---- 투사체 ----
 

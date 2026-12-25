@@ -2,9 +2,11 @@ package io.github.lumpq.darkforest.core.command;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.game.nether.Schedule;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import io.github.lumpq.darkforest.core.text.Reply;
+import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.command.Argument;
+import io.github.lumpq.snowlib.command.Arguments;
+import io.github.lumpq.snowlib.command.Commands;
 import org.bukkit.*;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -42,7 +44,6 @@ public final class SettingsCommand {
     private static final String ENCHANT_GUI = "enchant/gui.yml";
     private static final String ENCHANT_DISPLAY = "enchant/display.yml";
     private static final String ENCHANT_FEEDBACK = "enchant/feedback.yml";
-    private static final String PACK = "pack.yml";
     private static final String FEEDBACK = "feedback.yml";
     private static final String REGISTRY = "registry.yml";
     private static final String LOGGING = "enhance/logging.yml";
@@ -69,7 +70,6 @@ public final class SettingsCommand {
             case "enhance" -> enhance(l);
             case "enchant" -> enchant(l);
             case "end" -> end(l);
-            case "pack" -> pack(l);
             default -> { }
         }
         return l;
@@ -306,22 +306,6 @@ public final class SettingsCommand {
         same(l, NETHER, "warden-drop.duration", Kind.DURATION);
     }
 
-    private static void pack(List<Setting> l) {
-        same(l, PACK, "enabled", Kind.BOOL);
-        same(l, PACK, "build.on-start", Kind.BOOL);
-        same(l, PACK, "build.on-reload", Kind.BOOL);
-        same(l, PACK, "build.compress", Kind.BOOL);
-        same(l, PACK, "send.enabled", Kind.BOOL);
-        same(l, PACK, "send.required", Kind.BOOL);
-        same(l, PACK, "send.prompt", Kind.TEXT);
-        same(l, PACK, "send.url", Kind.TEXT);
-        num(l, PACK, "send.delay-ticks", Kind.INT, 0, 1200);
-        same(l, PACK, "send.resend-on-build", Kind.BOOL);
-        same(l, PACK, "host.enabled", Kind.BOOL);
-        num(l, PACK, "host.port", Kind.INT, 1, 65535);
-        same(l, PACK, "host.public-url", Kind.TEXT);
-    }
-
     private static void add(List<Setting> l, String path, String file, String key, Kind kind) {
         l.add(new Setting(path, file, key, kind, 0, 0, List.of()));
     }
@@ -359,14 +343,14 @@ public final class SettingsCommand {
     }
 
     // ------------------------------------------------------------ 실행
-    /** args 는 "settings" 뒤부터 */
-    public void handle(CommandSender sender, String category, String[] args) {
-        if (!sender.hasPermission("darkforest.admin")
-                && !(category.equals("end") && (sender.hasPermission("darkforest.end.admin")
-                || sender.hasPermission("enderedit.admin")))) {
-            msg(sender, "권한이 없습니다.", NamedTextColor.RED);
-            return;
-        }
+    public void build(Commands node, String category, String permission) {
+        Argument<String> input = Arguments.greedy("항목과 값")
+                .suggests(ctx -> complete(category, ctx.args())).optional(sender -> "");
+        node.description("설정 보기와 변경").permission(permission).argument(input)
+                .executes(ctx -> handle(ctx.sender(), category, ctx.args()));
+    }
+
+    private void handle(CommandSender sender, String category, String[] args) {
         List<Setting> all = settings(category);
 
         // 경로와 정확히 일치하는 앞부분을 찾고, 나머지를 값으로 사용
@@ -379,15 +363,15 @@ public final class SettingsCommand {
                     if (value.isEmpty()) show(sender, s);
                     else set(sender, category, s, value);
                 } catch (IllegalArgumentException e) {
-                    msg(sender, e.getMessage(), NamedTextColor.RED);
+                    Reply.fail(sender, e.getMessage());
                 } catch (Exception e) {
-                    msg(sender, "설정 실패: " + e.getMessage(), NamedTextColor.RED);
+                    Reply.fail(sender, "설정 실패: " + e.getMessage());
                 }
                 return;
             }
         }
-        msg(sender, "사용법: /df " + category + " settings <항목...> [값]", NamedTextColor.GRAY);
-        msg(sender, "항목: " + String.join(", ", next(all, new String[]{""})), NamedTextColor.GRAY);
+        Reply.info(sender, "사용법: /df " + category + " settings <항목...> [값]");
+        Reply.info(sender, "항목: " + String.join(", ", next(all, new String[]{""})));
     }
 
     private void show(CommandSender sender, Setting s) throws Exception {
@@ -395,7 +379,7 @@ public final class SettingsCommand {
         Object value = s.key().startsWith("schedule:")
                 ? entry(yaml, s.key().split(":")[1]).get(s.key().split(":")[2])
                 : yaml.get(s.key());
-        msg(sender, s.path().replace('.', ' ') + " = " + (value == null ? "(없음)" : value), NamedTextColor.YELLOW);
+        Reply.title(sender, s.path().replace('.', ' ') + " = " + (value == null ? "(없음)" : value));
     }
 
     private void set(CommandSender sender, String category, Setting s, String raw) throws Exception {
@@ -417,7 +401,7 @@ public final class SettingsCommand {
             apply(category);
             throw e;
         }
-        msg(sender, s.path().replace('.', ' ') + " → " + (raw.equalsIgnoreCase("none") ? "(없음)" : value) + "  (저장 및 적용됨)", NamedTextColor.GREEN);
+        Reply.ok(sender, s.path().replace('.', ' ') + " → " + (raw.equalsIgnoreCase("none") ? "(없음)" : value) + "  (저장 및 적용됨)");
     }
 
     private void apply(String category) {
@@ -435,10 +419,9 @@ public final class SettingsCommand {
             }
             case "end" -> {
                 darkforest.reloadManagedConfig();
-                darkforest.access().reload();
+                darkforest.endAccess().reload();
                 darkforest.startTasks();
             }
-            case "pack" -> darkforest.pack().reload(false);
             default -> { }
         }
     }
@@ -593,14 +576,11 @@ public final class SettingsCommand {
     }
 
     // ------------------------------------------------------------ 자동 완성
-    /** args 는 "settings" 뒤부터 */
-    public List<String> complete(CommandSender sender, String category, String[] args) {
-        if (args.length == 0 || (!sender.hasPermission("darkforest.admin")
-                && !(category.equals("end") && sender.hasPermission("enderedit.admin")))) {
-            return new ArrayList<>();
-        }
+    /** previous 는 "settings" 뒤에 이미 입력한 단어들 */
+    private List<String> complete(String category, String[] previous) {
+        String[] args = Arrays.copyOf(previous, previous.length + 1);
+        args[previous.length] = ""; // 입력 중인 단어는 SnowLib이 걸러 냄
         List<Setting> all = settings(category);
-        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
 
         for (int n = 1; n < args.length; n++) {
             String path = String.join(".", Arrays.copyOfRange(args, 0, n)).toLowerCase(Locale.ROOT);
@@ -608,14 +588,7 @@ public final class SettingsCommand {
                 if (!s.path().equals(path)) continue;
                 // 값 자리: 여러 단어를 받는 TEXT / WORLDS 가 아니면 첫 단어만 완성
                 if (args.length - n > 1 && s.kind() != Kind.WORLDS) return new ArrayList<>();
-                boolean contains = s.kind() == Kind.MATERIAL || s.kind() == Kind.SOUND
-                        || s.kind() == Kind.PARTICLE || s.kind() == Kind.ENTITY || s.kind() == Kind.ZONE;
-                return new ArrayList<>(values(s).stream().filter(v -> {
-                            String low = v.toLowerCase(Locale.ROOT);
-                            return contains ? low.contains(typed) : low.startsWith(typed);
-                        })
-                        .limit(MAX_SUGGESTIONS)
-                        .toList());
+                return values(s).stream().limit(MAX_SUGGESTIONS).toList();
             }
         }
         return next(all, args);
@@ -663,23 +636,15 @@ public final class SettingsCommand {
     }
 
     private static List<String> sounds() {
-        var registries = DarkforestImpl.get().bridge().registries();
-        List<String> out = new ArrayList<>();
-        for (Sound sound : registries.sounds()) {
-            var key = registries.soundKey(sound);
-            if (key != null) out.add(key.getKey());
-        }
-        out.sort(null);
-        return out;
+        return Snow.get().lookup().soundKeys().stream().map(key -> key.startsWith("minecraft:") ? key.substring(10) : key).sorted().toList();
     }
 
     private static List<String> particles() {
         // 블록/색상 같은 추가 데이터가 필요한 파티클은 현재 코드로 재생할 수 없어 제외
-        var registries = DarkforestImpl.get().bridge().registries();
         List<String> out = new ArrayList<>();
-        for (Particle p : registries.particles()) {
-            var key = registries.particleKey(p);
-            if (key != null && p.getDataType() == Void.class) out.add(key.getKey());
+        for (Particle p : Registry.PARTICLE_TYPE) {
+            var key = p.getKeyOrThrow();
+            if (p.getDataType() == Void.class) out.add(key.getKey());
         }
         out.sort(null);
         return out;
@@ -695,7 +660,4 @@ public final class SettingsCommand {
         return d == Math.floor(d) ? String.valueOf((long) d) : String.valueOf(d);
     }
 
-    private static void msg(CommandSender sender, String text, NamedTextColor color) {
-        TextUtil.send(sender, Component.text(text, color));
-    }
 }

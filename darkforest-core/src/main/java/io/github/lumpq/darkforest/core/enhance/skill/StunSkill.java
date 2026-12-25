@@ -9,6 +9,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,12 +18,13 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 기절: 한 번에 대상 최대 체력의 damage-percent % 이상 피해를 주면 duration-ticks 동안 기절.
@@ -31,7 +33,7 @@ import java.util.UUID;
 public final class StunSkill extends BaseSkill implements Listener {
     private record Settings(double percent, int duration) {}
 
-    private final Map<UUID, Integer> until = new HashMap<>();
+    private final Map<UUID, Integer> until = new ConcurrentHashMap<>();
     private final NamespacedKey speedKey;
     private final NamespacedKey jumpKey;
     private volatile boolean blockActions = true;
@@ -103,6 +105,13 @@ public final class StunSkill extends BaseSkill implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent e) {
         if (blockActions && stunned(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    /** 속성 변경이 저장되는 플랫폼에서 기절한 채로 저장되지 않게 함 */
+    @EventHandler
+    public void onUnload(EntitiesUnloadEvent e) {
+        if (until.isEmpty()) return;
+        for (Entity entity : e.getEntities()) if (entity instanceof LivingEntity living) release(living, true);
     }
 
     @EventHandler

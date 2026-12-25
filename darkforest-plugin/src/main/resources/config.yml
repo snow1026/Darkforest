@@ -10,3 +10,8 @@ enchant:
   enabled: true
 
 debug: false
+
+# 강화·인챈트 창과 강화석, 마법가루 등의 전용 텍스처.
+# SnowLibrary가 서버 리소스팩을 만들고 보내므로 plugins/SnowLibrary/config.yml 의 pack 설정이 켜져 있어야 합니다.
+textures:
+  enabled: true

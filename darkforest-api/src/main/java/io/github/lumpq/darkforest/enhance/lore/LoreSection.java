@@ -1,7 +1,6 @@
 package io.github.lumpq.darkforest.enhance.lore;
 
 import io.github.lumpq.darkforest.enhance.EnhanceRule;
-import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
@@ -10,5 +9,5 @@ import java.util.List;
 @FunctionalInterface
 public interface LoreSection {
     /** @return 표시할 줄. 없으면 빈 목록 */
-    List<Component> render(EnhanceRule rule, int level, ItemStack item);
+    List<String> render(EnhanceRule rule, int level, ItemStack item);
 }

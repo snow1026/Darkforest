@@ -1,14 +1,13 @@
 package io.github.lumpq.darkforest.core.cost;
 
-import io.github.lumpq.darkforest.cost.*;
+import io.github.lumpq.darkforest.cost.CostContext;
+import io.github.lumpq.darkforest.cost.CostEntry;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CostServiceTest {
     @Test

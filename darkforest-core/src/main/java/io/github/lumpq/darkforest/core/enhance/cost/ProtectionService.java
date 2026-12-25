@@ -1,12 +1,11 @@
 package io.github.lumpq.darkforest.core.enhance.cost;
 
-import io.github.lumpq.darkforest.core.common.Common;
 import io.github.lumpq.darkforest.core.enhance.EnhanceConfig;
 import io.github.lumpq.darkforest.core.enhance.EnhanceEngine;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.cost.CostContext;
 import io.github.lumpq.darkforest.enhance.EnhanceChance;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,11 +29,11 @@ public final class ProtectionService {
     }
 
     /** 강화 창 lore 의 <protections> 자리: 이번 시도에서 실제로 위험(파괴/하락 확률 > 0)한 경우에만 표시 */
-    public static List<Component> protectionLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int target, EnhanceChance chance,
+    public static List<String> protectionLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int target, EnhanceChance chance,
                                                   CostContext ctx) {
         CostConfig cc = enhance.costs();
         String format = cc.lines().protection();
-        List<Component> out = new ArrayList<>();
+        List<String> out = new ArrayList<>();
         if (format.isBlank()) return out;
         for (CostConfig.Protection pr : cc.protectionsFor(rule, target)) {
             boolean relevant = (pr.protects().contains("destroy") && chance.destroy() > 0)
@@ -44,11 +43,11 @@ public final class ProtectionService {
             String protects = pr.protects().stream()
                     .map(k -> cc.lines().protectNames().getOrDefault(k, k))
                     .sorted().collect(Collectors.joining("/"));
-            out.add(Common.mm(format,
-                    Placeholder.parsed("name", pr.name()),
-                    Placeholder.unparsed("amount", String.valueOf(pr.amount())),
-                    Placeholder.unparsed("have", String.valueOf(have)),
-                    Placeholder.unparsed("protects", protects)));
+            out.add(Mini.mm(format,
+                    Var.mini("name", pr.name()),
+                    Var.text("amount", String.valueOf(pr.amount())),
+                    Var.text("have", String.valueOf(have)),
+                    Var.text("protects", protects)));
         }
         return out;
     }

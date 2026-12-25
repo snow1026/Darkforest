@@ -3,7 +3,10 @@ package io.github.lumpq.darkforest.core.game.ender;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.game.nether.Schedule;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.end.EndState;
+import io.github.lumpq.darkforest.end.event.EndStateChangeEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.boss.DragonBattle;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -12,6 +15,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -23,8 +27,6 @@ import java.util.Optional;
 /** 엔드가 지금 열려 있는지 판단하고, 드래곤 처치 후 폐쇄 상태를 data.yml에 저장 */
 public final class EndAccess {
 
-    public enum State { OPEN, SCHEDULE_CLOSED, DRAGON_CLOSED }
-
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final DarkforestImpl darkforest;
@@ -35,6 +37,7 @@ public final class EndAccess {
     private ZoneId zone = ZoneId.systemDefault();
     private boolean scheduleEnabled;
     private List<Schedule> schedules = List.of();
+    private EndState last;
 
     public EndAccess(DarkforestImpl darkforest) {
         this.darkforest = darkforest;
@@ -44,7 +47,7 @@ public final class EndAccess {
         reload();
     }
 
-    public void reload() {
+    public synchronized void reload() {
         var cfg = plugin.getConfig();
         try {
             zone = ZoneId.of(cfg.getString("end-access.timezone", "Asia/Seoul"));
@@ -70,17 +73,21 @@ public final class EndAccess {
         }
     }
 
-    public State state() {
+    public synchronized EndState state() {
         ZonedDateTime now = ZonedDateTime.now(zone);
-        if (data.getLong("manual-open-until", 0L) > now.toInstant().toEpochMilli()) return State.OPEN;
+        if (data.getLong("manual-open-until", 0L) > now.toInstant().toEpochMilli()) return EndState.OPEN;
         if (data.getBoolean("dragon-closed", false)) {
             long reopenAt = data.getLong("reopen-at", 0L);
-            if (reopenAt <= 0L || now.toInstant().toEpochMilli() < reopenAt) return State.DRAGON_CLOSED;
+            if (reopenAt <= 0L || now.toInstant().toEpochMilli() < reopenAt) return EndState.DRAGON_CLOSED;
         }
-        return isScheduledOpen(now) ? State.OPEN : State.SCHEDULE_CLOSED;
+        return isScheduledOpen(now) ? EndState.OPEN : EndState.SCHEDULE_CLOSED;
     }
 
-    public String nextOpeningText() {
+    public synchronized Optional<Instant> nextOpening() {
+        return nextOpening(ZonedDateTime.now(zone)).map(ZonedDateTime::toInstant);
+    }
+
+    public synchronized String nextOpeningText() {
         ZonedDateTime now = ZonedDateTime.now(zone);
         Optional<ZonedDateTime> next = nextOpening(now);
         return next.map(t -> t.format(FMT)).orElse("없음");
@@ -99,7 +106,7 @@ public final class EndAccess {
     }
 
     /** 드래곤 처치 후 delay 뒤에 폐쇄 (재시작해도 유지) */
-    void scheduleDragonClose(Duration delay) {
+    synchronized void scheduleDragonClose(Duration delay) {
         ZonedDateTime now = ZonedDateTime.now(zone);
         ZonedDateTime closesAt = now.plus(delay.isNegative() ? Duration.ZERO : delay);
         Optional<ZonedDateTime> next = nextOpening(now);
@@ -115,7 +122,7 @@ public final class EndAccess {
         save();
     }
 
-    public void clearDragonClosed() {
+    public synchronized void clearDragonClose() {
         data.set("dragon-closed", null);
         data.set("close-at", null);
         data.set("reopen-at", null);
@@ -123,7 +130,7 @@ public final class EndAccess {
         save();
     }
 
-    public void openUntilNextSchedule() {
+    public synchronized void open() {
         ZonedDateTime now = ZonedDateTime.now(zone);
         Optional<ZonedDateTime> next = nextOpening(now);
         data.set("manual-open-until", next.map(t -> t.toInstant().toEpochMilli()).orElse(Long.MAX_VALUE));
@@ -135,12 +142,20 @@ public final class EndAccess {
         save();
     }
 
-    public long closeAtMillis() {
+    public synchronized long closeAtMillis() {
         return data.getLong("close-at", 0L);
     }
 
-    /** 1초마다 호출 */
+    /** 상태가 바뀌었으면 이벤트를 알림. 1초마다 전역 작업에서 호출 */
     public void tick() {
+        update();
+        EndState current = state();
+        EndState before = last;
+        last = current;
+        if (before != null && before != current) Bukkit.getPluginManager().callEvent(new EndStateChangeEvent(before, current));
+    }
+
+    private synchronized void update() {
         long at = data.getLong("close-at", 0L);
         if (at > 0 && System.currentTimeMillis() >= at) {
             data.set("close-at", null);
@@ -169,11 +184,13 @@ public final class EndAccess {
     private void resetDragonBattle() {
         for (World world : Bukkit.getWorlds()) {
             if (world.getEnvironment() != World.Environment.THE_END) continue;
-            DragonBattle battle = world.getEnderDragonBattle();
-            if (battle != null && battle.hasBeenPreviouslyKilled()
-                    && (battle.getEnderDragon() == null || battle.getEnderDragon().isDead())) {
-                battle.initiateRespawn();
-            }
+            Scheduler.runAt(plugin, new Location(world, 0, 64, 0), () -> {
+                DragonBattle battle = world.getEnderDragonBattle();
+                if (battle != null && battle.hasBeenPreviouslyKilled()
+                        && (battle.getEnderDragon() == null || battle.getEnderDragon().isDead())) {
+                    battle.initiateRespawn();
+                }
+            });
         }
     }
 

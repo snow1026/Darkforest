@@ -13,8 +13,7 @@ class NameTagPacketRewriterTest {
 
     @Test
     void rewritesProfileOnPacketCopyAndPreservesProperties() {
-        GameProfile profile = new GameProfile(PLAYER_ID, "MinecraftName");
-        profile.properties().put("textures", "skin-data");
+        GameProfile profile = new GameProfile(PLAYER_ID, "MinecraftName", Map.of("textures", "skin-data"));
         ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(
                 EnumSet.of(Action.ADD_PLAYER), List.of(new Entry(profile, 42)));
 
@@ -46,13 +45,13 @@ class NameTagPacketRewriterTest {
     @Test
     void ignoresNamesOutsideTheProtocolLengthLimit() {
         ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(
-                EnumSet.of(Action.ADD_PLAYER), List.of(new Entry(new GameProfile(PLAYER_ID, "MinecraftName"), 1)));
+                EnumSet.of(Action.ADD_PLAYER), List.of(new Entry(new GameProfile(PLAYER_ID, "MinecraftName", Map.of()), 1)));
         NameTagPacketRewriter rewriter = new NameTagPacketRewriter(new NameTagMappingResolver() {
             @Override public NameTagMapping byUuid(UUID uuid) {
                 return new NameTagMapping("MinecraftName", "this-name-is-too-long");
             }
             @Override public NameTagMapping byMinecraftName(String name) { return null; }
-        });
+        }, error -> fail(error));
         assertSame(packet, rewriter.rewrite(packet, false, false));
     }
 
@@ -65,7 +64,7 @@ class NameTagPacketRewriterTest {
                 return "MinecraftName".equalsIgnoreCase(name)
                         ? new NameTagMapping("MinecraftName", "한국이름") : null;
             }
-        });
+        }, error -> fail(error));
     }
 
     private enum Action { ADD_PLAYER, UPDATE_DISPLAY_NAME }
@@ -75,7 +74,12 @@ class NameTagPacketRewriterTest {
         private final EnumSet<Action> actions;
         private final List<Entry> entries;
 
-        private ClientboundPlayerInfoUpdatePacket(EnumSet<Action> actions, Collection<Entry> entries) {
+        /** 실제 패킷처럼 플레이어 목록을 받는 생성자가 먼저 있음 */
+        private ClientboundPlayerInfoUpdatePacket(EnumSet<Action> actions, Collection<String> players) {
+            throw new ClassCastException("Entry를 ServerPlayer로 바꿀 수 없음");
+        }
+
+        private ClientboundPlayerInfoUpdatePacket(EnumSet<Action> actions, List<Entry> entries) {
             this.actions = actions;
             this.entries = List.copyOf(entries);
         }
@@ -102,14 +106,5 @@ class NameTagPacketRewriterTest {
         public Collection<String> getPlayers() { return players; }
     }
 
-    private static final class GameProfile {
-        private final UUID id;
-        private final String name;
-        private final Map<String, String> properties = new HashMap<>();
-
-        private GameProfile(UUID id, String name) { this.id = id; this.name = name; }
-        public UUID id() { return id; }
-        public String name() { return name; }
-        public Map<String, String> properties() { return properties; }
-    }
+    private record GameProfile(UUID id, String name, Map<String, String> properties) {}
 }

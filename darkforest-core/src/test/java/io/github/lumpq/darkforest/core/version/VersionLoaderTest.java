@@ -1,16 +1,17 @@
 package io.github.lumpq.darkforest.core.version;
 
+import io.github.lumpq.snowlib.MinecraftVersion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.logging.Logger;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class VersionLoaderTest {
     private static final Logger LOG = Logger.getAnonymousLogger();
@@ -25,23 +26,19 @@ class VersionLoaderTest {
     }
 
     @Test
-    void refusesOtherVersionLinesAndListsSupportedOnes() {
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> load("26.4"));
-        assertTrue(error.getMessage().contains("26.3, 26.3.2, 27.1"), error.getMessage());
-        assertThrows(IllegalStateException.class, () -> load("1.21.9"));
+    void disablesNameTagsForOtherVersionLines() throws Exception {
+        assertEquals("baseline", load("26.4").id());
+        assertNull(load("1.21.9").nameTags());
     }
 
     @Test
-    void explainsWhenJavaIsTooOld() {
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> load("27.1"));
-        assertTrue(error.getMessage().contains("Java 99"), error.getMessage());
+    void disablesNameTagsWhenJavaIsTooOld() throws Exception {
+        assertEquals("baseline", load("27.1").id());
     }
 
     @Test
-    void comparesAndParsesVersions() {
-        assertTrue(MinecraftVersion.parse("1.21.10").compareTo(MinecraftVersion.parse("1.21.9")) > 0);
-        assertEquals("26.3", MinecraftVersion.parse("26.3").toString());
-        assertThrows(IllegalArgumentException.class, () -> MinecraftVersion.parse("26/3"));
+    void skipsServersWithoutMojangNames() {
+        assertEquals("baseline", VersionLoader.load(MinecraftVersion.parse("26.3"), false, LOG).id());
     }
 
     private VersionBridge load(String version) throws Exception {
@@ -59,25 +56,11 @@ class VersionLoaderTest {
         }
     }
 
-    private static VersionBridge bridge(String id) {
-        VersionBridge.Builder builder = VersionBridge.builder(id);
-        for (var method : VersionBridge.Builder.class.getMethods()) {
-            if (method.getParameterCount() != 1 || method.getReturnType() != VersionBridge.Builder.class) continue;
-            Class<?> type = method.getParameterTypes()[0];
-            try {
-                method.invoke(builder, Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> null));
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
-            }
-        }
-        return builder.build();
-    }
-
     public static final class Old implements VersionProvider {
-        @Override public VersionBridge create() { return bridge("old"); }
+        @Override public VersionBridge create() { return new VersionBridge("old", null); }
     }
 
     public static final class New implements VersionProvider {
-        @Override public VersionBridge create() { return bridge("new"); }
+        @Override public VersionBridge create() { return new VersionBridge("new", null); }
     }
 }

@@ -7,26 +7,27 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 final class NameTagPacketRewriter {
     private final NameTagMappingResolver resolver;
+    private final Consumer<Exception> onFailure;
+    private final AtomicBoolean failed = new AtomicBoolean();
 
-    NameTagPacketRewriter(NameTagMappingResolver resolver) {
+    /** @param onFailure 처음 실패했을 때 한 번만 호출. 실패한 패킷은 원래 이름으로 보냄 */
+    NameTagPacketRewriter(NameTagMappingResolver resolver, Consumer<Exception> onFailure) {
         this.resolver = resolver;
+        this.onFailure = onFailure;
     }
 
     Object rewrite(Object packet, boolean playerInfo, boolean team) {
         try {
             if (playerInfo) return rewritePlayerInfo(packet);
             if (team) return rewriteTeam(packet);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            if (failed.compareAndSet(false, true)) onFailure.accept(e);
         }
         return packet;
     }
@@ -41,7 +42,7 @@ final class NameTagPacketRewriter {
         boolean changed = false;
         for (Object entry : entries) {
             Object profile = invoke(entry, "profile");
-            UUID uuid = (UUID) invoke(profile, "id", "getId");
+            UUID uuid = (UUID) invoke(profile, "id");
             NameTagMapping mapping = resolver.byUuid(uuid);
             if (unusable(mapping) || mapping.userName().equals(profileName(profile))) {
                 renamedEntries.add(entry);
@@ -55,7 +56,7 @@ final class NameTagPacketRewriter {
         for (Constructor<?> constructor : packet.getClass().getDeclaredConstructors()) {
             Class<?>[] types = constructor.getParameterTypes();
             if (types.length == 2 && EnumSet.class.isAssignableFrom(types[0])
-                    && Collection.class.isAssignableFrom(types[1])) {
+                    && types[1] == List.class) { // Collection<ServerPlayer>를 받는 생성자와 구분
                 constructor.setAccessible(true);
                 return constructor.newInstance(actionSet.clone(), renamedEntries);
             }
@@ -112,33 +113,21 @@ final class NameTagPacketRewriter {
         return constructor.newInstance(values);
     }
 
+    /** 1.21.9부터 프로필과 속성은 수정할 수 없으므로 같은 속성을 넣어 새로 만듦 */
     private static Object copyProfile(Object profile, String name) throws ReflectiveOperationException {
-        UUID id = (UUID) invoke(profile, "id", "getId");
-        Constructor<?> constructor = profile.getClass().getDeclaredConstructor(UUID.class, String.class);
-        constructor.setAccessible(true);
-        Object copy = constructor.newInstance(id, name);
-        copyProperties(invoke(profile, "properties", "getProperties"),
-                invoke(copy, "properties", "getProperties"));
-        return copy;
-    }
-
-    private static void copyProperties(Object source, Object target) throws ReflectiveOperationException {
-        for (Method method : target.getClass().getMethods()) {
-            if (method.getName().equals("putAll") && method.getParameterCount() == 1
-                    && method.getParameterTypes()[0].isInstance(source)) {
-                method.invoke(target, source);
-                return;
+        Object properties = invoke(profile, "properties");
+        for (Constructor<?> constructor : profile.getClass().getDeclaredConstructors()) {
+            Class<?>[] types = constructor.getParameterTypes();
+            if (types.length == 3 && types[0] == UUID.class && types[1] == String.class && types[2].isInstance(properties)) {
+                constructor.setAccessible(true);
+                return constructor.newInstance(invoke(profile, "id"), name, properties);
             }
         }
-        if (source instanceof Map<?, ?> sourceMap && target instanceof Map<?, ?> targetMap) {
-            @SuppressWarnings("unchecked")
-            Map<Object, Object> writable = (Map<Object, Object>) targetMap;
-            writable.putAll(sourceMap);
-        }
+        throw new NoSuchMethodException("Game profile copy constructor was not found");
     }
 
     private static String profileName(Object profile) throws ReflectiveOperationException {
-        return String.valueOf(invoke(profile, "name", "getName"));
+        return String.valueOf(invoke(profile, "name"));
     }
 
     private static Object invoke(Object target, String... names) throws ReflectiveOperationException {

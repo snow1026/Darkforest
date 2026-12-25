@@ -3,8 +3,7 @@ package io.github.lumpq.darkforest.core.game.nether;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import io.github.lumpq.snowlib.item.SnowItem;
 import org.bukkit.*;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -84,12 +83,11 @@ public final class NetherListener implements Listener {
         int ticks = (int) Math.min(Integer.MAX_VALUE, dur.toSeconds() * 20L);
 
         var item = new ItemStack(mat, Math.max(1, s.getInt("amount", 1)));
-        ItemUtil.editMeta(item, PotionMeta.class, meta -> {
+        ItemUtil.editMeta(item, base -> {
+            PotionMeta meta = (PotionMeta) base;
             meta.addCustomEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, ticks, 0), true);
             meta.setColor(Color.ORANGE);
-            TextUtil.displayName(meta, MiniMessage.miniMessage().deserialize(
-                    s.getString("name", "<!i><gold>워든의 화염 저항 포션")));
         });
-        e.getDrops().add(item);
+        e.getDrops().add(SnowItem.of(item).name(s.getString("name", "<!i><gold>워든의 화염 저항 포션")).build());
     }
 }

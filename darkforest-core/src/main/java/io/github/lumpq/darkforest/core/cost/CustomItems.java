@@ -1,13 +1,13 @@
 package io.github.lumpq.darkforest.core.cost;
 
+import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.Common;
-import io.github.lumpq.darkforest.core.pack.Pack;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.texture.Textures;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import io.github.lumpq.darkforest.cost.*;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.Location;
+import io.github.lumpq.darkforest.cost.CostItems;
+import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.ItemTexture;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
@@ -24,18 +24,18 @@ import java.util.logging.Logger;
 /** items.yml 의 custom: 섹션. 커스텀 아이템 정의, 비용으로 인정할 아이템 판별, 지급/차감/생성 */
 @SuppressWarnings("unused")
 public final class CustomItems implements CostItems {
-    public static final CustomItems EMPTY = new CustomItems(Map.of(), null, null);
+    public static final CustomItems EMPTY = new CustomItems(Map.of(), null, false);
 
-    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
 
     private final Map<String, Def> defs;
-    private final Pack pack;
     private final NamespacedKey markerKey;
+    /** 서버 팩을 쓰지 않으면 텍스처를 넣지 않음 (없는 모델은 보라색으로 보임) */
+    private final boolean textured;
 
-    private CustomItems(Map<String, Def> defs, Pack pack, NamespacedKey markerKey) {
+    private CustomItems(Map<String, Def> defs, NamespacedKey markerKey, boolean textured) {
         this.defs = defs;
-        this.pack = pack;
         this.markerKey = markerKey;
+        this.textured = textured;
     }
 
     @Override public Def get(String id) { return findById(defs, id); }
@@ -49,34 +49,30 @@ public final class CustomItems implements CostItems {
 
     @Override public Collection<String> ids() { return Collections.unmodifiableSet(defs.keySet()); }
 
-    public static CustomItems load(Logger log, ConfigurationSection s, Pack pack, Common common) {
+    public static CustomItems load(Logger log, ConfigurationSection s, Common common, boolean textured) {
         NamespacedKey markerKey = common.key("custom_item");
-        if (s == null) return new CustomItems(Map.of(), pack, markerKey);
+        if (s == null) return new CustomItems(Map.of(), markerKey, textured);
         Map<String, Def> map = new LinkedHashMap<>();
         for (String id : s.getKeys(false)) {
             ConfigurationSection e = s.getConfigurationSection(id);
             if (e == null) continue;
             try {
-                map.put(id, parseDef(id, e, pack));
+                map.put(id, parseDef(id, e));
             } catch (RuntimeException ex) {
                 log.warning("[costs.yml] items." + id + " 설정 오류: " + ex.getMessage());
             }
         }
-        return new CustomItems(map, pack, markerKey);
+        return new CustomItems(map, markerKey, textured);
     }
 
     public NamespacedKey markerKey() { return markerKey; }
 
     public Def parseInline(String id, ConfigurationSection s) {
-        return parseDef(id, s, pack);
+        return parseDef(id, s);
     }
 
     /** 정의 한 개 읽기. costs 항목에 material 등을 직접 적은 "인라인 정의"에도 사용 */
     public static Def parseDef(String id, ConfigurationSection s) {
-        return parseDef(id, s, null);
-    }
-
-    private static Def parseDef(String id, ConfigurationSection s, Pack pack) {
         String matName = s.getString("material");
         Material m = matName == null ? null : Material.matchMaterial(matName);
         if (m == null || m.isAir() || !m.isItem()) throw new IllegalArgumentException("material 이 올바르지 않습니다: " + matName);
@@ -90,15 +86,11 @@ public final class CustomItems implements CostItems {
         String modelName = s.getString("item-model");
         if (modelName != null && !modelName.isBlank()) {
             model = NamespacedKey.fromString(modelName.toLowerCase(Locale.ROOT));
-            // pack: 리소스팩 에셋 참조. pack/<type>/<path>.png 또는 .json(3D 모델) -> item-model 을 자동으로 지정
-            //   pack: { type: item, path: enhance/enhance_stone }   또는 간단히   pack: enhance/enhance_stone
-            ConfigurationSection pk = s.getConfigurationSection("pack");
-            String packPath = pk != null ? pk.getString("path") : (s.isString("pack") ? s.getString("pack") : null);
-            if (model == null && packPath != null && !packPath.isBlank()) {
-                model = pack == null ? null : pack.itemModel(pk != null ? pk.getString("type", "item") : "item", packPath);
-            }
             if (model == null) throw new IllegalArgumentException("item-model 형식이 올바르지 않습니다: " + modelName);
         }
+
+        String texture = s.getString("texture", "");
+        texture = texture.isBlank() ? null : Textures.id(texture);
 
         EnumSet<MatchPart> match = EnumSet.noneOf(MatchPart.class);
         for (String p : s.getStringList("match")) {
@@ -121,7 +113,7 @@ public final class CustomItems implements CostItems {
             }
         }
         return new Def(id, m, s.getString("name"), s.getStringList("lore"), cmd,
-                s.getStringList("custom-model-data-strings"), model, s.getBoolean("glow", false), match, pdc);
+                s.getStringList("custom-model-data-strings"), model, texture, s.getBoolean("glow", false), match, pdc);
     }
 
     // ------------------------------------------------------------ 판별
@@ -144,7 +136,7 @@ public final class CustomItems implements CostItems {
                 }
                 case ITEM_MODEL -> {
                     if (def.itemModel() != null) {
-                        if (meta == null || !def.itemModel().equals(ItemUtil.itemModel(meta))) return false;
+                        if (meta == null || !meta.hasItemModel() || !def.itemModel().equals(meta.getItemModel())) return false;
                     }
                 }
                 case MARKER -> {
@@ -155,9 +147,9 @@ public final class CustomItems implements CostItems {
                 case NAME -> {
                     if (def.name() == null) break;
                     if (meta == null || !meta.hasDisplayName()) return false;
-                    String want = PLAIN.serialize(Common.mm(def.name()));
-                    Component name = TextUtil.displayName(meta);
-                    if (name != null && !want.equals(PLAIN.serialize(name))) return false;
+                    String want = Mini.plain(Mini.mm(def.name()));
+                    String name = DarkforestImpl.get().platform().customName(meta);
+                    if (name != null && !want.equals(Mini.plain(name))) return false;
                 }
                 case PDC -> {
                     if (meta == null) return false;
@@ -205,36 +197,27 @@ public final class CustomItems implements CostItems {
 
     /** amount 개를 지급 (인벤토리가 가득 차면 바닥에 드롭) */
     public void give(Player p, Def def, int amount) {
-        int n = amount;
-        while (n > 0) {
-            int give = Math.min(n, def.material().getMaxStackSize());
-            Map<Integer, ItemStack> rest = p.getInventory().addItem(create(def, give));
-            Location loc = p.getLocation();
-            for (ItemStack r : rest.values()) loc.getWorld().dropItemNaturally(loc, r);
-            n -= give;
+        for (int left = amount; left > 0; left -= def.material().getMaxStackSize()) {
+            SnowItem.of(create(def, Math.min(left, def.material().getMaxStackSize()))).giveOrDrop(p);
         }
     }
 
     // ------------------------------------------------------------ 생성
     public ItemStack create(Def def, int amount) {
-        Component displayName = def.name() == null ? null : Common.mm(def.name());
-        List<Component> displayLore = def.lore().stream().map(Common::mm).toList();
-        ItemStack it = new ItemStack(def.material());
-        it.setAmount(Math.max(1, amount));
-        ItemUtil.editMeta(it, meta -> {
-            if (displayName != null) TextUtil.displayName(meta, displayName);
-            if (!displayLore.isEmpty()) TextUtil.lore(meta, displayLore);
-            if (!def.modelData().isEmpty() || !def.modelStrings().isEmpty()) {
-                ItemUtil.setCustomModelData(meta, def.modelData(), def.modelStrings());
-            }
-            if (def.itemModel() != null) ItemUtil.setItemModel(meta, def.itemModel());
-            if (def.glow()) ItemUtil.setGlintOverride(meta, true);
-            PersistentDataContainer pdc = meta.getPersistentDataContainer();
-            if (markerKey != null) pdc.set(markerKey, PersistentDataType.STRING, def.id());
-            for (Map.Entry<NamespacedKey, String> en : def.pdc().entrySet()) {
-                pdc.set(en.getKey(), PersistentDataType.STRING, en.getValue());
-            }
-        });
-        return it;
+        SnowItem item = SnowItem.of(def.material()).amount(Math.max(1, amount));
+        if (def.name() != null) item.name(def.name());
+        if (!def.lore().isEmpty()) item.lore(def.lore().toArray(String[]::new));
+        if (!def.modelData().isEmpty()) {
+            float[] values = new float[def.modelData().size()];
+            for (int i = 0; i < values.length; i++) values[i] = def.modelData().get(i);
+            item.customModelData(values);
+        }
+        if (!def.modelStrings().isEmpty()) item.customModelDataStrings(def.modelStrings().toArray(String[]::new));
+        if (def.itemModel() != null) item.itemModel(def.itemModel().toString());
+        else if (def.texture() != null && textured) item.texture(ItemTexture.fromId(def.texture()));
+        if (def.glow()) item.glint(true);
+        if (markerKey != null) item.data(markerKey, PersistentDataType.STRING, def.id());
+        def.pdc().forEach((key, value) -> item.data(key, PersistentDataType.STRING, value));
+        return item.build();
     }
 }

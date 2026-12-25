@@ -1,7 +1,9 @@
 package io.github.lumpq.darkforest.enchant;
 
 import io.github.lumpq.darkforest.Darkforest;
+import io.github.lumpq.darkforest.cost.CostEntry;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
@@ -46,6 +48,14 @@ public interface EnchantApi {
     /** @return 이 아이템을 굴린 횟수 */
     int rolls(ItemStack item);
 
+    /**
+     * 다음 굴림에 필요한 비용을 반환합니다.
+     *
+     * @param item 확인할 아이템
+     * @return 비용 목록. 무료면 빈 목록
+     */
+    List<CostEntry> costs(ItemStack item);
+
     /** @return 다음 굴림에서 슬롯이 늘어날 확률(%) */
     double growthChance(ItemStack item);
 
@@ -79,6 +89,13 @@ public interface EnchantApi {
      * @return 해제했으면 {@code true}
      */
     boolean unlock(ItemStack item, Enchantment enchantment);
+
+    /**
+     * 플레이어에게 랜덤 인챈트 창을 엽니다. 월드나 권한 제한에 걸리면 안내 메시지를 보냅니다.
+     *
+     * @param player 창을 볼 플레이어
+     */
+    void open(Player player);
 
     /** 랜덤 인챈트 정보(인챈트, 슬롯, 고정, lore)를 모두 지웁니다. */
     void clear(ItemStack item);

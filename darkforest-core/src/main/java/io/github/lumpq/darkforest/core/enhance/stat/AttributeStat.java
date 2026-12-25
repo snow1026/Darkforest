@@ -4,6 +4,7 @@ import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.enhance.Active;
 import io.github.lumpq.darkforest.enhance.AttributeMod;
 import io.github.lumpq.darkforest.enhance.Binding;
+import io.github.lumpq.snowlib.Snow;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -21,6 +22,7 @@ import java.util.Map;
  * attribute 를 올리는 능력치 (포션 효과 미사용).
  * mode: percent = 기본값의 % 증가 (ADD_SCALAR), flat = 수치 그대로 더함 (ADD_NUMBER)
  */
+@SuppressWarnings("UnstableApiUsage")
 public class AttributeStat extends BaseStat {
     public enum Mode {
         PERCENT, FLAT;
@@ -89,11 +91,20 @@ public class AttributeStat extends BaseStat {
 
     /** "attack_speed", "generic.attack_speed", "minecraft:attack_speed" 모두 허용 */
     public static Attribute lookup(String name) {
-        return DarkforestImpl.get().bridge().attributes().lookup(name);
+        if (name == null) return null;
+        String key = name.trim().toLowerCase(Locale.ROOT);
+        int dot = key.indexOf('.');
+        if (dot >= 0 && !key.contains(":")) key = key.substring(dot + 1);
+        return Snow.get().lookup().attribute(key).orElse(null);
     }
 
     /** key 로 식별되는 임시(transient) modifier 를 설정. amount 가 0 이면 제거 */
     public static void setModifier(AttributeInstance inst, NamespacedKey key, AttributeModifier.Operation op, double amount) {
-        DarkforestImpl.get().bridge().attributes().setModifier(inst, key, op, amount, EquipmentSlotGroup.ANY);
+        AttributeModifier existing = inst.getModifiers().stream().filter(modifier -> modifier.getKey().equals(key)).findFirst().orElse(null);
+        if (existing != null) {
+            if (amount != 0 && existing.getOperation() == op && Math.abs(existing.getAmount() - amount) < 1e-9) return;
+            inst.removeModifier(existing);
+        }
+        if (amount != 0) DarkforestImpl.get().platform().addTransient(inst, new AttributeModifier(key, amount, op, EquipmentSlotGroup.ANY));
     }
 }

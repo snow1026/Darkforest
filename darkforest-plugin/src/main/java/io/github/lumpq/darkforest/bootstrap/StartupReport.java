@@ -1,7 +1,8 @@
 package io.github.lumpq.darkforest.bootstrap;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.text.Reply;
+import io.github.lumpq.darkforest.core.util.TextUtil;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -82,7 +83,7 @@ final class StartupReport {
     void print(boolean aborted) {
         muted(() -> {
             log.info(LINE);
-            log.info(" Darkforest v" + plugin.getPluginMeta().getVersion() + " 시작 보고서" + (aborted ? " (시작 중단)" : ""));
+            log.info(" Darkforest v" + plugin.getDescription().getVersion() + " 시작 보고서" + (aborted ? " (시작 중단)" : ""));
             for (Status status : statuses) {
                 Outcome outcome = status.outcome();
                 String text = " [" + label(outcome.state()) + "] " + status.module() + ": " + outcome.summary() + " (" + status.millis() + "ms)";
@@ -123,18 +124,17 @@ final class StartupReport {
     }
 
     void send(CommandSender sender) {
-        sender.sendMessage(Component.text("Darkforest 시작 보고서", NamedTextColor.GOLD));
+        TextUtil.send(sender, "<gold>Darkforest 시작 보고서");
         for (Status status : statuses) {
             Outcome outcome = status.outcome();
-            NamedTextColor color = switch (outcome.state()) {
-                case OK -> NamedTextColor.GREEN;
-                case WARN -> NamedTextColor.YELLOW;
-                case FAIL -> NamedTextColor.RED;
-                case OFF, SKIP -> NamedTextColor.GRAY;
+            String color = switch (outcome.state()) {
+                case OK -> "<green>";
+                case WARN -> "<yellow>";
+                case FAIL -> "<red>";
+                case OFF, SKIP -> "<gray>";
             };
-            sender.sendMessage(Component.text("[" + label(outcome.state()) + "] ", color)
-                    .append(Component.text(status.module() + ": " + outcome.summary(), NamedTextColor.WHITE)));
-            for (String line : outcome.lines()) sender.sendMessage(Component.text("  · " + line, NamedTextColor.GRAY));
+            TextUtil.send(sender, color + "[" + label(outcome.state()) + "] <white>" + Mini.escape(status.module() + ": " + outcome.summary()));
+            for (String line : outcome.lines()) Reply.info(sender, "  · " + line);
         }
     }
 

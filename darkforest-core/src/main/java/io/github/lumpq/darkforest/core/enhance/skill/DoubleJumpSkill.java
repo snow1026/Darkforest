@@ -17,19 +17,24 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Vector;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 날기(이중 점프): 점프 입력(PlayerInputEvent)으로 공중에서 점프를 다시 누른 것을 감지해 Vector 로 돌진.
  * 한 번 공중에 뜰 때 1회만 사용 가능, 착지하면 초기화. 피해를 입으면 damage-lock-ticks 동안 사용 불가.
  */
+@SuppressWarnings("UnstableApiUsage")
 public final class DoubleJumpSkill extends BaseSkill implements Listener {
     private record Settings(double power, double vertical, int cooldown, int damageLock, String sound, boolean resetFall) {}
 
-    private final Map<UUID, Boolean> lastJump = new HashMap<>();
-    private final Set<UUID> airUsed = new HashSet<>();
-    private final Map<UUID, Integer> cooldownUntil = new HashMap<>();
-    private final Map<UUID, Integer> lockedUntil = new HashMap<>();
+    private final Map<UUID, Boolean> lastJump = new ConcurrentHashMap<>();
+    private final Set<UUID> airUsed = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Integer> cooldownUntil = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> lockedUntil = new ConcurrentHashMap<>();
 
     public DoubleJumpSkill(Plugin plugin) { super(plugin, "double-jump"); }
 

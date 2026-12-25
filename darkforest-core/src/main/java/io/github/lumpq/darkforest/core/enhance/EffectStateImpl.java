@@ -1,13 +1,7 @@
 package io.github.lumpq.darkforest.core.enhance;
 
 import io.github.lumpq.darkforest.core.enhance.lore.LoreSpecs;
-import io.github.lumpq.darkforest.enhance.Active;
-import io.github.lumpq.darkforest.enhance.Binding;
-import io.github.lumpq.darkforest.enhance.Curve;
-import io.github.lumpq.darkforest.enhance.EffectState;
-import io.github.lumpq.darkforest.enhance.EnhanceApi;
-import io.github.lumpq.darkforest.enhance.EnhanceEffect;
-import io.github.lumpq.darkforest.enhance.EnhanceRule;
+import io.github.lumpq.darkforest.enhance.*;
 import io.github.lumpq.darkforest.enhance.lore.LoreSpec;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
@@ -16,14 +10,7 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.logging.Logger;
 
 /** 효과 하나의 설정 상태입니다. 만들어진 직후에는 꺼져 있으며 {@link #load}로 설정을 채웁니다. */

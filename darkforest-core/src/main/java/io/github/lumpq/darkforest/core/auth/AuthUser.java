@@ -1,10 +1,6 @@
 package io.github.lumpq.darkforest.core.auth;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /** info/user/<uuid>.json 에 저장되는 등록 정보와 평가 결과 */
 public record AuthUser(

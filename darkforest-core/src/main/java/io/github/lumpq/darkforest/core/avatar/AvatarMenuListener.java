@@ -1,9 +1,8 @@
 package io.github.lumpq.darkforest.core.avatar;
 
+import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -76,7 +75,7 @@ public final class AvatarMenuListener implements Listener {
         };
         if (takes && bound(current, slot, s)) {
             event.setCancelled(true);
-            TextUtil.actionBar(viewer, Component.text("귀속 저주 아이템은 뺄 수 없습니다.", NamedTextColor.RED));
+            TextUtil.actionBar(viewer, Mini.red("귀속 저주 아이템은 뺄 수 없습니다."));
             return;
         }
         if (!empty(incoming)) {
@@ -87,7 +86,7 @@ public final class AvatarMenuListener implements Listener {
             };
             if (unfits(slot, incoming, result, s)) {
                 event.setCancelled(true);
-                TextUtil.actionBar(viewer, Component.text("이 칸에는 넣을 수 없습니다.", NamedTextColor.RED));
+                TextUtil.actionBar(viewer, Mini.red("이 칸에는 넣을 수 없습니다."));
                 return;
             }
         }

@@ -2,8 +2,8 @@ package io.github.lumpq.darkforest.core.game.ender;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import io.github.lumpq.darkforest.core.text.Var;
+import io.github.lumpq.darkforest.end.EndState;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -16,13 +16,14 @@ import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** 엔드 출입 제한 / 낙하 입장 / 엔드시티 제한 / 드래곤 부활 차단 */
 public final class EndListener implements Listener {
@@ -30,8 +31,8 @@ public final class EndListener implements Listener {
     private final DarkforestImpl darkforest;
     private final JavaPlugin plugin;
     private final EndAccess access;
-    private final Map<UUID, Long> falling = new HashMap<>();   // uuid -> 만료 시각
-    private final Map<UUID, Long> lastMsg = new HashMap<>();
+    private final Map<UUID, Long> falling = new ConcurrentHashMap<>();   // uuid -> 만료 시각
+    private final Map<UUID, Long> lastMsg = new ConcurrentHashMap<>();
 
     public EndListener(DarkforestImpl darkforest, EndAccess access) {
         this.darkforest = darkforest;
@@ -60,20 +61,20 @@ public final class EndListener implements Listener {
     public void onPortal(PlayerPortalEvent e) {
         if (e.getCause() != TeleportCause.END_PORTAL) return;
         Location to = e.getTo();
-        if (isNotEnd(to.getWorld())) return;
+        if (isNotEnd(Objects.requireNonNull(Objects.requireNonNull(to).getWorld()))) return;
         Player p = e.getPlayer();
         if (canBypassEndLimits(p)) return;
 
         var state = access.state();
-        if (state == EndAccess.State.OPEN) return;
+        if (state == EndState.OPEN) return;
 
         e.setCancelled(true);
         p.setVelocity(p.getLocation().getDirection().multiply(-0.6).setY(0.3)); // 포탈에서 살짝 밀어냄
         if (throttled(p)) return;
-        if (state == EndAccess.State.DRAGON_CLOSED) {
+        if (state == EndState.DRAGON_CLOSED) {
             darkforest.send(p, "end-closed-dragon");
         } else {
-            darkforest.send(p, "end-closed", Placeholder.unparsed("next", access.nextOpeningText()));
+            darkforest.send(p, "end-closed", Var.text("next", access.nextOpeningText()));
         }
     }
 
@@ -104,7 +105,7 @@ public final class EndListener implements Listener {
             Location loc = p.getLocation();
             if (y <= loc.getY()) return;
             loc.setY(y);
-            TextUtil.teleport(p, loc);
+            Scheduler.teleport(plugin, p, loc);
             p.setFallDistance(0f);
             falling.put(p.getUniqueId(), System.currentTimeMillis() + 60_000L);
         });
@@ -148,7 +149,7 @@ public final class EndListener implements Listener {
     // ---------- 1초마다: 폐쇄 시 퇴장 / 중앙섬 밖 제한 ----------
     public void tick() {
         var cfg = plugin.getConfig();
-        boolean open = access.state() == EndAccess.State.OPEN;
+        boolean open = access.state() == EndState.OPEN;
         boolean kick = cfg.getBoolean("end-access.kick-players-on-close", true);
         boolean cityAllowed = cfg.getBoolean("end-city.allow-access", true);
         double radius = cfg.getDouble("end-city.main-island-radius", 700);
@@ -161,14 +162,14 @@ public final class EndListener implements Listener {
                 if (!open && kick) {
                     Location destination = player.getRespawnLocation();
                     if (destination == null) destination = fallbackSpawn;
-                    TextUtil.teleport(player, destination);
+                    Scheduler.teleport(plugin, player, destination);
                     darkforest.send(player, "kicked-out");
                     return;
                 }
                 if (!cityAllowed) {
                     Location location = player.getLocation();
                     if (Math.hypot(location.getX(), location.getZ()) > radius) {
-                        TextUtil.teleport(player, world.getSpawnLocation());
+                        Scheduler.teleport(plugin, player, world.getSpawnLocation());
                         darkforest.send(player, "outer-island-denied");
                     }
                 }

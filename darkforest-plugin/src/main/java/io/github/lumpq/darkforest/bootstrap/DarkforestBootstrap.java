@@ -3,29 +3,24 @@ package io.github.lumpq.darkforest.bootstrap;
 import io.github.lumpq.darkforest.DarkforestProvider;
 import io.github.lumpq.darkforest.bootstrap.StartupReport.Outcome;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
-import io.github.lumpq.darkforest.core.auth.AuthCommand;
 import io.github.lumpq.darkforest.core.auth.AuthSettings;
 import io.github.lumpq.darkforest.core.command.DarkforestCommand;
-import io.github.lumpq.darkforest.core.command.SettingsCommand;
-import io.github.lumpq.darkforest.core.enchant.EnchantCommand;
 import io.github.lumpq.darkforest.core.enchant.EnchantGui;
 import io.github.lumpq.darkforest.core.enchant.engine.EnchantGuardListener;
-import io.github.lumpq.darkforest.core.enhance.EnhanceCommand;
 import io.github.lumpq.darkforest.core.enhance.EnhanceGui;
-import io.github.lumpq.darkforest.core.family.FamilyCommand;
-import io.github.lumpq.darkforest.core.game.ender.EndCommand;
 import io.github.lumpq.darkforest.core.game.world.WorldSettings;
-import io.github.lumpq.darkforest.core.pack.PackCommand;
-import io.github.lumpq.darkforest.core.pack.PackConfig;
-import io.github.lumpq.darkforest.core.pack.PackListener;
+import io.github.lumpq.darkforest.core.platform.PlatformBridge;
+import io.github.lumpq.darkforest.core.platform.PlatformLoader;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
-import io.github.lumpq.darkforest.core.snow.SnowSupport;
-import io.github.lumpq.darkforest.core.version.MinecraftVersion;
+import io.github.lumpq.darkforest.core.snow.SnowHooks;
+import io.github.lumpq.darkforest.core.version.VersionBridge;
 import io.github.lumpq.darkforest.core.version.VersionLoader;
 import io.github.lumpq.darkforest.cost.CostType;
 import io.github.lumpq.darkforest.enhance.EnhanceEffect;
+import io.github.lumpq.snowlib.MinecraftVersion;
+import io.github.lumpq.snowlib.Platform;
+import io.github.lumpq.snowlib.Snow;
 import org.bukkit.Bukkit;
-import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
@@ -38,10 +33,12 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 서버 버전에 맞는 구현을 고르고 기능 모듈을 하나씩 시작합니다.
+ * 서버 플랫폼과 버전에 맞는 구현을 고르고 기능 모듈을 하나씩 시작합니다.
  * 한 모듈이 실패해도 나머지는 계속 시작하며, 결과는 {@link StartupReport}에 남습니다.
  */
 public final class DarkforestBootstrap {
+    private static final MinecraftVersion MINIMUM = MinecraftVersion.parse("1.21.9");
+
     private final JavaPlugin plugin;
     private DarkforestImpl darkforest;
     private StartupReport report;
@@ -54,14 +51,14 @@ public final class DarkforestBootstrap {
 
     public void enable() {
         report = new StartupReport(plugin);
-        if (!report.run("버전 모듈", this::loadVersion) || !report.run("설정 파일", this::loadConfigs)) {
+        if (!report.run("플랫폼", this::loadPlatform) || !report.run("설정 파일", this::loadConfigs)) {
             report.print(true);
             plugin.getServer().getPluginManager().disablePlugin(plugin);
             return;
         }
 
         enhanceReady = report.run("강화", this::startEnhance);
-        report.run("리소스팩", this::startPack);
+        report.run("텍스처", this::startTextures);
         enchantReady = report.run("랜덤 인챈트", this::startEnchant);
         report.run("게임룰 / 핑 표시", this::startGameRules);
         report.run("월드 경계 / 나침반", this::startWorldSettings);
@@ -69,6 +66,7 @@ public final class DarkforestBootstrap {
         report.run("접속 종료 아바타", this::startAvatars);
         report.run("능력치 검사 / 투사체", this::startStatEngine);
         report.run("엔드 / 네더", this::startEndNether);
+        report.run("SnowLib 연동", this::startSnow);
         report.run("GUI / 명령어", this::startCommands);
         report.run("외부 연동", this::checkIntegrations);
         report.print(false);
@@ -91,12 +89,17 @@ public final class DarkforestBootstrap {
     }
 
     // ------------------------------------------------------------ 모듈
-    private Outcome loadVersion() {
-        MinecraftVersion version = MinecraftVersion.current();
-        darkforest = new DarkforestImpl(plugin, VersionLoader.load(version, plugin.getLogger()));
+    private Outcome loadPlatform() {
+        Platform type = Snow.get().platform();
+        MinecraftVersion version = Snow.get().version();
+        if (!version.isAtLeast(MINIMUM)) throw new IllegalStateException("Minecraft " + MINIMUM + " 이상이 필요합니다. 현재 " + version);
+        PlatformBridge platform = PlatformLoader.load(type);
+        // 이름표 패킷 모듈은 Mojang 이름을 쓰는 Paper 계열 서버용
+        VersionBridge bridge = VersionLoader.load(version, type != Platform.SPIGOT, plugin.getLogger());
+        darkforest = new DarkforestImpl(plugin, platform, bridge);
         DarkforestProvider.set(darkforest);
         listen(darkforest);
-        return Outcome.ok("Minecraft " + version + ", 모듈 " + darkforest.bridge().id());
+        return Outcome.ok(platform.name() + ", Minecraft " + version + ", 이름표 모듈 " + (bridge.nameTags() == null ? "없음" : bridge.id()));
     }
 
     private Outcome loadConfigs() {
@@ -122,23 +125,18 @@ public final class DarkforestBootstrap {
                 + ", 최대 " + darkforest.enhance().maxLevel() + "강", lines);
     }
 
-    private Outcome startPack() {
-        darkforest.pack().init(plugin);
-        if (!darkforest.pack().enabled()) return Outcome.off("pack.yml enabled=false");
+    private Outcome startTextures() {
+        darkforest.textures().register();
+        listen(darkforest.textures());
+        if (!config().getBoolean("textures.enabled", true)) return Outcome.off("config.yml textures.enabled=false");
+        if (!darkforest.textures().enabled()) return Outcome.off("SnowLibrary 리소스팩이 꺼져 있어 바닐라 아이템으로 표시합니다");
+        return Outcome.ok("텍스처 " + darkforest.textures().count() + "개를 SnowLibrary 서버 팩에 등록");
+    }
 
-        PackConfig config = darkforest.pack().config();
-        List<String> lines = new ArrayList<>();
-        boolean warn = false;
-        if (config.buildOnStart) {
-            lines.add("빌드: 백그라운드에서 진행 중");
-        }
-        lines.add("호스팅: " + (config.host.enabled() ? config.host.bind() + ":" + config.host.port() : "꺼짐")
-                + ", 자동 전송: " + onOff(config.send.enabled()));
-        if (config.send.enabled() && blank(config.send.url()) && (!config.host.enabled() || blank(config.host.publicUrl()))) {
-            warn = true;
-            lines.add("자동 전송이 켜져 있지만 send.url 과 host.public-url 이 모두 없어 플레이어가 받지 못할 수 있습니다");
-        }
-        return Outcome.of(warn, "pack.yml 활성", lines);
+    private Outcome startSnow() {
+        SnowHooks.register(darkforest);
+        return Outcome.ok("SnowLibrary " + version("SnowLibrary"), "placeholder: <darkforest_level>, <darkforest_family>, <darkforest_end>",
+                "GUI action: darkforest_enhance, darkforest_enchant");
     }
 
     private Outcome startEnchant() {
@@ -205,9 +203,10 @@ public final class DarkforestBootstrap {
         List<String> lines = new ArrayList<>();
         boolean warn = false;
         if (config().getBoolean("end-access.enabled", true)) {
-            lines.add("엔드 개방 스케줄: 현재 " + darkforest.access().state() + ", 다음 개방 " + darkforest.access().nextOpeningText());
+            lines.add("엔드 개방 스케줄: 현재 " + darkforest.endAccess().state() + ", 다음 개방 " + darkforest.endAccess().nextOpeningText());
             String zone = config().getString("end-access.timezone", "UTC");
             try {
+                //noinspection ResultOfMethodCallIgnored
                 ZoneId.of(zone);
             } catch (DateTimeException e) {
                 warn = true;
@@ -221,53 +220,29 @@ public final class DarkforestBootstrap {
     }
 
     private Outcome startCommands() {
-        PluginCommand command = plugin.getCommand("darkforest");
-        if (command == null) throw new IllegalStateException("plugin.yml 에 darkforest 명령어가 없습니다");
-        // 아래에서 실패하더라도 /darkforest status 는 쓸 수 있도록 먼저 등록
-        install(command, null);
-
-        listen(new PackListener(darkforest));
-        SettingsCommand settings = new SettingsCommand(darkforest);
-        EnhanceCommand enhance = null;
-        EnchantCommand enchant = null;
-        // GUI 는 명령어와 별개로 모듈마다 연결 (다른 모듈이 실패해도 모루와 인챈트 테이블은 동작)
+        // 창은 명령어와 별개로 모듈마다 연결 (다른 모듈이 실패해도 모루와 인챈트 테이블은 동작)
         if (enhanceReady) {
             EnhanceGui gui = new EnhanceGui(darkforest);
-            listen(gui);
-            enhance = new EnhanceCommand(gui, settings, darkforest.enhanceEngine());
+            gui.register();
+            darkforest.enhance().gui(gui);
         }
         if (enchantReady) {
-            EnchantGui gui = new EnchantGui(darkforest.pack(), darkforest.common(), darkforest.enchantEngine(), darkforest.enchant());
-            listen(gui);
+            EnchantGui gui = new EnchantGui(darkforest);
+            gui.register();
+            darkforest.enchant().gui(gui);
             listen(new EnchantGuardListener(darkforest.enchantEngine(), darkforest.enchant()));
-            enchant = new EnchantCommand(gui, settings, darkforest.enchantEngine(), darkforest.enchant());
         }
-        if (enhance == null || enchant == null || darkforest.families() == null || darkforest.access() == null) {
-            return Outcome.warn("일부 모듈이 시작되지 않아 명령어는 /darkforest status 만 사용할 수 있습니다");
-        }
-        install(command, new DarkforestCommand(darkforest, enhance, enchant,
-                new PackCommand(darkforest.pack(), settings),
-                new EndCommand(darkforest, settings),
-                new AuthCommand(darkforest, darkforest.auth()),
-                new FamilyCommand(darkforest, darkforest.families())));
+        new DarkforestCommand(darkforest).register(enhanceReady, enchantReady, sender -> report.send(sender));
         return Outcome.ok("/darkforest 등록");
     }
 
-    private void install(PluginCommand command, DarkforestCommand root) {
-        RootCommand executor = new RootCommand(report, root);
-        command.setExecutor(executor);
-        command.setTabCompleter(executor);
-    }
-
     private Outcome checkIntegrations() {
-        String snow = SnowSupport.available(plugin)
-                ? "SnowLibrary " + version("SnowLibrary") + ": 스케줄러와 공용 설정에 사용" : "SnowLibrary 없음: 내장 구현 사용";
         if (plugin.getServer().getPluginManager().getPlugin("Vault") != null) {
-            return Outcome.ok("Vault " + version("Vault") + " 감지", snow);
+            return Outcome.ok("Vault " + version("Vault") + " 감지");
         }
         CostType money = darkforest.costs().get("money");
         return money != null && darkforest.costs().isEnabled(money)
-                ? Outcome.warn("Vault 없음. money 비용은 지불할 수 없습니다", snow) : Outcome.off("Vault 없음", snow);
+                ? Outcome.warn("Vault 없음. money 비용은 지불할 수 없습니다") : Outcome.off("Vault 없음");
     }
 
     // ------------------------------------------------------------ 시작 후 점검
@@ -318,7 +293,7 @@ public final class DarkforestBootstrap {
 
     @SuppressWarnings("DataFlowIssue") // 설치된 플러그인만 전달함
     private String version(String name) {
-        return plugin.getServer().getPluginManager().getPlugin(name).getPluginMeta().getVersion();
+        return plugin.getServer().getPluginManager().getPlugin(name).getDescription().getVersion();
     }
 
     private void listen(Listener listener) {
@@ -326,6 +301,5 @@ public final class DarkforestBootstrap {
     }
 
     private FileConfiguration config() { return plugin.getConfig(); }
-    private static boolean blank(String value) { return value == null || value.isBlank(); }
     private static String onOff(boolean value) { return value ? "켜짐" : "꺼짐"; }
 }

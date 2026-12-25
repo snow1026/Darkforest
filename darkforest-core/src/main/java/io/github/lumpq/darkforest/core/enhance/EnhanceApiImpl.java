@@ -1,19 +1,13 @@
 package io.github.lumpq.darkforest.core.enhance;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.core.cost.CostSpec;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreParser;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreRenderer;
-import io.github.lumpq.darkforest.enhance.EffectState;
-import io.github.lumpq.darkforest.enhance.EnhanceApi;
-import io.github.lumpq.darkforest.enhance.EnhanceEffect;
-import io.github.lumpq.darkforest.enhance.EnhanceRule;
-import io.github.lumpq.darkforest.enhance.EnhanceSkill;
-import io.github.lumpq.darkforest.enhance.EnhanceStat;
-import io.github.lumpq.darkforest.enhance.EquippedItem;
-import io.github.lumpq.darkforest.enhance.LaunchInfo;
+import io.github.lumpq.darkforest.cost.CostEntry;
+import io.github.lumpq.darkforest.enhance.*;
 import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 import io.github.lumpq.darkforest.enhance.lore.LoreSection;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -38,13 +32,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
@@ -61,6 +49,7 @@ public final class EnhanceApiImpl implements EnhanceApi {
     private final NamespacedKey skillsKey;
     private final NamespacedKey extraKey;
     private volatile boolean active;
+    private EnhanceGui gui;
 
     public EnhanceApiImpl(DarkforestImpl darkforest, EnhanceEngine engine) {
         this.darkforest = darkforest;
@@ -71,6 +60,8 @@ public final class EnhanceApiImpl implements EnhanceApi {
         skillsKey = new NamespacedKey(plugin, "launch_skills");
         extraKey = new NamespacedKey(plugin, "launch_extra");
     }
+
+    public void gui(EnhanceGui value) { gui = value; }
 
     /** config.yml 의 enhance.enabled 를 다시 읽어 적용 */
     public void refreshActive() {
@@ -96,6 +87,24 @@ public final class EnhanceApiImpl implements EnhanceApi {
         EnhanceRule rule = engine.ruleOf(item);
         return rule != null ? rule.maxLevel() : 0;
     }
+
+    @Override
+    public EnhanceChance chance(ItemStack item) {
+        EnhanceConfig.Rule rule = engine.ruleOf(item);
+        int level = engine.getLevel(item);
+        return rule == null || level >= rule.maxLevel() ? null : engine.chance(rule, level + 1);
+    }
+
+    @Override
+    public List<CostEntry> costs(ItemStack item) {
+        EnhanceConfig.Rule rule = engine.ruleOf(item);
+        int level = engine.getLevel(item);
+        return rule == null || level >= rule.maxLevel() ? List.of()
+                : engine.costs().costsFor(rule, level + 1).stream().map(CostSpec::entry).toList();
+    }
+
+    @Override
+    public void open(Player player) { gui.open(player); }
 
     @Override
     public void setLevel(ItemStack item, int level) {
@@ -150,8 +159,16 @@ public final class EnhanceApiImpl implements EnhanceApi {
     @Override
     public void unregister(EnhanceEffect effect) {
         // 같은 ID의 다른 인스턴스를 잘못 해제하지 않도록 등록된 객체인지 확인
-        boolean removed = effect instanceof EnhanceStat
-                ? stats.remove(effect.id(), effect) : skills.remove(effect.id(), effect);
+        boolean removed;
+        if (effect instanceof EnhanceStat stat) {
+            removed = stats.get(stat.id()) == stat;
+            if (removed) stats.remove(stat.id());
+        } else if (effect instanceof EnhanceSkill skill) {
+            removed = skills.get(skill.id()) == skill;
+            if (removed) skills.remove(skill.id());
+        } else {
+            return;
+        }
         if (!removed) return;
         if (effect instanceof Listener listener) HandlerList.unregisterAll(listener);
         effect.onUnload();
@@ -184,7 +201,7 @@ public final class EnhanceApiImpl implements EnhanceApi {
     }
 
     @Override
-    public List<Component> defaultLoreLines(EnhanceEffect effect, LoreContext context) {
+    public List<String> defaultLoreLines(EnhanceEffect effect, LoreContext context) {
         return LoreRenderer.defaultLines(engine, effect, context);
     }
 

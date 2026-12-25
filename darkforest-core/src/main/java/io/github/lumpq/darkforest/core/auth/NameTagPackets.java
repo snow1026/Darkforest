@@ -15,6 +15,7 @@ public final class NameTagPackets {
 
     public synchronized void register(Plugin plugin, AuthService auth) throws Exception {
         if (registration != null) return;
+        if (DarkforestImpl.get().bridge().nameTags() == null) return; // 이유는 VersionLoader가 알림
         NameTagMappingResolver resolver = new NameTagMappingResolver() {
             @Override
             public NameTagMapping byUuid(UUID uuid) {

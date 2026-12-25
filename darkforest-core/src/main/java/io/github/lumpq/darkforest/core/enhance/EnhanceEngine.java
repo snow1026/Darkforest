@@ -3,24 +3,20 @@ package io.github.lumpq.darkforest.core.enhance;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.CommonConfig;
 import io.github.lumpq.darkforest.core.common.Feedback;
-import io.github.lumpq.darkforest.core.config.ConfigFiles;
-import io.github.lumpq.darkforest.core.config.CostFiles;
 import io.github.lumpq.darkforest.core.enhance.cost.CostConfig;
 import io.github.lumpq.darkforest.core.enhance.lore.LoreRenderer;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.util.TextUtil;
 import io.github.lumpq.darkforest.enhance.EnhanceChance;
 import io.github.lumpq.darkforest.enhance.EnhanceResult;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import io.github.lumpq.snowlib.item.SnowItem;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
+import org.bukkit.Registry;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
@@ -31,10 +27,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -42,12 +34,11 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /** 강화 시스템의 중심 유틸: 설정 로드, 강화 단계/lore, 확률, 메시지/사운드/이펙트, 기록 */
+@SuppressWarnings("unused")
 public final class EnhanceEngine {
-        private static final String ENHANCE_FILE = "enhance/enhance.yml";
+    private static final String ENHANCE_FILE = "enhance/enhance.yml";
     private static final String LOG_FILE = "enhance/enhance-log.txt";
 
-    private static final MiniMessage MM = MiniMessage.miniMessage();
-    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final DarkforestImpl darkforest;
@@ -76,7 +67,7 @@ public final class EnhanceEngine {
     public void reload() {
         YamlConfiguration enhance;
         try {
-            enhance = ConfigFiles.loadFeature(plugin, ENHANCE_FILE, Map.of(
+            enhance = darkforest.configs().loadFeature(ENHANCE_FILE, Map.of(
                     "enhance/presentation.yml", List.of("display", "lore", "preview"),
                     "enhance/gui.yml", List.of("gui"),
                     "enhance/feedback.yml", List.of("effects", "sounds", "messages")
@@ -84,7 +75,7 @@ public final class EnhanceEngine {
         } catch (Exception e) {
             throw new IllegalStateException("강화 설정 파일을 읽지 못했습니다.", e);
         }
-        YamlConfiguration items = CostFiles.loadItems(plugin);
+        YamlConfiguration items = darkforest.configs().load("items.yml");
         config = EnhanceConfig.load(plugin.getLogger(), enhance, items);
         darkforest.commonConfig().reload();
     }
@@ -95,10 +86,10 @@ public final class EnhanceEngine {
      */
     public void reloadCosts(boolean warn) {
         try {
-            YamlConfiguration yaml = CostFiles.loadCosts(plugin);
-            YamlConfiguration items = CostFiles.loadItems(plugin);
+            YamlConfiguration yaml = darkforest.configs().load("costs.yml");
+            YamlConfiguration items = darkforest.configs().load("items.yml");
             CostConfig loaded = CostConfig.load(plugin.getLogger(), yaml, items, warn,
-                    darkforest.pack(), darkforest.commonConfig(), darkforest.common(), darkforest.costs());
+                    darkforest.commonConfig(), darkforest.common(), darkforest.costs(), darkforest.textures().enabled());
             costs = loaded;
             if (warn && config != null) {
                 for (String g : loaded.groupNames()) {
@@ -134,7 +125,7 @@ public final class EnhanceEngine {
 
     public int getLevel(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return 0;
-        Integer v = item.getItemMeta().getPersistentDataContainer()
+        Integer v = Objects.requireNonNull(item.getItemMeta()).getPersistentDataContainer()
                 .get(LEVEL_KEY, PersistentDataType.INTEGER);
         return v == null ? 0 : v;
     }
@@ -144,18 +135,17 @@ public final class EnhanceEngine {
         EnhanceConfig.Rule rule = ruleOf(item);
         final int max = rule != null ? rule.maxLevel() : config().maxLevel();
         final int lv = Math.clamp(level, 0, max);
-        final List<Component> block = lv <= 0 ? List.of()
+        final List<String> block = lv <= 0 ? List.of()
                 : rule != null ? LoreRenderer.build(this, rule, lv, item)
                 : List.of(levelLine(lv, max));
         final boolean hide = lv > 0 && hideVanillaAttributes();
 
-        ItemUtil.editMeta(item, meta -> {
+        String old = SnowItem.get(item, LINE_KEY, PersistentDataType.STRING);
+        List<String> lore = ItemUtil.lore(item.getItemMeta());
+        if (old != null && !old.isEmpty()) ItemUtil.removeBlock(lore, old);
+        lore.addAll(config().lore().top() ? 0 : lore.size(), block);
+        ItemUtil.lore(item, lore, meta -> {
             var pdc = meta.getPersistentDataContainer();
-            String old = pdc.get(LINE_KEY, PersistentDataType.STRING);
-
-            List<Component> lore = meta.hasLore() ? new ArrayList<>(TextUtil.lore(meta)) : new ArrayList<>();
-            if (old != null && !old.isEmpty()) removeBlock(lore, old);
-
             if (lv <= 0) {
                 pdc.remove(LEVEL_KEY);
                 pdc.remove(LINE_KEY);
@@ -164,9 +154,7 @@ public final class EnhanceEngine {
                 pdc.set(LEVEL_KEY, PersistentDataType.INTEGER, lv);
                 pdc.set(LINE_KEY, PersistentDataType.STRING, joinPlain(block));
                 pdc.set(HASH_KEY, PersistentDataType.INTEGER, fingerprint(block, hide));
-                if (config().lore().top()) lore.addAll(0, block); else lore.addAll(block);
             }
-            TextUtil.lore(meta, lore.isEmpty() ? null : lore);
 
             // minecraft 표시 모드: 바닐라 속성 툴팁은 우리가 대신 그리므로 숨김 (우리가 붙인 플래그만 되돌림)
             if (hide) {
@@ -189,9 +177,9 @@ public final class EnhanceEngine {
     }
 
     /** lore 블록(번역 키/인자/색 포함)과 숨김 플래그 상태의 지문 */
-    private static int fingerprint(List<Component> block, boolean hide) {
+    private static int fingerprint(List<String> block, boolean hide) {
         int h = hide ? 1 : 0;
-        for (Component c : block) h = h * 31 + MM.serialize(c).hashCode();
+        for (String c : block) h = h * 31 + c.hashCode();
         return h;
     }
 
@@ -202,8 +190,8 @@ public final class EnhanceEngine {
         int lv = getLevel(item);
         if (lv <= 0) return false;
         int clamped = Math.min(lv, rule.maxLevel());
-        List<Component> block = LoreRenderer.build(this, rule, clamped, item);
-        var pdc = item.getItemMeta().getPersistentDataContainer();
+        List<String> block = LoreRenderer.build(this, rule, clamped, item);
+        var pdc = Objects.requireNonNull(item.getItemMeta()).getPersistentDataContainer();
         String stored = pdc.get(LINE_KEY, PersistentDataType.STRING);
         Integer storedHash = pdc.get(HASH_KEY, PersistentDataType.INTEGER);
         if (clamped == lv && joinPlain(block).equals(stored)
@@ -227,27 +215,12 @@ public final class EnhanceEngine {
         }
     }
 
-    private static String joinPlain(List<Component> lines) {
-        return lines.stream().map(PLAIN::serialize).collect(Collectors.joining("\n"));
-    }
-
-    /** 저장해 둔 블록과 같은 줄들이 연속으로 있으면 통째로 제거, 없으면 비어 있지 않은 같은 줄만 제거 */
-    private static void removeBlock(List<Component> lore, String stored) {
-        List<String> old = List.of(stored.split("\n", -1));
-        List<String> plain = new ArrayList<>(lore.size());
-        for (Component c : lore) plain.add(PLAIN.serialize(c));
-        int idx = Collections.indexOfSubList(plain, old);
-        if (idx >= 0) {
-            for (int i = 0; i < old.size(); i++) lore.remove(idx);
-            return;
-        }
-        Set<String> set = new HashSet<>(old);
-        set.remove("");
-        lore.removeIf(c -> set.contains(PLAIN.serialize(c)));
+    private static String joinPlain(List<String> lines) {
+        return lines.stream().map(Mini::plain).collect(Collectors.joining("\n"));
     }
 
     /** display 설정(별/숫자)으로 만든 레벨 줄 */
-    public Component levelLine(int lv, int max) {
+    public String levelLine(int lv, int max) {
         EnhanceConfig.DisplayCfg d = config().display();
         int shown = Math.min(lv, max);
         String s;
@@ -257,23 +230,23 @@ public final class EnhanceEngine {
         } else {
             s = d.numberFormat();
         }
-        return mm(s, Placeholder.unparsed("level", String.valueOf(lv)),
-                Placeholder.unparsed("max", String.valueOf(max)));
+        return Mini.mm(s, Var.text("level", String.valueOf(lv)),
+                Var.text("max", String.valueOf(max)));
     }
 
     /** 최대 강화 달성 시: 이름 변경(선택) + 전체 메시지/사운드(선택) + 번개/파티클 연출. 인벤토리에 다시 넣기 전에 호출 */
     public void onMaxLevel(Player p, ItemStack item, int level, int max, Location block) {
         EnhanceConfig.Legendary lg = config().legendary();
         CommonConfig commonConfig = darkforest.commonConfig();
-        Component baseName = commonConfig.itemName(item);
+        String baseName = commonConfig.itemName(item);
         if (lg.renameOn()) {
-            TagResolver res = placeholders(p, item, level, level - 1, max, null);
-            ItemUtil.editMeta(item, m -> TextUtil.displayName(m, mm(lg.renameText(), res)));
+            Var res = placeholders(p, item, level, level - 1, max, null);
+            ItemUtil.edit(item, snow -> snow.name(Mini.mm(lg.renameText(), res)));
         }
         if (lg.broadcastOn()) {
-            TagResolver res = TagResolver.resolver(placeholders(p, item, level, level - 1, max, null),
-                    Placeholder.component("base", baseName));
-            TextUtil.broadcast(plugin, mm(lg.broadcastText(), res));
+            Var res = Var.all(placeholders(p, item, level, level - 1, max, null),
+                    Var.mini("base", baseName));
+            TextUtil.broadcast(plugin, Mini.mm(lg.broadcastText(), res));
             EnhanceConfig.SoundCfg s = lg.broadcastSound();
             if (s != null) {
                 TextUtil.broadcastSound(plugin, s.key(), s.volume(), s.pitch());
@@ -318,51 +291,47 @@ public final class EnhanceEngine {
     }
 
     // ------------------------------------------------------------ 텍스트 / 메시지 / 사운드 / 이펙트
-    public static Component mm(String s, TagResolver... resolvers) {
-        return MM.deserialize(s, resolvers).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
-    }
-
     /** item, chance 는 null 가능 */
-    public TagResolver placeholders(Player p, ItemStack item, int level, int prev, int max,
+    public Var placeholders(Player p, ItemStack item, int level, int prev, int max,
                                            EnhanceChance c) {
-        List<TagResolver> l = new ArrayList<>();
-        l.add(Placeholder.unparsed("player", p.getName()));
-        l.add(item != null ? Placeholder.component("item", darkforest.commonConfig().itemName(item))
-                : Placeholder.unparsed("item", ""));
-        l.add(Placeholder.unparsed("level", String.valueOf(level)));
-        l.add(Placeholder.unparsed("prev", String.valueOf(prev)));
-        l.add(Placeholder.unparsed("next", String.valueOf(level + 1)));
-        l.add(Placeholder.unparsed("max", String.valueOf(max)));
+        List<Var> l = new ArrayList<>();
+        l.add(Var.text("player", p.getName()));
+        l.add(item != null ? Var.mini("item", darkforest.commonConfig().itemName(item))
+                : Var.text("item", ""));
+        l.add(Var.text("level", String.valueOf(level)));
+        l.add(Var.text("prev", String.valueOf(prev)));
+        l.add(Var.text("next", String.valueOf(level + 1)));
+        l.add(Var.text("max", String.valueOf(max)));
         if (c != null) {
-            l.add(Placeholder.unparsed("success", fmt(c.success())));
-            l.add(Placeholder.unparsed("down", fmt(c.down())));
-            l.add(Placeholder.unparsed("destroy", fmt(c.destroy())));
-            l.add(Placeholder.unparsed("fail", fmt(c.fail())));
-            l.add(Placeholder.unparsed("down-on-fail", fmt(c.downOnFail())));
-            l.add(Placeholder.unparsed("destroy-on-fail", fmt(c.destroyOnFail())));
+            l.add(Var.text("success", fmt(c.success())));
+            l.add(Var.text("down", fmt(c.down())));
+            l.add(Var.text("destroy", fmt(c.destroy())));
+            l.add(Var.text("fail", fmt(c.fail())));
+            l.add(Var.text("down-on-fail", fmt(c.downOnFail())));
+            l.add(Var.text("destroy-on-fail", fmt(c.destroyOnFail())));
         }
-        return TagResolver.resolver(l);
+        return Var.all(l);
     }
 
     private static String fmt(double d) {
         return d == Math.floor(d) ? String.valueOf((long) d) : String.format(Locale.ROOT, "%.2f", d);
     }
 
-    public void send(Player p, String key, TagResolver res, int level) {
+    public void send(Player p, String key, Var res, int level) {
         EnhanceConfig.Msg m = config().messages().get(key);
         if (m == null) return;
-        if (m.chat() != null) TextUtil.send(p, mm(m.chat(), res));
-        if (m.actionbar() != null) TextUtil.actionBar(p, mm(m.actionbar(), res));
+        if (m.chat() != null) TextUtil.send(p, Mini.mm(m.chat(), res));
+        if (m.actionbar() != null) TextUtil.actionBar(p, Mini.mm(m.actionbar(), res));
         if (m.title() != null || m.subtitle() != null) {
             TextUtil.showTitle(p,
-                    m.title() != null ? mm(m.title(), res) : Component.empty(),
-                    m.subtitle() != null ? mm(m.subtitle(), res) : Component.empty(), 10, 70, 20);
+                    m.title() != null ? Mini.mm(m.title(), res) : "",
+                    m.subtitle() != null ? Mini.mm(m.subtitle(), res) : "", 10, 70, 20);
         }
         // 확정 파괴 메시지에 broadcast 가 없으면 destroy 의 방송 설정을 사용
         EnhanceConfig.Msg b = m;
         if (m.broadcast() == null && key.equals("destroy-guaranteed")) b = config().messages().get("destroy");
         if (b != null && b.broadcast() != null && level >= b.broadcastMinLevel()) {
-            TextUtil.broadcast(plugin, mm(b.broadcast(), res));
+            TextUtil.broadcast(plugin, Mini.mm(b.broadcast(), res));
         }
     }
 
@@ -383,7 +352,7 @@ public final class EnhanceEngine {
         EnhanceConfig.ParticleCfg pc = config().effects().get(key);
         if (pc == null) return;
         try {
-            Particle particle = DarkforestImpl.get().bridge().registries().particle(NamespacedKey.minecraft(pc.name()));
+            Particle particle = Registry.PARTICLE_TYPE.get(NamespacedKey.minecraft(pc.name()));
             if (particle == null) return;
             Location loc = commonConfig.effectLocation(p, block);
             p.getWorld().spawnParticle(particle, loc, pc.count(), pc.spread(), pc.spread(), pc.spread(), pc.speed());

@@ -4,8 +4,8 @@ import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.cost.CustomItems;
 import io.github.lumpq.darkforest.core.game.nether.Durations;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.cost.CostItems;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -29,7 +29,7 @@ public final class DragonListener implements Listener {
     private final DarkforestImpl darkforest;
     private final JavaPlugin plugin;
     private final EndAccess access;
-    private boolean spawningExtra = false; // 추가 발사체가 다시 이벤트를 일으키는 재귀 방지
+    private final ThreadLocal<Boolean> spawningExtra = ThreadLocal.withInitial(() -> false); // 추가 발사체가 다시 이벤트를 일으키는 재귀 방지
 
     public DragonListener(DarkforestImpl darkforest, EndAccess access) {
         this.darkforest = darkforest;
@@ -39,7 +39,7 @@ public final class DragonListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onBreath(EntitySpawnEvent e) {
-        if (spawningExtra) return;
+        if (spawningExtra.get()) return;
         if (!(e.getEntity() instanceof DragonFireball base) || !(base.getShooter() instanceof EnderDragon)) return;
 
         var cfg = plugin.getConfig();
@@ -53,7 +53,7 @@ public final class DragonListener implements Listener {
         final Vector baseDir = dir.clone();
         final Vector baseVel = base.getVelocity().clone();
 
-        spawningExtra = true;
+        spawningExtra.set(true);
         try {
             for (int i = 1; i < count; i++) {
                 double angle = spread * ((double) (i + 1) / 2) * (i % 2 == 1 ? 1 : -1);
@@ -66,7 +66,7 @@ public final class DragonListener implements Listener {
                 });
             }
         } finally {
-            spawningExtra = false;
+            spawningExtra.set(false);
         }
     }
 
@@ -86,7 +86,7 @@ public final class DragonListener implements Listener {
 
         Duration delay = Durations.parse(cfg.getString("end-close.delay", "1m"), Duration.ofMinutes(1));
         access.scheduleDragonClose(delay);
-        var time = Placeholder.unparsed("time", Durations.format(delay));
+        var time = Var.text("time", Durations.format(delay));
         World world = dragon.getWorld();
         Scheduler.runGlobal(plugin, () -> Bukkit.getOnlinePlayers().forEach(player ->
                 Scheduler.runEntity(plugin, player, () -> {
@@ -97,14 +97,14 @@ public final class DragonListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onDragonSpawn(EntitySpawnEvent e) {
         if (!(e.getEntity() instanceof EnderDragon)) return;
-        if (plugin.getConfig().getBoolean("end-close.reopen-on-respawn", true)) access.clearDragonClosed();
+        if (plugin.getConfig().getBoolean("end-close.reopen-on-respawn", true)) access.clearDragonClose();
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onStructureLoot(LootGenerateEvent e) {
         var cfg = plugin.getConfig().getConfigurationSection("structure-loot");
         if (cfg == null || !cfg.getBoolean("enabled", true) || e.isPlugin()) return;
-        if (e.getLootTable() == null || !e.getLootTable().getKey().getKey().startsWith("chests/")) return;
+        if (!e.getLootTable().getKey().getKey().startsWith("chests/")) return;
 
         CustomItems items = darkforest.enhanceEngine().costs().items();
         addStructureLoot(e, cfg, items, "enchant-dust", 12);

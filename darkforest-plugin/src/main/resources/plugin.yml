@@ -1,40 +1,40 @@
-# Paper 전용 플러그인 메타데이터입니다. 서버 플러그인 폴더의 설정 파일이 아닙니다.
-# 명령어/권한을 수정했다면 JAR를 다시 빌드하고 서버를 재시작해야 합니다.
-# 지원 Paper 버전별 mappings provider와 필요한 라이브러리를 통합 JAR에 포함합니다.
 name: Darkforest
 version: '${version}'
-description: Paper-only equipment enhancement, random enchantment, and server utility plugin.
+description: Equipment enhancement, random enchantment and survival utilities built on SnowLibrary.
 website: https://github.com/snow1026/Darkforest
+authors: [ snow1026 ]
 
 main: io.github.lumpq.darkforest.DarkforestPlugin
-api-version: '1.21'
+api-version: '1.21.9'
+folia-supported: true
 load: POSTWORLD
 
-authors: [ snow1026 ]
-softdepend: [ Vault, SnowLibrary ]
+depend: [ SnowLibrary ]
+softdepend: [ Vault ]
 
-commands:
-  darkforest:
-    description: 다크포레스트 명령어 (reload, enhance, enchant, pack, end, auth, family, evaluation)
-    usage: /<command> <reload|enhance|enchant|pack|end|auth|family|evaluation>
-    aliases: [ df ]
-
+# 명령어는 SnowLib으로 등록하므로 여기에 적지 않습니다.
 permissions:
   darkforest.admin:
-    description: 설정 리로드, 아이템 지급, 강화·가문·유저 평가 관리 명령어
+    description: 설정 다시 읽기, 아이템 지급, 강화·인챈트·가문·평가·리소스팩 관리
     default: op
+    children:
+      darkforest.end.admin: true
   darkforest.use:
-    description: /darkforest enhance open 으로 강화 GUI 열기
+    description: /darkforest enhance open, /darkforest enchant open 으로 창 열기
     default: true
   darkforest.end.admin:
-    description: 엔드 폐쇄 해제와 엔드 설정 관리
+    description: 엔드 개방과 폐쇄 해제, 엔드 설정 관리
     default: op
   darkforest.end.bypass:
-    description: 엔드 개방 시간/폐쇄/엔드시티 제한 무시
+    description: 엔드 개방 시간, 폐쇄, 엔드시티 제한 무시
     default: op
   enderedit.admin:
-    description: Deprecated legacy permission; use darkforest.end.admin
-    default: op
+    description: 예전 권한. darkforest.end.admin 을 사용하세요
+    default: false
+    children:
+      darkforest.end.admin: true
   enderedit.bypass:
-    description: Deprecated legacy permission; use darkforest.end.bypass
-    default: op
+    description: 예전 권한. darkforest.end.bypass 를 사용하세요
+    default: false
+    children:
+      darkforest.end.bypass: true

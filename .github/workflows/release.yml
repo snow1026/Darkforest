@@ -1,0 +1,85 @@
+name: Release
+
+# v1.0.0 같은 태그를 푸시하면 검사를 모두 통과한 뒤 GitHub 릴리스를 만들고 darkforest-api를 Maven Central에 배포함
+# 버전은 태그에서 가져오므로 gradle.properties를 고칠 필요가 없음
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - id: read
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ || "$version" == *SNAPSHOT* ]]; then
+            echo "::error::태그는 v1.0.0 또는 v1.0.0-beta.1 형식이어야 합니다: $GITHUB_REF_NAME"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  github:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 릴리스를 만드는 이 작업에만 쓰기 권한을 줌
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Darkforest
+
+      - name: 릴리스 만들기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # v1.1.0-beta.1처럼 뒤에 이름이 붙은 태그는 시험판
+          case "$VERSION" in *-*) prerelease=--prerelease ;; *) prerelease= ;; esac
+          gh release create "$GITHUB_REF_NAME" "Darkforest-$VERSION.jar" --repo "$GITHUB_REPOSITORY" \
+            --title "Darkforest $VERSION" --generate-notes --verify-tag $prerelease
+
+  maven-central:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: darkforest-api 배포
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+        run: |
+          for name in mavenCentralUsername mavenCentralPassword signingInMemoryKey; do
+            variable=ORG_GRADLE_PROJECT_$name
+            if [ -z "${!variable}" ]; then
+              echo "::error::저장소 Secrets에 배포용 값이 없습니다 ($name). README의 '배포'를 확인하세요."
+              exit 1
+            fi
+          done
+          ./gradlew :darkforest-api:publishAndReleaseToMavenCentral "-PreleaseVersion=$VERSION" --no-configuration-cache --console=plain

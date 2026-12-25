@@ -2,8 +2,7 @@ package io.github.lumpq.darkforest.core.auth;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.family.FamilyService;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
+import io.github.lumpq.darkforest.core.text.Mini;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -43,16 +42,16 @@ public final class AuthListener implements Listener {
         if (!s.enabled()) return;
 
         if (auth.isDenied(event.getUniqueId())) {
-            TextUtil.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_BANNED, auth.kickMessage(event.getName()));
+            darkforest.platform().disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_BANNED, auth.kickMessage(event.getName()));
             return;
         }
 
         AuthUser user = auth.store().byUuid(event.getUniqueId());
-        FamilyService families = darkforest.families();
+        FamilyService families = darkforest.familyService();
         if (families != null && families.requiresMembership()
                 && (user == null || families.store().containing(user.userName()) == null)) {
-            TextUtil.disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_WHITELIST,
-                    Component.text("가문에 가입된 사용자만 접속할 수 있습니다."));
+            darkforest.platform().disallow(event, AsyncPlayerPreLoginEvent.Result.KICK_WHITELIST,
+                    Mini.escape("가문에 가입된 사용자만 접속할 수 있습니다."));
             return;
         }
         if (user == null) return;
@@ -79,11 +78,11 @@ public final class AuthListener implements Listener {
 
         if (s.renameMinecraft()) {
             // 한글 등 프로필에 쓸 수 없는 이름: 채팅/탭 목록/접속 메시지에 적용 (이름표 패킷은 버전 모듈)
-            Component name = auth.displayName(user);
-            TextUtil.displayName(player, name);
-            TextUtil.playerListName(player, name);
-            if (event.joinMessage() != null) event.joinMessage(name.append(Component.text(" joined the game")));
+            String name = auth.displayName(user);
+            darkforest.platform().playerName(player, name);
+            darkforest.platform().listName(player, name);
+            darkforest.platform().joinMessage(event, name + Mini.escape(" joined the game"));
         }
-        if (darkforest.families() != null) darkforest.families().applyLeaderSkin(player, user);
+        if (darkforest.familyService() != null) darkforest.familyService().applyLeaderSkin(player, user);
     }
 }

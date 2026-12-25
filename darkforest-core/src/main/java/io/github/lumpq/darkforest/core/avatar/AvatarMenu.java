@@ -1,16 +1,15 @@
 package io.github.lumpq.darkforest.core.avatar;
 
+import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
+import io.github.lumpq.snowlib.item.SnowItem;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.jspecify.annotations.NonNull;
 
 import java.util.UUID;
@@ -31,19 +30,13 @@ public final class AvatarMenu implements InventoryHolder {
     AvatarMenu(AvatarData data, AvatarSettings settings, UUID viewer) {
         this.owner = data.owner();
         this.viewer = viewer;
-        this.inventory = TextUtil.createInventory(this, SIZE, Component.text(data.name + " 의 인벤토리"));
+        this.inventory = DarkforestImpl.get().platform().inventory(this, SIZE, Mini.escape(data.name + " 의 인벤토리"));
         if (settings.filler()) {
-            ItemStack pane = named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE));
+            ItemStack pane = SnowItem.of(Material.GRAY_STAINED_GLASS_PANE).name(" ").hideTooltip().build();
             for (int slot : new int[]{0, 1, 2, 7}) inventory.setItem(slot, pane);
         }
         if (settings.showHead()) {
-            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-            if (head.getItemMeta() instanceof SkullMeta meta) {
-                meta.setOwningPlayer(Bukkit.getOfflinePlayer(data.owner()));
-                TextUtil.displayName(meta, Component.text(data.name));
-                head.setItemMeta(meta);
-            }
-            inventory.setItem(1, head);
+            inventory.setItem(1, SnowItem.of(Material.PLAYER_HEAD).skullOwner(Bukkit.getOfflinePlayer(data.owner())).name(Mini.escape(data.name)).build());
         }
         for (int slot = 0; slot < SIZE; slot++) {
             int index = dataIndex(slot);
@@ -81,13 +74,6 @@ public final class AvatarMenu implements InventoryHolder {
             case 6 -> EquipmentSlot.FEET;
             default -> null;
         };
-    }
-
-    private static ItemStack named(ItemStack item) {
-        ItemMeta meta = item.getItemMeta();
-        TextUtil.displayName(meta, Component.text(" "));
-        item.setItemMeta(meta);
-        return item;
     }
 
     @Override

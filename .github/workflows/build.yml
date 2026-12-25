@@ -1,0 +1,111 @@
+name: Build
+
+# 푸시와 PR마다 빌드·테스트하고, 만든 JAR을 Paper·Folia·Spigot 서버에서 실제로 켜 봄
+# release.yml도 이 워크플로를 그대로 불러 사용함
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: 배포할 버전. 비우면 gradle.properties의 버전
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # 26.x 모듈은 Java 25, 나머지는 Java 21로 컴파일함. 마지막에 적은 버전이 Gradle을 실행함
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: 빌드, 테스트, API 문서 검사
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ./gradlew build :darkforest-api:javadoc ${VERSION:+"-PreleaseVersion=$VERSION"} --console=plain
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Darkforest
+          path: darkforest-plugin/build/libs/Darkforest-*.jar
+          if-no-files-found: error
+
+      - name: 테스트 보고서 보관
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: "**/build/reports/tests"
+
+  server:
+    needs: build
+    name: ${{ matrix.platform }} ${{ matrix.minecraft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: paper, minecraft: "1.21.9", java: 21 }
+          - { platform: paper, minecraft: "1.21.10", java: 21 }
+          - { platform: paper, minecraft: "1.21.11", java: 21 }
+          - { platform: paper, minecraft: "26.1.1", java: 25 }
+          - { platform: paper, minecraft: "26.1.2", java: 25 }
+          - { platform: paper, minecraft: "26.2", java: 25 }
+          - { platform: paper, minecraft: "26.3", java: 25 }
+          - { platform: paper, minecraft: "26.4", java: 25 }
+          - { platform: folia, minecraft: "1.21.11", java: 21 }
+          - { platform: folia, minecraft: "26.3", java: 25 }
+          - { platform: spigot, minecraft: "1.21.11", java: 21 }
+          - { platform: spigot, minecraft: "26.3", java: 25 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: Darkforest
+          path: server/plugins
+
+      # Spigot은 완성된 서버를 배포하지 않으므로 BuildTools로 만듦. 한 번 만들면 다음 실행부터 재사용함
+      - uses: actions/cache@v5
+        if: matrix.platform == 'spigot'
+        with:
+          path: server/server.jar
+          key: spigot-${{ matrix.minecraft }}
+
+      - name: 서버 준비
+        run: bash .github/scripts/server.sh prepare ${{ matrix.platform }} ${{ matrix.minecraft }}
+
+      - name: 서버를 켜고 시작 보고서 확인
+        run: bash .github/scripts/server.sh check ${{ matrix.platform }} ${{ matrix.minecraft }}
+
+      - name: 서버 로그 보관
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: log-${{ matrix.platform }}-${{ matrix.minecraft }}
+          path: server/run.log

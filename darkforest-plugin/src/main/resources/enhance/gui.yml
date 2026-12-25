@@ -1,62 +1,74 @@
-# 강화 GUI 배치와 버튼
+# 강화 창의 배치와 버튼
+#
+# 슬롯 번호는 왼쪽 위가 0이고 오른쪽으로 갈수록 1씩, 아래로 내려갈수록 9씩 커집니다.
+# texture: 리소스팩을 적용한 플레이어에게 보이는 텍스처. 적용하지 않은 플레이어에게는 material 이 보입니다.
 gui:
-  title: "<dark_gray>장비 강화"
-  rows: 3
+  title: "<#9fe8d0>장비 강화"
+  rows: 5
   open-on-anvil: true
   permission: ""
   click-cooldown-ticks: 4
   target-slot: 13
-  target-click-enhance: true
+  target-click-enhance: false     # true: 가운데 장비를 클릭해도 강화
   design:
-    enable: false
-    name: classic
+    enable: true
+    name: gui/enhance             # 배경 텍스처
+    rows: 5                       # 배경이 그려진 줄 수. gui.rows 와 다르면 배경을 사용하지 않음
     show-title: true
-    x-offset: 0
-    only-with-pack: false
-  filler:
+  filler:                         # 배경을 사용하지 못할 때만 빈칸을 채움
     enabled: true
     material: GRAY_STAINED_GLASS_PANE
     name: " "
     hide-tooltip: true
   target-empty:
     material: LIGHT_GRAY_STAINED_GLASS_PANE
-    name: "<gray>강화할 아이템을 선택하세요"
+    texture: item/slot_hint
+    name: "<gray>인벤토리에서 강화할 장비를 선택하세요"
     hide-tooltip: false
   target-info:
     enabled: true
     position: bottom
     separator: " "
-    lines: ["<yellow>강화 <level>강 → <next>강", "<chances>", "<stats>", "<skills>", "<costs>", "<protections>"]
+    lines: ["<yellow>강화 <level>강 → <next>강", "<stats>", "<skills>"]
     max-lines: ["<yellow>최대 강화 상태입니다."]
   info:
-    enabled: false
-    slot: 4
+    enabled: true
+    slot: 8
     click-enhance: false
     empty:
       material: PAPER
-      name: "<white>강화할 아이템을 인벤토리에서 클릭하세요"
-      lore: []
+      texture: item/button_info
+      name: "<#9fe8d0>강화 안내"
+      lore:
+        - "<gray>1. 아래 인벤토리에서 장비를 클릭합니다."
+        - "<gray>2. 확률과 비용을 확인합니다."
+        - "<gray>3. 망치 버튼을 눌러 강화합니다."
     ready:
       material: PAPER
-      name: "<white>+<level> → +<next> 강화"
-      lore: ["<chances>", "<stats>", "<skills>", "<costs>", "<protections>"]
+      texture: item/button_info
+      name: "<#9fe8d0>+<level> → +<next> 강화 확률"
+      lore: ["<chances>", "<protections>"]
     max:
-      material: NETHER_STAR
+      material: PAPER
+      texture: item/button_info
       name: "<yellow>최대 강화 (+<max>)"
       lore: []
-  anvil:
-    enabled: false
-    slot: 22
+  anvil:                          # 강화 버튼
+    enabled: true
+    slot: 31
     click-enhance: true
     empty:
       material: ANVIL
-      name: "<gray>강화할 아이템을 선택하세요"
+      texture: item/button_enhance_off
+      name: "<gray>장비를 먼저 선택하세요"
       lore: []
     ready:
       material: ANVIL
-      name: "<yellow>강화하기"
-      lore: ["<gray>+<level> → +<next>", "<dark_gray>클릭하면 강화합니다"]
+      texture: item/button_enhance
+      name: "<yellow>강화하기 <gray>(+<level> → +<next>)"
+      lore: ["<chances>", "<costs>", "<protections>", "<dark_gray>클릭하면 강화합니다"]
     max:
       material: NETHER_STAR
-      name: "<yellow>최대 강화"
+      texture: item/button_max
+      name: "<yellow>최대 강화 (+<max>)"
       lore: []

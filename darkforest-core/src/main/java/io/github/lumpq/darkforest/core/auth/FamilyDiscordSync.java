@@ -15,14 +15,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
@@ -200,17 +193,17 @@ public final class FamilyDiscordSync {
     }
 
     private boolean legacyCategoryNameIsUnique(FamilyData family, FamilySettings settings) {
-        if (darkforest.families() == null) return true;
+        if (darkforest.familyService() == null) return true;
         String legacyName = legacyChannelName(settings.discordCategoryFormat(), family.familyName());
-        return darkforest.families().store().all().stream()
+        return darkforest.familyService().store().all().stream()
                 .filter(other -> !other.familyName().equalsIgnoreCase(family.familyName()))
                 .noneMatch(other -> legacyChannelName(settings.discordCategoryFormat(), other.familyName())
                         .equals(legacyName));
     }
 
     private void persistChannelIds(FamilyData family, Category category, FamilyChannels channels) {
-        if (darkforest.families() == null) return;
-        FamilyStore store = darkforest.families().store();
+        if (darkforest.familyService() == null) return;
+        FamilyStore store = darkforest.familyService().store();
         synchronized (store) {
             FamilyData current = store.byName(family.familyName());
             if (current == null) return;

@@ -1,13 +1,12 @@
 package io.github.lumpq.darkforest.core.family;
 
-import com.destroystokyo.paper.profile.PlayerProfile;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.auth.AuthService;
 import io.github.lumpq.darkforest.core.auth.AuthUser;
+import io.github.lumpq.darkforest.core.platform.Skin;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.family.event.FamilyChangeEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -18,7 +17,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
-/** Auth-linked family management and display formatting. */
+/** 인증 사용자와 연결된 가문의 관리와 이름 표시 */
 public final class FamilyService {
     public record Result(boolean ok, String message) {
         private static Result ok(String message) { return new Result(true, message); }
@@ -28,6 +27,7 @@ public final class FamilyService {
     private final JavaPlugin plugin;
     private final AuthService auth;
     private final FamilyStore store;
+    private volatile boolean netherWarned;
 
     public FamilyService(DarkforestImpl darkforest, AuthService auth) {
         this.plugin = darkforest.plugin();
@@ -52,8 +52,15 @@ public final class FamilyService {
         return enabled() && familySettings().requireMembership();
     }
 
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     public boolean separateNetherEnabled() {
-        return enabled() && familySettings().separateNether();
+        if (!enabled() || !familySettings().separateNether()) return false;
+        if (DarkforestImpl.get().platform().canCreateWorlds()) return true;
+        if (!netherWarned) {
+            netherWarned = true;
+            plugin.getLogger().warning("Folia는 실행 중에 월드를 만들 수 없어 가문별 네더를 사용하지 않습니다. 모두 공용 네더로 이동합니다.");
+        }
+        return false;
     }
 
     public Result create(String familyName, String leaderName) {
@@ -62,17 +69,19 @@ public final class FamilyService {
         if (!FamilyStore.isValidName(familyName)) return Result.fail("가문 이름은 한글/영문/숫자/밑줄/하이픈 1~32자로 입력하세요.");
         AuthUser leader = leaderName == null || leaderName.isBlank() ? null : registeredUser(leaderName);
         if (leaderName != null && !leaderName.isBlank() && leader == null) return unknownUser(leaderName);
+        FamilyData created;
         synchronized (store) {
             if (store.byName(familyName) != null) return Result.fail("이미 존재하는 가문입니다.");
             if (leader != null && store.containing(leader.userName()) != null) return Result.fail("해당 인증 사용자는 이미 다른 가문에 소속되어 있습니다.");
+            created = familySettings().newFamily(familyName, leader == null ? null : leader.userName());
             try {
-                store.create(familySettings().newFamily(familyName, leader == null ? null : leader.userName()));
+                store.create(created);
             } catch (IOException e) {
                 return Result.fail(errorMessage(e));
             }
         }
-        syncDiscord(familySettings().newFamily(familyName, leader == null ? null : leader.userName()),
-                leader == null ? null : leader.userName());
+        changed(created, FamilyChangeEvent.Type.CREATED);
+        syncDiscord(created, leader == null ? null : leader.userName());
         refreshOnlineNames();
         return Result.ok("가문 " + familyName + "을(를) 생성했습니다."
                 + (leader == null ? "" : " 리더: " + leader.userName()));
@@ -84,6 +93,7 @@ public final class FamilyService {
         try {
             FamilyData deleted = store.delete(familyName);
             if (deleted == null) return Result.fail("가문을 찾을 수 없습니다.");
+            changed(deleted, FamilyChangeEvent.Type.REMOVED);
             auth.removeFamilyDiscord(deleted);
             refreshOnlineNames();
             return Result.ok("가문 " + deleted.familyName() + "을(를) 삭제했습니다.");
@@ -225,13 +235,13 @@ public final class FamilyService {
                 + (family.description().isBlank() ? "" : "\n소개: " + family.description()));
     }
 
-    public Component displayName(AuthUser user) {
-        if (!enabled()) return Component.text(user.userName());
+    public String displayName(AuthUser user) {
+        if (!enabled()) return Mini.escape(user.userName());
         FamilyData family = store.containing(user.userName());
-        if (family == null) return Component.text(user.userName());
+        if (family == null) return Mini.escape(user.userName());
         String template = familySettings().displayFormat();
         String rendered = template.replace("<prefix>", family.prefix()).replace("<name>", user.userName());
-        return MiniMessage.miniMessage().deserialize(rendered);
+        return Mini.mm(rendered);
     }
 
     public void refreshOnlineNames() {
@@ -242,9 +252,9 @@ public final class FamilyService {
                 if (user == null) continue;
                 Scheduler.runEntity(plugin, player, () -> {
                     if (auth.settings().renameMinecraft()) {
-                        Component name = displayName(user);
-                        TextUtil.displayName(player, name);
-                        TextUtil.playerListName(player, name);
+                        String name = displayName(user);
+                        DarkforestImpl.get().platform().playerName(player, name);
+                        DarkforestImpl.get().platform().listName(player, name);
                     }
                     applyLeaderSkin(player, user);
                 });
@@ -259,12 +269,19 @@ public final class FamilyService {
     private Result save(FamilyData family, String success, String joinedUserName) {
         try {
             store.save(family);
+            changed(family, FamilyChangeEvent.Type.UPDATED);
             syncDiscord(family, joinedUserName);
             refreshOnlineNames();
             return Result.ok(success);
         } catch (IOException e) {
             return Result.fail(errorMessage(e));
         }
+    }
+
+    private void changed(FamilyData family, FamilyChangeEvent.Type type) {
+        if (!plugin.isEnabled()) return;
+        FamilyChangeEvent event = new FamilyChangeEvent(FamilyApiImpl.view(family), type);
+        Scheduler.runGlobal(plugin, () -> Bukkit.getPluginManager().callEvent(event));
     }
 
     private boolean hasCapacity(FamilyData family, int nextCount) {
@@ -293,16 +310,13 @@ public final class FamilyService {
         if (leader == null) return;
 
         Player onlineLeader = Bukkit.getPlayer(leader.uniqueId());
-        CompletableFuture<PlayerProfile> profile = onlineLeader != null
-                ? CompletableFuture.completedFuture(onlineLeader.getPlayerProfile())
-                : Bukkit.createProfile(leader.uniqueId(), leader.minecraftName()).update();
-        profile.thenAccept(leaderProfile -> {
-            if (leaderProfile == null || leaderProfile.getTextures().getSkin() == null) return;
+        CompletableFuture<Skin> skin = onlineLeader != null
+                ? CompletableFuture.completedFuture(DarkforestImpl.get().platform().skinOf(onlineLeader))
+                : DarkforestImpl.get().platform().findSkin(leader.uniqueId(), leader.minecraftName());
+        skin.thenAccept(found -> {
+            if (found == null) return;
             Scheduler.runEntity(plugin, player, () -> {
-                if (!player.isOnline()) return;
-                PlayerProfile memberProfile = player.getPlayerProfile();
-                memberProfile.setTextures(leaderProfile.getTextures());
-                player.setPlayerProfile(memberProfile);
+                if (player.isOnline()) DarkforestImpl.get().platform().skin(player, found);
             });
         }).exceptionally(error -> {
             plugin.getLogger().warning("가문 리더 스킨을 불러오지 못했습니다 (" + family.familyName() + "): " + error.getMessage());

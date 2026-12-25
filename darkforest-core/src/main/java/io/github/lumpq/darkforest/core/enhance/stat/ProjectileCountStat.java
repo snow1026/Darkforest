@@ -1,6 +1,5 @@
 package io.github.lumpq.darkforest.core.enhance.stat;
 
-import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.enhance.Active;
 import io.github.lumpq.darkforest.enhance.Binding;
 import io.github.lumpq.darkforest.enhance.EnhanceApi;
@@ -15,6 +14,7 @@ import org.bukkit.util.Vector;
  * 투사체 개수 증가 (삼지창/활/쇠뇌). 추가 투사체는 줍기 불가이고 화살/삼지창을 소모하지 않음.
  * 추가 투사체도 발사 정보가 기록되어 피해 증가 등이 똑같이 적용됨.
  */
+@SuppressWarnings("UnstableApiUsage")
 public final class ProjectileCountStat extends BaseStat {
     private volatile double spread = 6;
     private volatile int maxExtra = 30;
@@ -55,7 +55,7 @@ public final class ProjectileCountStat extends BaseStat {
             extra.setCritical(orig.isCritical());
             extra.setFireTicks(orig.getFireTicks());
             if (extra instanceof Trident et) {
-                ItemUtil.setTridentItem(et, new ItemStack(Material.TRIDENT));   // 충성 등으로 되돌아와 복제되는 것 방지
+                et.setItem(new ItemStack(Material.TRIDENT));   // 충성 등으로 되돌아와 복제되는 것 방지
             }
             EnhanceApi.get().tagLaunch(extra, weapon, true);
         }

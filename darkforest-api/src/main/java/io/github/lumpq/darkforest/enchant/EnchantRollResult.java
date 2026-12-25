@@ -11,8 +11,7 @@ import java.util.List;
  * @param capacityBefore 굴리기 전 슬롯 수
  * @param capacityAfter 굴린 뒤 슬롯 수
  */
-public record EnchantRollResult(List<AppliedEnchantment> added, List<AppliedEnchantment> curses, boolean grew,
-                                int capacityBefore, int capacityAfter) {
+public record EnchantRollResult(List<AppliedEnchantment> added, List<AppliedEnchantment> curses, boolean grew, int capacityBefore, int capacityAfter) {
     public EnchantRollResult {
         added = List.copyOf(added);
         curses = List.copyOf(curses);

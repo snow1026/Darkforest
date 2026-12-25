@@ -2,11 +2,7 @@ package io.github.lumpq.darkforest.platform.paper;
 
 import io.github.lumpq.darkforest.core.version.nametag.NameTagBridge;
 import io.github.lumpq.darkforest.core.version.nametag.NameTagMappingResolver;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelDuplexHandler;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelPipeline;
-import io.netty.channel.ChannelPromise;
+import io.netty.channel.*;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -20,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 public abstract class PaperNameTagBridge implements NameTagBridge {
 
@@ -31,7 +28,8 @@ public abstract class PaperNameTagBridge implements NameTagBridge {
 
     @Override
     public final AutoCloseable install(Plugin plugin, NameTagMappingResolver resolver) {
-        NameTagPacketRewriter rewriter = new NameTagPacketRewriter(resolver);
+        NameTagPacketRewriter rewriter = new NameTagPacketRewriter(resolver,
+                error -> plugin.getLogger().log(Level.WARNING, "이름표 패킷을 바꾸지 못해 원래 이름으로 표시합니다.", error));
         Map<UUID, Channel> channels = new ConcurrentHashMap<>();
         Listener listener = new Listener() {
             @EventHandler
@@ -71,7 +69,7 @@ public abstract class PaperNameTagBridge implements NameTagBridge {
                     channels.put(player.getUniqueId(), channel);
                 }
             });
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | LinkageError exception) {
             plugin.getLogger().warning("이름표 패킷 처리를 플레이어 " + player.getName()
                     + " 에 설치하지 못했습니다: " + exception.getMessage());
         }

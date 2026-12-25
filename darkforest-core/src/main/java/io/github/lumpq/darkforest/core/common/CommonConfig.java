@@ -1,15 +1,13 @@
 package io.github.lumpq.darkforest.core.common;
 
-import io.github.lumpq.darkforest.core.config.ManagedConfigs;
+import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 import java.util.Map;
@@ -18,33 +16,24 @@ import java.util.Map;
 public final class CommonConfig {
     private static final String FILE = "feedback.yml";
 
-    private final Plugin plugin;
-    private final ManagedConfigs configFiles;
+    private final DarkforestImpl darkforest;
     private volatile boolean effects;
     private volatile boolean blockOrigin;
     private volatile boolean itemHover = true;
     private volatile Map<String, Feedback.SoundCfg> sounds = Map.of();
     private volatile ConfigurationSection costLines;
 
-    public CommonConfig(Plugin plugin) {
-        this.plugin = plugin;
-        this.configFiles = new ManagedConfigs(plugin);
+    public CommonConfig(DarkforestImpl darkforest) {
+        this.darkforest = darkforest;
     }
 
     public void reload() {
-        configFiles.reload(FILE, this::loadFeedback);
-        configFiles.reload("costs.yml", this::loadCosts);
-    }
-
-    private void loadFeedback(YamlConfiguration yaml) {
+        YamlConfiguration yaml = darkforest.configs().load(FILE);
         effects = yaml.getBoolean("effects.enabled", false);
         blockOrigin = "block".equalsIgnoreCase(yaml.getString("effects.origin", "player"));
         itemHover = yaml.getBoolean("item-hover.enabled", true);
-        sounds = Feedback.parseSounds(yaml.getConfigurationSection("sounds"), plugin.getLogger(), FILE);
-    }
-
-    private void loadCosts(YamlConfiguration yaml) {
-        costLines = yaml.getConfigurationSection("display");
+        sounds = Feedback.parseSounds(yaml.getConfigurationSection("sounds"), darkforest.plugin().getLogger(), FILE);
+        costLines = darkforest.configs().load("costs.yml").getConfigurationSection("display");
     }
 
     public boolean effectsEnabled() { return effects; }
@@ -60,11 +49,9 @@ public final class CommonConfig {
     }
 
     /** 아이템 이름. item-hover 가 켜져 있으면 마우스를 올렸을 때 아이템 정보를 보여줌 */
-    public Component itemName(ItemStack item) {
-        Component name = TextUtil.effectiveName(item);
-        return itemHover && !item.getType().isAir()
-                ? name.hoverEvent(item.asHoverEvent())
-                : name;
+    public String itemName(ItemStack item) {
+        String name = TextUtil.effectiveName(item);
+        return itemHover && !item.getType().isAir() ? darkforest.platform().hoverItem(name, item) : name;
     }
 
     /** costs.yml 의 공용 display 설정 위에 기능별 lines 를 덮어쓴 설정 */
@@ -77,5 +64,4 @@ public final class CommonConfig {
         }
         return out;
     }
-
 }

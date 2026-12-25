@@ -2,16 +2,12 @@ package io.github.lumpq.darkforest.core.enhance.lore;
 
 import io.github.lumpq.darkforest.core.enhance.EnhanceConfig;
 import io.github.lumpq.darkforest.core.enhance.EnhanceEngine;
-import io.github.lumpq.darkforest.enhance.Binding;
-import io.github.lumpq.darkforest.enhance.EnhanceApi;
-import io.github.lumpq.darkforest.enhance.EnhanceEffect;
-import io.github.lumpq.darkforest.enhance.EnhanceSkill;
-import io.github.lumpq.darkforest.enhance.EnhanceStat;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.text.Var;
+import io.github.lumpq.darkforest.enhance.*;
 import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 import io.github.lumpq.darkforest.enhance.lore.LoreSection;
 import io.github.lumpq.darkforest.enhance.lore.LoreSpec;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
@@ -19,6 +15,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** 강화 정보 lore 블록(레벨 줄 + 능력치 + 특수 능력)을 만듭니다. */
+@SuppressWarnings("unused")
 public final class LoreRenderer {
 
     /** 외부 플러그인이 만드는 lore 섹션. enhance.yml 의 lore.layout 에 이름을 적으면 표시됨 */
@@ -37,13 +34,13 @@ public final class LoreRenderer {
     }
 
     // ------------------------------------------------------------ 블록 생성
-    public static List<Component> build(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item) {
+    public static List<String> build(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item) {
         EnhanceConfig.LoreCfg cfg = enhance.config().lore();
-        List<List<Component>> sections = new ArrayList<>();
+        List<List<String>> sections = new ArrayList<>();
 
         for (String name : cfg.layout()) {
             String n = name.toLowerCase(Locale.ROOT);
-            List<Component> lines;
+            List<String> lines;
             switch (n) {
                 case "level" -> lines = List.of(enhance.levelLine(level, rule.maxLevel()));
                 case "stats" -> lines = cfg.enabled() ? statLines(enhance, rule, level, item, cfg) : List.of();
@@ -56,19 +53,19 @@ public final class LoreRenderer {
             if (lines != null && !lines.isEmpty()) sections.add(lines);
         }
 
-        List<Component> out = new ArrayList<>();
+        List<String> out = new ArrayList<>();
         for (int i = 0; i < sections.size(); i++) {
-            if (i > 0 && !cfg.separator().isEmpty()) out.add(EnhanceEngine.mm(cfg.separator()));
+            if (i > 0 && !cfg.separator().isEmpty()) out.add(Mini.mm(cfg.separator()));
             out.addAll(sections.get(i));
         }
         return out;
     }
 
-    private static List<Component> statLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item, EnhanceConfig.LoreCfg cfg) {
+    private static List<String> statLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item, EnhanceConfig.LoreCfg cfg) {
         EnhanceConfig.LoreCfg.Stats sc = cfg.stats();
         if (!sc.enabled()) return List.of();
         if (sc.vanilla().enabled()) return vanillaStatLines(enhance, rule, level, item, sc);
-        List<Component> out = new ArrayList<>();
+        List<String> out = new ArrayList<>();
         for (EnhanceStat stat : orderedStats(sc.order())) {
             LoreContext ctx = context(stat, rule, level, item);
             if (ctx == null || !ctx.spec().shown()) continue;
@@ -81,9 +78,9 @@ public final class LoreRenderer {
     }
 
     /** lore.stats.mode: minecraft - 바닐라 속성 툴팁 모양 + attribute 로 표현할 수 없는 능력치는 기존 형식으로 아래에 표시 */
-    private static List<Component> vanillaStatLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item,
+    private static List<String> vanillaStatLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item,
                                                     EnhanceConfig.LoreCfg.Stats sc) {
-        List<Component> out = new ArrayList<>(VanillaRenderer.render(enhance, rule, level, item));
+        List<String> out = new ArrayList<>(VanillaRenderer.render(enhance, rule, level, item));
         for (EnhanceStat stat : orderedStats(sc.order())) {
             LoreContext ctx = context(stat, rule, level, item);
             if (ctx == null || ctx.locked() || !ctx.spec().shown()) continue;
@@ -100,10 +97,10 @@ public final class LoreRenderer {
         return out;
     }
 
-    private static List<Component> skillLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item, EnhanceConfig.LoreCfg cfg) {
+    private static List<String> skillLines(EnhanceEngine enhance, EnhanceConfig.Rule rule, int level, ItemStack item, EnhanceConfig.LoreCfg cfg) {
         EnhanceConfig.LoreCfg.Skills sc = cfg.skills();
         if (!sc.enabled()) return List.of();
-        List<Component> out = new ArrayList<>();
+        List<String> out = new ArrayList<>();
         for (EnhanceSkill skill : orderedSkills(sc.order())) {
             LoreContext ctx = context(skill, rule, level, item);
             if (ctx == null || !ctx.spec().shown()) continue;
@@ -114,9 +111,9 @@ public final class LoreRenderer {
         return out;
     }
 
-    private static Component header(String template, EnhanceConfig.Rule rule, int level) {
-        return EnhanceEngine.mm(template, Placeholder.unparsed("level", String.valueOf(level)),
-                Placeholder.unparsed("max", String.valueOf(rule.maxLevel())));
+    private static String header(String template, EnhanceConfig.Rule rule, int level) {
+        return Mini.mm(template, Var.text("level", String.valueOf(level)),
+                Var.text("max", String.valueOf(rule.maxLevel())));
     }
 
     private static LoreContext context(EnhanceEffect effect, EnhanceConfig.Rule rule, int level, ItemStack item) {
@@ -149,10 +146,10 @@ public final class LoreRenderer {
     }
 
     // ------------------------------------------------------------ 기본 줄 형식 (EnhanceEffect#loreLines 의 기본 구현)
-    public static List<Component> defaultLines(EnhanceEngine enhance, EnhanceEffect effect, LoreContext ctx) {
+    public static List<String> defaultLines(EnhanceEngine enhance, EnhanceEffect effect, LoreContext ctx) {
         EnhanceConfig.LoreCfg cfg = enhance.config().lore();
         LoreSpec spec = ctx.spec();
-        List<Component> out = new ArrayList<>();
+        List<String> out = new ArrayList<>();
 
         if (effect instanceof EnhanceSkill) {
             EnhanceConfig.LoreCfg.Skills sc = cfg.skills();
@@ -161,9 +158,9 @@ public final class LoreRenderer {
             boolean desc = ctx.locked() ? sc.lockedShowDescription() : sc.showDescription();
             if (desc) {
                 for (String d : spec.descriptionOrEmpty()) {
-                    Component dc = LoreParser.parse(enhance, d, ctx);
+                    String dc = LoreParser.parse(enhance, d, ctx);
                     String wrap = sc.descriptionLine();
-                    out.add(wrap.isBlank() ? dc : LoreParser.parse(enhance, wrap, ctx, Placeholder.component("desc", dc)));
+                    out.add(wrap.isBlank() ? dc : LoreParser.parse(enhance, wrap, ctx, Var.mini("desc", dc)));
                 }
             }
         } else {

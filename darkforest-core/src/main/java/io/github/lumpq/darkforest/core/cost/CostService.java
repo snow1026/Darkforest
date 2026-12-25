@@ -1,10 +1,8 @@
 package io.github.lumpq.darkforest.core.cost;
 
-import io.github.lumpq.darkforest.core.common.Common;
-import io.github.lumpq.darkforest.cost.*;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.JoinConfiguration;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.text.Var;
+import io.github.lumpq.darkforest.cost.CostContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,25 +60,25 @@ public final class CostService {
     }
 
     /** "강화석 3개, 경험치 5레벨" 형태의 한 줄 */
-    public static Component describe(List<CostSpec> specs) {
-        List<Component> parts = new ArrayList<>();
+    public static String describe(List<CostSpec> specs) {
+        List<String> parts = new ArrayList<>();
         for (CostSpec c : specs) {
-            parts.add(Common.mm("<name> <amount><unit>",
-                    Placeholder.parsed("name", c.name()),
-                    Placeholder.unparsed("amount", c.entry().amountText()),
-                    Placeholder.parsed("unit", c.unit())));
+            parts.add(Mini.mm("<name> <amount><unit>",
+                    Var.mini("name", c.name()),
+                    Var.text("amount", c.entry().amountText()),
+                    Var.mini("unit", c.unit())));
         }
-        return Component.join(JoinConfiguration.separator(Component.text(", ")), parts);
+        return String.join(", ", parts);
     }
 
     /** GUI lore 의 <costs> 자리에 들어갈 줄들 */
-    public static List<Component> lines(List<CostSpec> costs, CostContext ctx, CostLines cfg) {
-        List<Component> out = new ArrayList<>();
+    public static List<String> lines(List<CostSpec> costs, CostContext ctx, CostLines cfg) {
+        List<String> out = new ArrayList<>();
         if (costs.isEmpty()) {
-            if (!cfg.free().isEmpty()) out.add(Common.mm(cfg.free()));
+            if (!cfg.free().isEmpty()) out.add(Mini.mm(cfg.free()));
             return out;
         }
-        if (!cfg.header().isEmpty()) out.add(Common.mm(cfg.header()));
+        if (!cfg.header().isEmpty()) out.add(Mini.mm(cfg.header()));
         for (CostSpec c : costs) {
             boolean ok;
             String have;
@@ -91,13 +89,13 @@ public final class CostService {
                 ok = false;
                 have = "?";
             }
-            out.add(Common.mm(cfg.format(),
-                    Placeholder.parsed("name", c.name()),
-                    Placeholder.unparsed("amount", c.entry().amountText()),
-                    Placeholder.parsed("unit", c.unit()),
-                    Placeholder.unparsed("have", have),
-                    Placeholder.parsed("status", ok ? cfg.statusOk() : cfg.statusNo()),
-                    Placeholder.unparsed("type", c.entry().type())));
+            out.add(Mini.mm(cfg.format(),
+                    Var.mini("name", c.name()),
+                    Var.text("amount", c.entry().amountText()),
+                    Var.mini("unit", c.unit()),
+                    Var.text("have", have),
+                    Var.mini("status", ok ? cfg.statusOk() : cfg.statusNo()),
+                    Var.text("type", c.entry().type())));
         }
         return out;
     }

@@ -2,9 +2,9 @@ package io.github.lumpq.darkforest.core.game;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
-import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.util.GameRules;
+import io.github.lumpq.snowlib.scheduler.SnowTask;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.World;
@@ -23,7 +23,7 @@ public final class GameRuleModule implements Listener {
 
     private final JavaPlugin plugin;
     private final Map<String, Managed> rules = new LinkedHashMap<>();
-    private Scheduler.TaskHandle pingTask;
+    private SnowTask pingTask;
 
     public GameRuleModule(DarkforestImpl darkforest) {
         this.plugin = darkforest.plugin();
@@ -37,8 +37,7 @@ public final class GameRuleModule implements Listener {
 
     private void addRule(String configKey, String registryKey, String modernField, String legacyField,
                          boolean defaultValue) {
-        GameRule<Boolean> rule = DarkforestImpl.get().bridge().registries().gameRule(
-                "minecraft:" + registryKey, modernField, legacyField, Boolean.class);
+        GameRule<Boolean> rule = GameRules.find(modernField, legacyField);
         if (rule == null) {
             plugin.getLogger().warning("게임룰을 찾을 수 없습니다: " + registryKey);
             return;
@@ -47,7 +46,7 @@ public final class GameRuleModule implements Listener {
     }
 
     public void start() {
-        Bukkit.getWorlds().forEach(this::apply);
+        applyAll();
         startPing();
     }
 
@@ -62,11 +61,16 @@ public final class GameRuleModule implements Listener {
         if (pingTask == null) return;
         pingTask.cancel();
         pingTask = null;
-        for (Player player : Bukkit.getOnlinePlayers()) TextUtil.playerListFooter(player, Component.empty());
+        for (Player player : Bukkit.getOnlinePlayers()) DarkforestImpl.get().platform().listFooter(player, "");
     }
 
     private boolean disabled() {
         return !plugin.getConfig().getBoolean("gamerules.enabled", true);
+    }
+
+    /** Folia는 전역 region에서만 게임룰을 바꿀 수 있음 */
+    private void applyAll() {
+        Scheduler.runGlobal(plugin, () -> Bukkit.getWorlds().forEach(this::apply));
     }
 
     private void apply(World world) {
@@ -81,7 +85,7 @@ public final class GameRuleModule implements Listener {
 
     @EventHandler
     public void onWorldLoad(WorldLoadEvent event) {
-        apply(event.getWorld());
+        Scheduler.runGlobal(plugin, () -> apply(event.getWorld()));
     }
 
     private void startPing() {
@@ -89,7 +93,7 @@ public final class GameRuleModule implements Listener {
         String format = plugin.getConfig().getString("gamerules.ping-display.format", "<gray>핑: <green>{ping}ms</green></gray>");
         pingTask = Scheduler.runGlobalTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
-                Scheduler.runEntity(plugin, player, () -> TextUtil.playerListFooter(player, MiniMessage.miniMessage().deserialize(format.replace("{ping}", String.valueOf(TextUtil.ping(player))))));
+                Scheduler.runEntity(plugin, player, () -> DarkforestImpl.get().platform().listFooter(player, Mini.mm(format.replace("{ping}", String.valueOf(player.getPing())))));
             }
         }, 20L, 40L);
     }

@@ -1,14 +1,18 @@
 package io.github.lumpq.darkforest.core.avatar;
 
-import com.destroystokyo.paper.profile.PlayerProfile;
+import io.github.lumpq.darkforest.avatar.Avatar;
+import io.github.lumpq.darkforest.avatar.event.AvatarDeathEvent;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.auth.AuthService;
 import io.github.lumpq.darkforest.core.auth.AuthUser;
+import io.github.lumpq.darkforest.core.platform.Skin;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.util.GameRules;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.util.TextUtil;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.scheduler.SnowTask;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -17,18 +21,12 @@ import org.bukkit.entity.*;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.profile.PlayerTextures;
 
-import java.net.URI;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
 /**
- * 아바타의 생성·복구·저장을 담당합니다. 모든 메서드는 메인 스레드에서 호출합니다(isBroken 제외).
+ * 아바타의 생성·복구·저장을 담당합니다. 엔티티를 다루는 작업은 그 엔티티를 소유한 스레드에서 실행합니다.
  * <p>
  * 안정성 원칙
  *  - 저장 파일이 원본입니다. 엔티티는 persistent=false 라서 월드에 남지 않고(중복 방지),
@@ -37,9 +35,9 @@ import java.util.concurrent.TimeUnit;
  */
 public final class AvatarManager {
     private static final class Live {
-        Mannequin body;
+        volatile Mannequin body;
         final List<Entity> hitboxes = new java.util.concurrent.CopyOnWriteArrayList<>();
-        AvatarMenu menu;
+        volatile AvatarMenu menu;
         World ticketWorld;
         int chunkX, chunkZ;
     }
@@ -50,10 +48,10 @@ public final class AvatarManager {
     private final NamespacedKey ownerKey;
     private final Map<UUID, AvatarData> records = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Live> live = new java.util.concurrent.ConcurrentHashMap<>();
-    private final Map<UUID, CompletableFuture<PlayerProfile>> skinProfiles = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, CompletableFuture<Skin>> skinProfiles = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Long> skinRetryAfter = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Integer> skinFailures = new java.util.concurrent.ConcurrentHashMap<>();
-    private final Map<UUID, Scheduler.TaskHandle> saveTasks = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, SnowTask> saveTasks = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Long> saveVersions = new java.util.concurrent.ConcurrentHashMap<>();
     private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "Darkforest-AvatarStore");
@@ -63,10 +61,12 @@ public final class AvatarManager {
     private final Set<UUID> pendingKill = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Set<UUID> pendingSync = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Set<UUID> spawnWarned = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** 주인이 접속하는 중이라 GUI를 열 수 없는 아바타: 해제 시각 */
+    private final Map<UUID, Long> joining = new java.util.concurrent.ConcurrentHashMap<>();
     /** 퇴장 시 다른 처리가 체력 보정을 없애기 전에 기록: {health, maxHealth} */
     private final Map<UUID, double[]> quitHealth = new java.util.concurrent.ConcurrentHashMap<>();
     private AvatarSettings settings;
-    private Scheduler.TaskHandle task;
+    private SnowTask task;
 
     public AvatarManager(DarkforestImpl darkforest, AuthService auth) {
         this.plugin = darkforest.plugin();
@@ -106,14 +106,16 @@ public final class AvatarManager {
 
     public void shutdown() {
         stopTask();
-        for (Scheduler.TaskHandle pending : saveTasks.values()) pending.cancel();
+        for (SnowTask pending : saveTasks.values()) pending.cancel();
         saveTasks.clear();
         saveVersions.clear();
         saveExecutor.shutdown();
         boolean interrupted = false;
         while (!saveExecutor.isTerminated()) {
             try {
-                saveExecutor.awaitTermination(1, TimeUnit.SECONDS);
+                if (!saveExecutor.awaitTermination(1, TimeUnit.SECONDS)) {
+                    saveExecutor.shutdownNow();
+                }
             } catch (InterruptedException e) {
                 interrupted = true;
             }
@@ -283,8 +285,35 @@ public final class AvatarManager {
     }
 
     // ------------------------------------------------------------ 접속
+    /**
+     * 주인이 접속하기 직전에 열려 있는 GUI를 닫습니다. 비동기 로그인 스레드에서 호출합니다.
+     *
+     * <p>Folia에서는 주인과 구경꾼의 region이 달라, 접속할 때 닫으면 그 순간의 클릭과 겹쳐 아이템이 복사될 수 있습니다.
+     */
+    void prepareJoin(UUID owner) {
+        Live entry = live.get(owner);
+        if (entry == null) return;
+        joining.put(owner, System.currentTimeMillis() + 30_000L);
+        AvatarMenu menu = entry.menu;
+        Player viewer = menu == null ? null : Bukkit.getPlayer(menu.viewer);
+        if (viewer == null) return;
+        CompletableFuture<Void> closed = new CompletableFuture<>();
+        Scheduler.runEntity(plugin, viewer, () -> {
+            closeMenu(owner);
+            closed.complete(null);
+        }, () -> closed.complete(null));
+        try {
+            closed.get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            plugin.getLogger().warning("아바타 GUI를 제때 닫지 못했습니다 (" + owner + ")");
+        }
+    }
+
     void restore(Player player) {
         UUID owner = player.getUniqueId();
+        joining.remove(owner);
         AvatarData data = records.get(owner);
         closeMenu(owner);
         despawn(owner);
@@ -298,7 +327,7 @@ public final class AvatarManager {
 
         World world = Bukkit.getWorld(data.world);
         if (settings.teleportToAvatar() && world != null && data.y >= world.getMinHeight()) {
-            TextUtil.teleport(player, new Location(world, data.x, data.y, data.z, data.yaw, 0));
+            Scheduler.teleport(plugin, player, new Location(world, data.x, data.y, data.z, data.yaw, 0));
         }
 
         if (data.dead && settings.killOnJoin()) {
@@ -323,8 +352,7 @@ public final class AvatarManager {
     }
 
     private static boolean keepInventoryRule(World world) {
-        GameRule<Boolean> keepInventory = DarkforestImpl.get().bridge().registries().gameRule(
-                "minecraft:keep_inventory", "KEEP_INVENTORY", "KEEP_INVENTORY", Boolean.class);
+        GameRule<Boolean> keepInventory = GameRules.find("KEEP_INVENTORY");
         return keepInventory != null && Boolean.TRUE.equals(world.getGameRuleValue(keepInventory));
     }
 
@@ -351,7 +379,7 @@ public final class AvatarManager {
         skinProfiles.remove(owner);
         skinRetryAfter.remove(owner);
         skinFailures.remove(owner);
-        Scheduler.TaskHandle pending = saveTasks.remove(owner);
+        SnowTask pending = saveTasks.remove(owner);
         if (pending != null) pending.cancel();
         saveVersions.merge(owner, 1L, Long::sum);
         waitForQueuedSaves(() -> store.delete(owner), owner);
@@ -360,7 +388,7 @@ public final class AvatarManager {
 
     private boolean saveDurably(AvatarData data) {
         UUID owner = data.owner();
-        Scheduler.TaskHandle pending = saveTasks.remove(owner);
+        SnowTask pending = saveTasks.remove(owner);
         if (pending != null) pending.cancel();
         saveVersions.merge(owner, 1L, Long::sum);
         waitForQueuedSaves(() -> {}, owner);
@@ -432,8 +460,8 @@ public final class AvatarManager {
             };
             if (entry != null && entry.body != null) {
                 Scheduler.runEntity(plugin, entry.body, update,
-                        () -> Scheduler.runGlobal(plugin, update));
-            } else Scheduler.runGlobal(plugin, update);
+                        () -> Scheduler.runAt(plugin, new Location(world, data.x, data.y, data.z), update));
+            } else Scheduler.runAt(plugin, new Location(world, data.x, data.y, data.z), update);
         }
     }
 
@@ -477,25 +505,25 @@ public final class AvatarManager {
         // 청크와 엔티티가 모두 준비된 뒤에 생성
         if (!world.isChunkLoaded(cx, cz) || !world.getChunkAt(cx, cz).isEntitiesLoaded()) return;
 
-        CompletableFuture<PlayerProfile> profileFuture = skinProfile(data);
+        CompletableFuture<Skin> profileFuture = skinProfile(data);
         if (!profileFuture.isDone()) return;
-        PlayerProfile profile;
+        Skin skin;
         try {
-            profile = profileFuture.join();
+            skin = profileFuture.join();
         } catch (RuntimeException e) {
             if (spawnWarned.add(owner)) {
                 plugin.getLogger().warning("아바타 스킨 프로필을 가져오지 못했습니다 (" + data.name + "): " + e.getMessage());
             }
             return;
         }
-        if (!hasSkin(profile)) {
+        if (skin == null) {
             if (spawnWarned.add(owner)) {
                 plugin.getLogger().warning("아바타 스킨을 확인할 수 없어 마네킹을 생성하지 못했습니다: " + data.name);
             }
             return;
         }
 
-        Mannequin body = world.spawn(loc, Mannequin.class, mannequin -> configure(mannequin, data, profile));
+        Mannequin body = world.spawn(loc, Mannequin.class, mannequin -> configure(mannequin, data, skin));
         if (!body.isValid()) {
             if (spawnWarned.add(owner)) {
                 plugin.getLogger().warning("아바타 생성이 막혔습니다 (보호 플러그인 확인): " + data.name);
@@ -511,7 +539,7 @@ public final class AvatarManager {
         UUID owner = data.owner();
         if (saveTasks.containsKey(owner)) return;
         long version = saveVersions.merge(owner, 1L, Long::sum);
-        Scheduler.TaskHandle task = Scheduler.runGlobalLater(plugin, () -> {
+        SnowTask task = Scheduler.runGlobalLater(plugin, () -> {
             if (!Objects.equals(saveVersions.get(owner), version)) return;
             saveTasks.remove(owner);
             if (saveExecutor.isShutdown()) return;
@@ -525,42 +553,29 @@ public final class AvatarManager {
         saveTasks.put(owner, task);
     }
 
-    private void captureSkin(Player player, AvatarData data) {
-        PlayerTextures textures = player.getPlayerProfile().getTextures();
-        if (textures.getSkin() == null) return;
-        data.skinUrl = textures.getSkin().toExternalForm();
-        data.skinModel = textures.getSkinModel().name();
-        data.capeUrl = textures.getCape() == null ? null : textures.getCape().toExternalForm();
+    private static void captureSkin(Player player, AvatarData data) {
+        Skin skin = DarkforestImpl.get().platform().skinOf(player);
+        if (skin == null) return;
+        data.skinUrl = skin.url();
+        data.skinModel = skin.model();
+        data.capeUrl = skin.cape();
     }
 
-    private CompletableFuture<PlayerProfile> skinProfile(AvatarData data) {
+    private CompletableFuture<Skin> skinProfile(AvatarData data) {
         UUID owner = data.owner();
-        CompletableFuture<PlayerProfile> cached = skinProfiles.get(owner);
+        CompletableFuture<Skin> cached = skinProfiles.get(owner);
         if (cached != null) return cached;
         if (skinRetryAfter.getOrDefault(owner, 0L) > System.currentTimeMillis()) {
             return CompletableFuture.completedFuture(null);
         }
 
-        CompletableFuture<PlayerProfile> created;
-        PlayerProfile stored = savedSkinProfile(data);
-        if (stored != null) {
-            created = CompletableFuture.completedFuture(stored);
-        } else {
-            PlayerProfile profile = Bukkit.getOfflinePlayer(owner).getPlayerProfile();
-            if (hasSkin(profile)) {
-                created = CompletableFuture.completedFuture(profile);
-            } else {
-                created = profile.update().thenCompose(updated -> {
-                    if (hasSkin(updated)) return CompletableFuture.completedFuture(updated);
-                    String name = data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName;
-                    return Bukkit.createProfile(name).update();
-                }).thenApply(updated -> hasSkin(updated) ? updated : null);
-            }
-        }
-        CompletableFuture<PlayerProfile> raced = skinProfiles.putIfAbsent(owner, created);
+        CompletableFuture<Skin> created = data.skinUrl != null && !data.skinUrl.isBlank()
+                ? CompletableFuture.completedFuture(new Skin(data.skinUrl, data.skinModel, data.capeUrl))
+                : DarkforestImpl.get().platform().findSkin(owner, profileName(data));
+        CompletableFuture<Skin> raced = skinProfiles.putIfAbsent(owner, created);
         if (raced != null) return raced;
-        created.whenComplete((profile, error) -> {
-            if (error != null || !hasSkin(profile)) {
+        created.whenComplete((skin, error) -> {
+            if (error != null || skin == null) {
                 skinProfiles.remove(owner, created);
                 int failures = skinFailures.merge(owner, 1, Integer::sum);
                 long delayMillis = Math.min(300_000L, 15_000L << Math.min(4, failures - 1));
@@ -576,39 +591,17 @@ public final class AvatarManager {
         return created;
     }
 
-    private static PlayerProfile savedSkinProfile(AvatarData data) {
-        if (data.skinUrl == null || data.skinUrl.isBlank()) return null;
-        try {
-            PlayerProfile profile = Bukkit.createProfile(data.owner(), data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName);
-            PlayerTextures textures = profile.getTextures();
-            PlayerTextures.SkinModel model;
-            try {
-                model = PlayerTextures.SkinModel.valueOf(data.skinModel);
-            } catch (IllegalArgumentException | NullPointerException ignored) {
-                model = PlayerTextures.SkinModel.CLASSIC;
-            }
-            textures.setSkin(URI.create(data.skinUrl).toURL(), model);
-            if (data.capeUrl != null && !data.capeUrl.isBlank()) {
-                textures.setCape(URI.create(data.capeUrl).toURL());
-            }
-            profile.setTextures(textures);
-            return profile;
-        } catch (Exception ignored) {
-            return null;
-        }
+    private static String profileName(AvatarData data) {
+        return data.profileName == null || data.profileName.isBlank() ? data.name : data.profileName;
     }
 
-    private static boolean hasSkin(PlayerProfile profile) {
-        return profile != null && profile.getTextures().getSkin() != null;
-    }
-
-    private void configure(Mannequin body, AvatarData data, PlayerProfile profile) {
+    private void configure(Mannequin body, AvatarData data, Skin skin) {
         mark(body, data.owner());
-        DarkforestImpl.get().bridge().avatars().setProfile(body, profile);
-        DarkforestImpl.get().bridge().avatars().setPose(body, settings.pose().name());
+        DarkforestImpl.get().platform().skin(body, data.owner(), profileName(data), skin);
+        body.setPose(settings.pose());
         body.setImmovable(settings.immovable());
         body.setMainHand(data.leftHanded ? MainHand.LEFT : MainHand.RIGHT);
-        TextUtil.customName(body, Component.text(data.name));
+        DarkforestImpl.get().platform().entityName(body, Mini.escape(data.name));
         body.setCustomNameVisible(settings.showName());
         body.setGravity(settings.gravity());
         body.setRotation(data.yaw, 0);
@@ -704,7 +697,7 @@ public final class AvatarManager {
         if (skipsHitbox()) return;
         for (Location loc : hitboxLocations(data)) {
             World world = loc.getWorld();
-            Scheduler.runGlobal(plugin, () -> {
+            Scheduler.runAt(plugin, loc, () -> {
                 if (live.get(data.owner()) != entry) return;   // 그사이 사라진 아바타
                 if (!Objects.requireNonNull(world).isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
                 Entity box;
@@ -745,7 +738,7 @@ public final class AvatarManager {
             Location target = targets.get(i);
             Scheduler.runEntity(plugin, hitbox, () -> {
                 if (hitbox.isValid() && hitbox.getLocation().distanceSquared(target) > 0.01) {
-                    TextUtil.teleport(hitbox, target);
+                    Scheduler.teleport(plugin, hitbox, target);
                 }
             });
         }
@@ -766,13 +759,25 @@ public final class AvatarManager {
         return entity.equals(entry.body) || entry.hitboxes.contains(entity) ? owner : null;
     }
 
+    List<Avatar> views() { return records.values().stream().map(AvatarManager::view).toList(); }
+
+    Avatar view(UUID owner) {
+        AvatarData data = records.get(owner);
+        return data == null ? null : view(data);
+    }
+
+    private static Avatar view(AvatarData data) {
+        return new Avatar(data.owner(), data.name, new Location(Bukkit.getWorld(data.world), data.x, data.y, data.z, data.yaw, 0),
+                data.health, data.maxHealth, data.dead);
+    }
+
     Mannequin body(UUID owner) {
         Live entry = live.get(owner);
         return entry == null || entry.body == null || !entry.body.isValid() ? null : entry.body;
     }
 
     // ------------------------------------------------------------ 사망 / 토템
-    void onBodyDeath(UUID owner, Location loc) {
+    void onBodyDeath(UUID owner, Location loc, Player killer) {
         AvatarData data = records.get(owner);
         if (data == null || data.dead) return;
         closeMenu(owner);
@@ -801,9 +806,11 @@ public final class AvatarManager {
         }
         drops.forEach(item -> Objects.requireNonNull(loc.getWorld()).dropItemNaturally(loc, item));
 
+        Bukkit.getPluginManager().callEvent(new AvatarDeathEvent(view(data), killer));
+
         if (settings.deathBroadcast() != null && !settings.deathBroadcast().isEmpty()) {
-            TextUtil.broadcast(plugin, MiniMessage.miniMessage().deserialize(
-                    settings.deathBroadcast().replace("{name}", data.name)));
+            TextUtil.broadcast(plugin, Mini.mm(
+                    settings.deathBroadcast().replace("{name}", Mini.escape(data.name))));
         }
         Live entry = live.remove(owner);
         if (entry != null) {
@@ -838,9 +845,10 @@ public final class AvatarManager {
         if (!settings.gui() || data == null || entry == null || data.dead || data.displayOnly
                 || viewer.getUniqueId().equals(owner)) return;
         if (viewer.getOpenInventory().getTopInventory().getHolder() instanceof AvatarMenu) return;
+        if (joining.getOrDefault(owner, 0L) > System.currentTimeMillis()) return;
         synchronized (entry) {
             if (entry.menu != null && !entry.menu.viewer.equals(viewer.getUniqueId())) {
-                TextUtil.actionBar(viewer, Component.text("다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
+                TextUtil.actionBar(viewer, Mini.escape("다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
                 return;
             }
             if (entry.menu == null) entry.menu = new AvatarMenu(data, settings, viewer.getUniqueId());
@@ -907,17 +915,14 @@ public final class AvatarManager {
         });
     }
 
-    @SuppressWarnings("unused")
-    void saveViewer(Player viewer) {
-        if (!plugin.isEnabled()) return;
-        Scheduler.runEntity(plugin, viewer, () -> { if (viewer.isOnline()) viewer.saveData(); });
-    }
-
     private void closeFarViewers(Live entry) {
-        if (entry.menu == null || settings.maxDistance() <= 0) return;
-        Location at = entry.body.getLocation().clone();
-        double limit = settings.maxDistance() * settings.maxDistance();
+        double reach = settings.maxDistance();
+        // Folia: 멀어지면 다른 region이 되어 클릭과 저장이 겹칠 수 있으므로 제한이 없어도 가까이 있어야 함
+        if (Snow.get().platform().isFolia() && (reach <= 0 || reach > 32)) reach = 32;
         AvatarMenu menu = entry.menu;
+        if (menu == null || reach <= 0) return;
+        Location at = entry.body.getLocation().clone();
+        double limit = reach * reach;
         Player viewer = Bukkit.getPlayer(menu.viewer);
         if (viewer != null) Scheduler.runEntity(plugin, viewer, () -> {
             if (viewer.getOpenInventory().getTopInventory().getHolder() == menu

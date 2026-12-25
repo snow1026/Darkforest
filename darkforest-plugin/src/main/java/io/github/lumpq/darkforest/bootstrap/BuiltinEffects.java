@@ -1,11 +1,7 @@
 package io.github.lumpq.darkforest.bootstrap;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
-import io.github.lumpq.darkforest.core.cost.ExpCostType;
-import io.github.lumpq.darkforest.core.cost.FoodCostType;
-import io.github.lumpq.darkforest.core.cost.HealthCostType;
-import io.github.lumpq.darkforest.core.cost.ItemCostType;
-import io.github.lumpq.darkforest.core.cost.MoneyCostType;
+import io.github.lumpq.darkforest.core.cost.*;
 import io.github.lumpq.darkforest.core.enhance.skill.*;
 import io.github.lumpq.darkforest.core.enhance.stat.AttributeStat;
 import io.github.lumpq.darkforest.core.enhance.stat.DamageStat;

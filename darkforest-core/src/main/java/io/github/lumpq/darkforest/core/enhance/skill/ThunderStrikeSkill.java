@@ -14,6 +14,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.plugin.Plugin;
 
+import java.util.Objects;
+
 /** 번개 일격: 투사체가 적중한 곳에 번개 연출(불/피해 없음) + 적중한 생명체에게 추가 피해 */
 public final class ThunderStrikeSkill extends BaseSkill implements Listener {
     private record Settings(double damage, boolean includeExtra) {}
@@ -38,7 +40,7 @@ public final class ThunderStrikeSkill extends BaseSkill implements Listener {
         if (e.getHitEntity() != null) loc = e.getHitEntity().getLocation();
         else if (e.getHitBlock() != null) loc = e.getHitBlock().getLocation().add(0.5, 1, 0.5);
         else loc = proj.getLocation();
-        loc.getWorld().strikeLightningEffect(loc);
+        Objects.requireNonNull(loc.getWorld()).strikeLightningEffect(loc);
 
         if (e.getHitEntity() instanceof LivingEntity target && s.damage() > 0) {
             Entity shooter = proj.getShooter() instanceof Entity en ? en : null;

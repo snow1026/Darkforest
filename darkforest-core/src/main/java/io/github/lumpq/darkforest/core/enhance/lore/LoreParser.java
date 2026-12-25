@@ -3,15 +3,11 @@ package io.github.lumpq.darkforest.core.enhance.lore;
 import io.github.lumpq.darkforest.core.common.math.Expr;
 import io.github.lumpq.darkforest.core.enhance.EnhanceConfig;
 import io.github.lumpq.darkforest.core.enhance.EnhanceEngine;
+import io.github.lumpq.darkforest.core.text.Mini;
+import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.enhance.EnhanceSkill;
 import io.github.lumpq.darkforest.enhance.lore.LoreContext;
 import io.github.lumpq.darkforest.enhance.lore.LoreSpec;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.minimessage.tag.Tag;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.plugin.Plugin;
 
 import java.math.BigDecimal;
@@ -28,9 +24,12 @@ import java.util.regex.Pattern;
  *  <math:'식':자리수>  식 변수: value raw level max req + 설정값(하이픈 -> 밑줄)   예) <math:'duration_ticks/20':1>
  *  <namecolor>...</namecolor> / <valuecolor>...</valuecolor>  효과 설정(lore.color / lore.value-color)의 색을 적용
  */
-@SuppressWarnings("PatternValidation")
+@SuppressWarnings("unused")
 public final class LoreParser {
     private static final Pattern TAG_NAME = Pattern.compile("[a-z0-9_-]+");
+    private static final Pattern HEX = Pattern.compile("#[0-9a-f]{6}");
+    private static final Set<String> COLORS = Set.of("black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray",
+            "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white");
     private static final Set<String> BUILTIN = Set.of("name", "unit", "level", "max", "req", "group", "id", "value", "math", "desc", "namecolor", "valuecolor");
 
     private record Custom(Plugin owner, Function<LoreContext, String> fn) {}
@@ -53,11 +52,11 @@ public final class LoreParser {
     }
 
     /** extra 치환자가 가장 우선 */
-    public static Component parse(EnhanceEngine enhance, String template, LoreContext ctx, TagResolver... extra) {
-        return EnhanceEngine.mm(template, resolver(enhance, ctx, extra));
+    public static String parse(EnhanceEngine enhance, String template, LoreContext ctx, Var... extra) {
+        return Mini.mm(colored(template, "namecolor", nameColor(enhance, ctx), "valuecolor", valueColor(enhance, ctx)), resolver(enhance, ctx, extra));
     }
 
-    public static TagResolver resolver(EnhanceEngine enhance, LoreContext ctx, TagResolver... extra) {
+    public static Var resolver(EnhanceEngine enhance, LoreContext ctx, Var... extra) {
         LoreSpec spec = ctx.spec();
         int dec = spec.decimalsOrDefault();
         double value = ctx.value();
@@ -69,23 +68,20 @@ public final class LoreParser {
         vars.put("max", (double) ctx.max());
         vars.put("req", (double) ctx.required());
 
-        List<TagResolver> list = new ArrayList<>(Arrays.asList(extra));
-        list.add(Placeholder.parsed("name", spec.name() != null ? spec.name() : ctx.effect().id()));
-        list.add(Placeholder.parsed("unit", spec.unitOrEmpty()));
-        list.add(Placeholder.unparsed("level", String.valueOf(ctx.level())));
-        list.add(Placeholder.unparsed("max", String.valueOf(ctx.max())));
-        list.add(Placeholder.unparsed("req", String.valueOf(ctx.required())));
-        list.add(Placeholder.unparsed("group", ctx.rule().name()));
-        list.add(Placeholder.unparsed("id", ctx.effect().id()));
+        List<Var> list = new ArrayList<>(Arrays.asList(extra));
+        list.add(Var.mini("name", spec.name() != null ? spec.name() : ctx.effect().id()));
+        list.add(Var.mini("unit", spec.unitOrEmpty()));
+        list.add(Var.text("level", String.valueOf(ctx.level())));
+        list.add(Var.text("max", String.valueOf(ctx.max())));
+        list.add(Var.text("req", String.valueOf(ctx.required())));
+        list.add(Var.text("group", ctx.rule().name()));
+        list.add(Var.text("id", ctx.effect().id()));
         list.add(valueTag(value, dec));
         list.add(mathTag(vars, dec));
-        list.add(colorTag("namecolor", nameColor(enhance, ctx)));
-        list.add(colorTag("valuecolor", valueColor(enhance, ctx)));
-
         for (Map.Entry<String, Custom> en : CUSTOM.entrySet()) {
             try {
                 String v = en.getValue().fn().apply(ctx);
-                if (v != null) list.add(Placeholder.parsed(en.getKey(), v));
+                if (v != null) list.add(Var.mini(en.getKey(), v));
             } catch (RuntimeException ignored) { }
         }
 
@@ -101,44 +97,46 @@ public final class LoreParser {
             } else {
                 text = String.valueOf(v);
             }
-            list.add(Placeholder.unparsed(key, text));
-            if (key.indexOf('-') >= 0) list.add(Placeholder.unparsed(key.replace('-', '_'), text));
+            list.add(Var.text(key, text));
+            if (key.indexOf('-') >= 0) list.add(Var.text(key.replace('-', '_'), text));
         }
-        return TagResolver.resolver(list);
-    }
-
-    private static TagResolver colorTag(String name, TextColor color) {
-        return TagResolver.resolver(name, (args, context) -> Tag.styling(color));
+        return Var.all(list);
     }
 
     /** 이름 색: 효과 lore.color > enhance.yml (특수 능력 lore.skills.color / 능력치 lore.stats.name-color) */
-    private static TextColor nameColor(EnhanceEngine enhance, LoreContext ctx) {
+    private static String nameColor(EnhanceEngine enhance, LoreContext ctx) {
         EnhanceConfig.LoreCfg cfg = enhance.config().lore();
         String def = ctx.effect() instanceof EnhanceSkill ? cfg.skills().color() : cfg.stats().nameColor();
-        return color(ctx.spec().color(), color(def, NamedTextColor.WHITE));
+        return color(ctx.spec().color(), color(def, "white"));
     }
 
     /** 수치 색: 효과 lore.value-color > enhance.yml lore.stats.value-color */
-    private static TextColor valueColor(EnhanceEngine enhance, LoreContext ctx) {
+    private static String valueColor(EnhanceEngine enhance, LoreContext ctx) {
         EnhanceConfig.LoreCfg cfg = enhance.config().lore();
-        return color(ctx.spec().valueColor(), color(cfg.stats().valueColor(), NamedTextColor.WHITE));
+        return color(ctx.spec().valueColor(), color(cfg.stats().valueColor(), "white"));
+    }
+
+    /** 여닫는 색 태그(<namecolor>...</namecolor>)를 MiniMessage 색 태그로 바꿈 */
+    private static String colored(String template, String... tags) {
+        for (int i = 0; i < tags.length; i += 2) {
+            template = template.replace("<" + tags[i] + ">", "<color:" + tags[i + 1] + ">").replace("</" + tags[i] + ">", "</color>");
+        }
+        return template;
     }
 
     /** "light_purple", "#FF55FF" 같은 색 이름 해석. 잘못되면 def */
-    public static TextColor color(String s, TextColor def) {
+    public static String color(String s, String def) {
         if (s == null || s.isBlank()) return def;
         String t = s.trim().toLowerCase(Locale.ROOT);
-        TextColor c = t.startsWith("#") ? TextColor.fromHexString(t) : NamedTextColor.NAMES.value(t);
-        return c != null ? c : def;
+        return HEX.matcher(t).matches() || COLORS.contains(t) ? t : def;
     }
 
-    private static TagResolver valueTag(double value, int defaultDecimals) {
-        return TagResolver.resolver("value", (args, context) -> {
+    private static Var valueTag(double value, int defaultDecimals) {
+        return Var.tag("value", args -> {
             int d = defaultDecimals;
             boolean sign = false;
             boolean pad = false;
-            while (args.hasNext()) {
-                String a = args.pop().value();
+            for (String a : args) {
                 switch (a) {
                     case "sign" -> sign = true;
                     case "pad" -> pad = true;
@@ -150,22 +148,22 @@ public final class LoreParser {
                     }
                 }
             }
-            return Tag.inserting(Component.text(number(value, d, sign, pad)));
+            return number(value, d, sign, pad);
         });
     }
 
-    private static TagResolver mathTag(Map<String, Double> vars, int defaultDecimals) {
-        return TagResolver.resolver("math", (args, context) -> {
-            String expr = args.popOr("math 태그에는 식이 필요합니다.").value();
+    private static Var mathTag(Map<String, Double> vars, int defaultDecimals) {
+        return Var.tag("math", args -> {
+            if (args.isEmpty()) return "?";
+            String expr = args.getFirst();
             int d = defaultDecimals;
-            if (args.hasNext()) {
+            if (args.size() > 1) {
                 try {
-                    d = Integer.parseInt(args.pop().value());
+                    d = Integer.parseInt(args.get(1));
                 } catch (NumberFormatException ignored) { }
             }
             double r = Expr.eval(expr, vars);
-            String text = Double.isNaN(r) || Double.isInfinite(r) ? "?" : number(r, d, false, false);
-            return Tag.inserting(Component.text(text));
+            return number(r, d, false, false);
         });
     }
 

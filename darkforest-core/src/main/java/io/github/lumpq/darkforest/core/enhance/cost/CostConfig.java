@@ -1,12 +1,12 @@
 package io.github.lumpq.darkforest.core.enhance.cost;
 
-import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.Common;
 import io.github.lumpq.darkforest.core.common.CommonConfig;
 import io.github.lumpq.darkforest.core.cost.*;
 import io.github.lumpq.darkforest.core.enhance.EnhanceConfig;
-import io.github.lumpq.darkforest.core.pack.Pack;
-import io.github.lumpq.darkforest.cost.*;
+import io.github.lumpq.darkforest.core.text.Names;
+import io.github.lumpq.darkforest.cost.CostItems;
+import io.github.lumpq.darkforest.cost.CostRegistry;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 
@@ -88,10 +88,10 @@ public final class CostConfig {
 
     // ------------------------------------------------------------ load
     public static CostConfig load(Logger log, ConfigurationSection yaml, ConfigurationSection itemYaml,
-                                  boolean warn, Pack pack, CommonConfig commonConfig, Common common, CostRegistry registry) {
+                                  boolean warn, CommonConfig commonConfig, Common common, CostRegistry registry, boolean textured) {
         ConfigurationSection enhance = sec(yaml, "enhance");
         boolean enabled = enhance.getBoolean("enabled", true);
-        CustomItems items = CustomItems.load(log, itemYaml.getConfigurationSection("custom"), pack, common);
+        CustomItems items = CustomItems.load(log, itemYaml.getConfigurationSection("custom"), common, textured);
 
         Map<String, Double> refund = new HashMap<>();
         ConfigurationSection rs = sec(enhance, "refund");
@@ -140,8 +140,7 @@ public final class CostConfig {
                 int[] r = e.contains("levels") ? CostParser.range(e.getString("levels", "")) : new int[]{1, Integer.MAX_VALUE};
                 if (r == null) throw new IllegalArgumentException("levels 형식이 올바르지 않습니다: " + e.getString("levels"));
                 String name = e.getString("name", def.name() != null ? def.name()
-                        : "<lang:item." + DarkforestImpl.get().bridge().registries().materialKey(def.material())
-                        .toString().replace(':', '.') + ">");
+                        : Names.material(def.material()));
                 out.add(new Protection(id, def, Math.max(1, e.getInt("amount", 1)), protects, r[0], r[1],
                         new HashSet<>(e.getStringList("groups")), name));
             } catch (RuntimeException ex) {

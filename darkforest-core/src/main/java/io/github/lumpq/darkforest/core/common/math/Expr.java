@@ -187,8 +187,8 @@ public final class Expr {
         if (pos < s.length() && (Character.isDigit(s.charAt(pos)) || s.charAt(pos) == '.')) {
             while (pos < s.length() && Character.isDigit(s.charAt(pos))) pos++;
             if (pos < s.length() && s.charAt(pos) == '.') {
-                pos++;
-                while (pos < s.length() && Character.isDigit(s.charAt(pos))) pos++;
+                do pos++;
+                while (pos < s.length() && Character.isDigit(s.charAt(pos)));
             }
             if (pos < s.length() && (s.charAt(pos) == 'e' || s.charAt(pos) == 'E')) {
                 int exponentPosition = pos++;

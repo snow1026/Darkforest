@@ -18,10 +18,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 흡혈: 이 능력이 붙은 무기로 적중시키면 체력을 회복 (고정량 + 가한 피해의 %).
@@ -32,7 +32,7 @@ public final class LifeStealSkill extends BaseSkill implements Listener {
 
     private record Settings(double flat, double percent, double maxPerHit, int cooldown, Victim victim, boolean requireOther, String sound) {}
 
-    private final Map<UUID, Integer> lastHeal = new HashMap<>();
+    private final Map<UUID, Integer> lastHeal = new ConcurrentHashMap<>();
 
     public LifeStealSkill(Plugin plugin) { super(plugin, "life-steal"); }
 

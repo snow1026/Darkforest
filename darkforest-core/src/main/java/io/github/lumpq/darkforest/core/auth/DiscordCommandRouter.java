@@ -118,7 +118,7 @@ public final class DiscordCommandRouter {
     }
 
     private FamilyService.Result executeFamilyMessage(String action, String[] args) {
-        FamilyService families = darkforest.families();
+        FamilyService families = darkforest.familyService();
         if (families == null) return new FamilyService.Result(false, "가문 서비스를 사용할 수 없습니다.");
         return switch (action) {
             case "create" -> {
@@ -143,7 +143,7 @@ public final class DiscordCommandRouter {
     private FamilyService.Result executeFamily(String action, String familyName, String leaderName,
                                                String memberName, String prefix, String description, long count,
                                                String setting, String value) {
-        FamilyService families = darkforest.families();
+        FamilyService families = darkforest.familyService();
         if (families == null) return new FamilyService.Result(false, "가문 서비스를 사용할 수 없습니다.");
         return switch (action) {
             case "create" -> families.create(familyName, leaderName);

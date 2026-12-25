@@ -7,8 +7,6 @@ import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.jspecify.annotations.NonNull;
 
-import java.util.Locale;
-
 /** Dispatches JDA events to the Discord feature services. */
 final class DiscordEventListener extends ListenerAdapter {
     private final AuthSettings settings;

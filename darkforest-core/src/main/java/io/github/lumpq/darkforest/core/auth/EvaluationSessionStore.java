@@ -184,6 +184,7 @@ final class EvaluationSessionStore {
         }
     }
 
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     private static boolean isUuid(String value) {
         if (value == null) return false;
         try {

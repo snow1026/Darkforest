@@ -1,0 +1,54 @@
+package io.github.lumpq.darkforest.family;
+
+import org.bukkit.OfflinePlayer;
+
+import java.util.Collection;
+import java.util.Optional;
+
+/**
+ * 가문을 조회하는 서비스입니다. 가문은 인증 시스템의 사용자와 연결되므로 등록되지 않은 플레이어는 가문이 없습니다.
+ * 모든 메서드는 어느 스레드에서나 호출할 수 있습니다.
+ */
+@SuppressWarnings("unused")
+public interface FamilyApi {
+    /**
+     * 가문 시스템이 켜져 있는지 확인합니다. 인증 시스템이 꺼져 있으면 가문도 꺼집니다.
+     *
+     * @return 켜져 있으면 {@code true}
+     */
+    boolean isEnabled();
+
+    /**
+     * 모든 가문을 이름순으로 반환합니다.
+     *
+     * @return 가문 목록
+     */
+    Collection<Family> all();
+
+    /**
+     * 이름으로 가문을 찾습니다. 대소문자는 구분하지 않습니다.
+     *
+     * @param name 가문 이름
+     * @return 가문. 없으면 빈 값
+     */
+    Optional<Family> find(String name);
+
+    /**
+     * 플레이어가 속한 가문을 찾습니다.
+     *
+     * @param player 확인할 플레이어
+     * @return 가문. 등록되지 않았거나 가문이 없으면 빈 값
+     */
+    Optional<Family> of(OfflinePlayer player);
+
+    /**
+     * 두 플레이어가 같은 가문인지 확인합니다.
+     *
+     * @param first 첫 번째 플레이어
+     * @param second 두 번째 플레이어
+     * @return 둘 다 같은 가문에 속해 있으면 {@code true}
+     */
+    default boolean sameFamily(OfflinePlayer first, OfflinePlayer second) {
+        return of(first).flatMap(family -> of(second).map(other -> other.name().equals(family.name()))).orElse(false);
+    }
+}

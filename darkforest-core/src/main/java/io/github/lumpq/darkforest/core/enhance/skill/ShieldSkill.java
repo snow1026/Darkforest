@@ -16,6 +16,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Vector;
 
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * 방패로 막으면 상대 방패를 처리. action: DELETE(삭제) | BREAK(삭제 + 파괴 효과음) | DISABLE(cooldown-ticks 동안 사용 불가)
@@ -53,7 +54,7 @@ public final class ShieldSkill extends BaseSkill implements Listener {
         EquipmentSlot hand = victim.getInventory().getItemInMainHand().getType() == Material.SHIELD
                 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
         ItemStack shield = victim.getInventory().getItem(hand);
-        if (shield.getType() != Material.SHIELD) return;
+        if (Objects.requireNonNull(shield).getType() != Material.SHIELD) return;
 
         Settings s = a.settings(Settings.class);
         switch (s.action()) {

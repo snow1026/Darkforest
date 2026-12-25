@@ -4,7 +4,6 @@ import io.github.lumpq.darkforest.core.common.Patterns;
 import io.github.lumpq.darkforest.core.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.enhance.EnhanceChance;
 import io.github.lumpq.darkforest.enhance.EnhanceRule;
-import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -16,7 +15,6 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 /** 분리된 강화 설정과 공용 items.yml 그룹을 읽은 결과 (불변). 설정을 다시 읽으면 새 객체로 교체됩니다. */
-@SuppressWarnings("PatternValidation")
 public final class EnhanceConfig {
 
     public enum Mode { STAR, NUMBER }
@@ -44,7 +42,7 @@ public final class EnhanceConfig {
 
     public record DisplayCfg(Mode mode, boolean top, String starFilled, String starEmpty,
                              boolean showEmpty, String numberFormat) {}
-    public record SoundCfg(Key key, float volume, float pitch) {}
+    public record SoundCfg(String key, float volume, float pitch) {}
     public record ParticleCfg(String name, int count, double spread, double speed) {}
     public record Msg(String chat, String actionbar, String title, String subtitle,
                       String broadcast, int broadcastMinLevel) {}
@@ -101,8 +99,8 @@ public final class EnhanceConfig {
                              String headerColor, String baseColor, String plusColor, String minusColor,
                              Set<String> bonusGroups, String bonusLine) {}
 
-    /** gui.design: 리소스팩 배경 (pack/ui/enhance/<name>.png) */
-    public record Design(boolean enable, String name, boolean showTitle, int xOffset, boolean onlyWithPack) {}
+    /** gui.design: 리소스팩 배경. rows 는 이미지가 그려진 창 줄 수 */
+    public record Design(boolean enable, String name, boolean showTitle, int rows) {}
 
     private static final Rule NONE = new Rule("", List.of(), List.of(), 0, new ChanceTable());
 
@@ -252,9 +250,8 @@ public final class EnhanceConfig {
         }
 
         ConfigurationSection dz = sec(g, "design");
-        Design design = new Design(dz.getBoolean("enable", dz.getBoolean("enabled", false)),
-                dz.getString("name", "classic").trim(), dz.getBoolean("show-title", true),
-                dz.getInt("x-offset", 0), dz.getBoolean("only-with-pack", false));
+        Design design = new Design(dz.getBoolean("enable", true), dz.getString("name", "gui/enhance").trim(),
+                dz.getBoolean("show-title", true), dz.getInt("rows", 5));
 
         Gui gui = new Gui(g.getString("title", "장비 강화"), rows, g.getBoolean("open-on-anvil", true),
                 g.getString("permission", "").trim(), Math.max(0, g.getInt("click-cooldown-ticks", 4)),
@@ -406,7 +403,7 @@ public final class EnhanceConfig {
         String name = s.getString("sound", "").trim();
         if (name.isEmpty() || name.equalsIgnoreCase("none")) return null;
         try {
-            return new SoundCfg(Key.key(name.toLowerCase(Locale.ROOT)),
+            return new SoundCfg(name.toLowerCase(Locale.ROOT),
                     (float) s.getDouble("volume", 1.0), (float) s.getDouble("pitch", 1.0));
         } catch (RuntimeException e) {
             log.warning("[enhance.yml] sounds." + id + " 의 사운드 이름이 올바르지 않습니다: " + name);

@@ -16,26 +16,24 @@ import java.util.EnumSet;
 import java.util.concurrent.CompletableFuture;
 
 /** Owns the JDA connection and exposes Discord feature services to the auth system. */
+@SuppressWarnings("unused")
 public final class DiscordBot {
-    private final DarkforestImpl darkforest;
     private final JavaPlugin plugin;
     private final AuthSettings settings;
     private final FamilyDiscordSync familyDiscordSync;
     private final EvaluationService evaluationService;
-    private final DiscordCommandRouter commandRouter;
     private final DiscordMemberService memberService;
     private final DiscordEventListener eventListener;
     private volatile JDA jda;
     private volatile boolean closed;
 
     public DiscordBot(DarkforestImpl darkforest, AuthService auth, AuthSettings settings) {
-        this.darkforest = darkforest;
         this.plugin = darkforest.plugin();
         this.settings = settings;
         DiscordPermissionPolicy permissions = new DiscordPermissionPolicy(settings);
         familyDiscordSync = new FamilyDiscordSync(darkforest, auth, this::guild, () -> closed);
         evaluationService = new EvaluationService(darkforest, auth, settings, this::guild, permissions::isAdmin);
-        commandRouter = new DiscordCommandRouter(darkforest, settings, this::async, permissions::isAdmin);
+        DiscordCommandRouter commandRouter = new DiscordCommandRouter(darkforest, settings, this::async, permissions::isAdmin);
         memberService = new DiscordMemberService(darkforest, auth, settings, this::guild);
         DiscordAuthCommands authCommands = new DiscordAuthCommands(darkforest, auth, settings, permissions, memberService);
         DiscordCommandRegistrar commandRegistrar = new DiscordCommandRegistrar(darkforest, settings, commandRouter);
