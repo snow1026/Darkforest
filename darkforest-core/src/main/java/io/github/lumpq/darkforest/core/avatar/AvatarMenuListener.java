@@ -75,7 +75,7 @@ public final class AvatarMenuListener implements Listener {
         };
         if (takes && bound(current, slot, s)) {
             event.setCancelled(true);
-            TextUtil.actionBar(viewer, Mini.red("귀속 저주 아이템은 뺄 수 없습니다."));
+            TextUtil.actionBar(viewer, avatars.message("bound", "<red>귀속 저주 아이템은 뺄 수 없습니다."));
             return;
         }
         if (!empty(incoming)) {
@@ -86,7 +86,7 @@ public final class AvatarMenuListener implements Listener {
             };
             if (unfits(slot, incoming, result, s)) {
                 event.setCancelled(true);
-                TextUtil.actionBar(viewer, Mini.red("이 칸에는 넣을 수 없습니다."));
+                TextUtil.actionBar(viewer, avatars.message("wrong-slot", "<red>이 칸에는 넣을 수 없습니다."));
                 return;
             }
         }

@@ -201,6 +201,7 @@ display:
   show-slot-count: false
   normal: "<gray><enchant> <level>"
   curse: "<red><enchant>"
+  show-lock-marks: false           # true: 인챈트 창의 목록에서 고정·저주 인챈트 앞에 아래 표시를 붙임
   locked-mark: "<gold>[고정]"
   permanent-mark: "<dark_red>[영구]"
 item-lore:
@@ -209,6 +210,7 @@ item-lore:
   lines:
     - "<gray>인챈트 슬롯: <white><enchants></white>/<capacity> <dark_gray>(최대 <max>)"
     - "<lock-list>"
+  show-locks: false                # true: <lock-list> 자리에 고정·저주 인챈트를 아래 형식으로 적음
   lock-line: "<gold>[고정] <enchant> <level>"
   permanent-line: "<dark_red>[영구 고정] <enchant>"
 

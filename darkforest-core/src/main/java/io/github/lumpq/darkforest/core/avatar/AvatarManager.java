@@ -1,5 +1,8 @@
 package io.github.lumpq.darkforest.core.avatar;
 
+import java.util.List;
+import io.github.lumpq.darkforest.core.text.Var;
+import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.darkforest.core.family.Identity;
 import io.github.lumpq.darkforest.core.family.FamilyService;
 import io.github.lumpq.darkforest.avatar.Avatar;
@@ -843,6 +846,9 @@ public final class AvatarManager {
     }
 
     // ------------------------------------------------------------ GUI
+    /** players.yml 의 avatar.gui.messages */
+    String message(String key, String fallback) { return plugin.getConfig().getString("avatar.gui.messages." + key, fallback); }
+
     void open(Player viewer, UUID owner) {
         AvatarData data = records.get(owner);
         Live entry = live.get(owner);
@@ -852,14 +858,23 @@ public final class AvatarManager {
         if (joining.getOrDefault(owner, 0L) > System.currentTimeMillis()) return;
         synchronized (entry) {
             if (entry.menu != null && !entry.menu.viewer.equals(viewer.getUniqueId())) {
-                TextUtil.actionBar(viewer, Mini.escape("다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
+                TextUtil.actionBar(viewer, message("busy", "다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."));
                 return;
             }
+            String title = Mini.mm(plugin.getConfig().getString("avatar.gui.title", "<name> 의 인벤토리"), Var.text("name", data.name));
+            boolean show = plugin.getConfig().getBoolean("avatar.gui.design.show-title", true);
+            String board = !plugin.getConfig().getBoolean("avatar.gui.design.enable", true) ? null : DarkforestImpl.get().textures()
+                    .title(viewer, plugin.getConfig().getString("avatar.gui.design.name", "gui/avatar"), AvatarMenu.SIZE / 9, List.of(), "", show ? title : "");
             if (entry.menu == null) {
-                entry.menu = new AvatarMenu(data, settings, viewer.getUniqueId());
+                entry.menu = new AvatarMenu(data, settings, viewer.getUniqueId(), title, board != null);
                 if (settings.showHead()) leaderHead(entry.menu, data, viewer);
             }
             viewer.openInventory(entry.menu.inventory);
+            if (board != null) try {
+                viewer.getOpenInventory().setTitle(SnowText.of(board).legacy());
+            } catch (RuntimeException e) {
+                plugin.getLogger().fine("아바타 창 배경을 적용하지 못했습니다: " + e.getMessage());
+            }
         }
     }
 

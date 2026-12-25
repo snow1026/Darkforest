@@ -6,12 +6,15 @@ import io.github.lumpq.darkforest.core.family.FamilySettings;
 import io.github.lumpq.darkforest.core.family.FamilyStore;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
-import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.IPermissionHolder;
 import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.attribute.IPermissionContainer;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import net.dv8tion.jda.api.requests.restaction.ChannelAction;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
@@ -53,68 +56,13 @@ public final class FamilyDiscordSync {
 
         String categoryName = familyChannelName(settings.discordCategoryFormat(), family.familyName());
         Category existing = existingCategory(guild, family, settings, categoryName);
-        boolean creating = existing == null;
-        EnumSet<Permission> deny = familyDenyPermissions();
-        EnumSet<Permission> botAllow = EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND,
-                Permission.MESSAGE_HISTORY, Permission.VOICE_CONNECT, Permission.VOICE_SPEAK);
-        CompletableFuture<Category> categoryFuture = existing == null
-                ? guild.createCategory(categoryName)
-                        .addPermissionOverride(guild.getPublicRole(), EnumSet.noneOf(Permission.class), deny)
-                        .addPermissionOverride(guild.getSelfMember(), botAllow, EnumSet.noneOf(Permission.class))
-                        .submit()
-                : CompletableFuture.completedFuture(existing);
-
-        return categoryFuture.thenCompose(category -> {
-            List<CompletableFuture<?>> permissions = new ArrayList<>();
-            if (creating) {
-                for (Role role : guild.getRoles()) {
-                    if (role.getId().equals(guild.getPublicRole().getId())) continue;
-                    permissions.add(category.upsertPermissionOverride(role).deny(deny).submit());
-                }
-            } else {
-                for (PermissionOverride override : category.getPermissionOverrides()) {
-                    if (override.isMemberOverride() || !override.getAllowed().contains(Permission.VIEW_CHANNEL)) continue;
-                    Role role = override.getRole();
-                    if (role != null) permissions.add(category.upsertPermissionOverride(role).deny(deny).submit());
-                }
-            }
-            permissions.add(category.upsertPermissionOverride(guild.getPublicRole()).deny(deny).submit());
-            permissions.add(category.upsertPermissionOverride(guild.getSelfMember()).grant(botAllow).submit());
-            List<AuthUser> members = auth.store().all().stream()
-                    .filter(user -> family.contains(user.userName()) && !user.discordId().isBlank()).toList();
-            Map<String, PermissionOverride> memberOverrides = new HashMap<>();
-            for (PermissionOverride override : category.getPermissionOverrides()) {
-                if (override.isMemberOverride()) memberOverrides.put(override.getId(), override);
-            }
-            Set<String> allowedIds = new HashSet<>();
-            for (AuthUser user : members) {
-                allowedIds.add(user.discordId());
-                PermissionOverride existingMemberOverride = memberOverrides.get(user.discordId());
-                if (existingMemberOverride != null && hasFamilyMemberAccess(existingMemberOverride.getAllowed())) continue;
-                CompletableFuture<Void> permission = guild.retrieveMemberById(user.discordId()).submit()
-                        .thenCompose(member -> category.upsertPermissionOverride(member)
-                                .grant(familyMemberPermissions()).submit().thenApply(ignored -> (Void) null))
-                        .exceptionally(error -> {
-                            plugin.getLogger().warning("가문 Discord 권한을 설정하지 못했습니다 (" + user.userName() + "): " + error.getMessage());
-                            return null;
-                        });
-                    permissions.add(permission);
-            }
-            for (PermissionOverride override : category.getPermissionOverrides()) {
-                if (!override.isMemberOverride() || allowedIds.contains(override.getId())) continue;
-                if (isFullyDenied(override.getAllowed(), override.getDenied())) continue;
-                Member formerMember = override.getMember();
-                if (formerMember != null) {
-                    permissions.add(category.upsertPermissionOverride(formerMember).deny(deny).submit());
-                } else {
-                    permissions.add(guild.retrieveMemberById(override.getId()).submit()
-                            .thenCompose(member -> category.upsertPermissionOverride(member).deny(deny).submit())
-                            .exceptionally(error -> null));
-                }
-            }
-            return CompletableFuture.allOf(permissions.toArray(CompletableFuture[]::new))
-                    .thenCompose(ignored -> ensureChannels(guild, category, settings, family)
-                            .thenApply(channels -> new SyncedFamily(category, channels)));
+        return wanted(guild, family).thenCompose(wanted -> {
+            // 처음부터 권한을 넣어 만들어, 권한이 없는 상태로 잠깐이라도 보이지 않게 함
+            CompletableFuture<Category> ready = existing == null
+                    ? grant(guild.createCategory(categoryName), wanted).submit()
+                    : apply(guild, existing, wanted, family).thenApply(ignored -> existing);
+            return ready.thenCompose(category -> ensureChannels(guild, category, settings, family, wanted)
+                    .thenApply(channels -> new SyncedFamily(category, channels)));
         }).thenAccept(synced -> {
             persistChannelIds(family, synced.category(), synced.channels());
             if (joinedUserName == null || joinedUserName.isBlank()) return;
@@ -123,6 +71,85 @@ public final class FamilyDiscordSync {
             if (!message.isBlank()) synced.channels().text().sendMessage(limitText(message)).queue();
         }).exceptionally(error -> {
             plugin.getLogger().warning("가문 Discord 공간을 동기화하지 못했습니다 (" + family.familyName() + "): " + error.getMessage());
+            return null;
+        });
+    }
+
+    /** 카테고리와 채널에 있어야 할 권한 하나 */
+    private record Access(IPermissionHolder holder, String name, Set<Permission> allow, Set<Permission> deny) {}
+
+    /** 카테고리와 두 채널에 똑같이 넣을 권한: 모두에게 숨기고, 봇과 서버에 있는 가문 구성원에게만 보임 */
+    private CompletableFuture<List<Access>> wanted(Guild guild, FamilyData family) {
+        Set<Permission> permissions = familyPermissions();
+        List<CompletableFuture<Access>> members = members(family).stream().map(user -> guild.retrieveMemberById(user.discordId()).submit()
+                .thenApply(member -> new Access(member, user.userName(), permissions, Set.of()))
+                .exceptionally(error -> {
+                    plugin.getLogger().warning("가문 구성원을 Discord 서버에서 찾지 못해 권한을 주지 못했습니다 (" + user.userName() + "): " + error.getMessage());
+                    return null;
+                })).toList();
+        return CompletableFuture.allOf(members.toArray(CompletableFuture[]::new)).thenApply(ignored -> {
+            List<Access> out = new ArrayList<>();
+            out.add(new Access(guild.getPublicRole(), "@everyone", Set.of(), permissions));
+            out.add(new Access(guild.getSelfMember(), "봇", permissions, Set.of()));
+            for (String id : plugin.getConfig().getStringList("family.discord.viewer-role-ids")) {
+                Role role = id.matches("\\d{1,20}") ? guild.getRoleById(id) : null;
+                if (role == null) plugin.getLogger().warning("[team.yml] family.discord.viewer-role-ids: 역할을 찾을 수 없습니다: " + id);
+                else out.add(new Access(role, role.getName(), permissions, Set.of()));
+            }
+            members.stream().map(CompletableFuture::join).filter(Objects::nonNull).forEach(out::add);
+            return out;
+        });
+    }
+
+    private List<AuthUser> members(FamilyData family) {
+        return auth.store().all().stream().filter(user -> family.contains(user.userName()) && !user.discordId().isBlank()).toList();
+    }
+
+    private static <T extends GuildChannel> ChannelAction<T> grant(ChannelAction<T> action, List<Access> wanted) {
+        for (Access access : wanted) action = action.addPermissionOverride(access.holder(), access.allow(), access.deny());
+        return action;
+    }
+
+    /** 이미 있는 카테고리나 채널의 권한을 맞춤. 하나가 실패해도 나머지는 계속함 */
+    private CompletableFuture<Void> apply(Guild guild, IPermissionContainer channel, List<Access> wanted, FamilyData family) {
+        Set<Permission> permissions = familyPermissions();
+        List<CompletableFuture<?>> changes = new ArrayList<>();
+        Map<String, PermissionOverride> current = new HashMap<>();
+        for (PermissionOverride override : channel.getPermissionOverrides()) current.put(override.getId(), override);
+        for (Access access : wanted) {
+            PermissionOverride override = current.get(access.holder().getId());
+            if (override != null && satisfied(override.getAllowed(), override.getDenied(), access.allow(), access.deny())) continue;
+            changes.add(change(channel, access.name(), () -> channel.upsertPermissionOverride(access.holder()).grant(access.allow()).deny(access.deny()).submit()));
+        }
+        Set<String> keep = new HashSet<>();
+        wanted.forEach(access -> keep.add(access.holder().getId()));
+        members(family).forEach(user -> keep.add(user.discordId()));
+        for (PermissionOverride override : current.values()) {
+            if (keep.contains(override.getId())) continue;
+            if (override.isRoleOverride()) {
+                Role role = override.getRole();
+                if (role != null && override.getAllowed().contains(Permission.VIEW_CHANNEL)) {
+                    changes.add(change(channel, role.getName(), () -> channel.upsertPermissionOverride(role).deny(permissions).submit()));
+                }
+            } else if (!isFullyDenied(override.getAllowed(), override.getDenied(), permissions)) { // 가문을 떠난 사람
+                changes.add(change(channel, override.getId(), () -> guild.retrieveMemberById(override.getId()).submit()
+                        .thenCompose(member -> channel.upsertPermissionOverride(member).deny(permissions).submit())));
+            }
+        }
+        return CompletableFuture.allOf(changes.toArray(CompletableFuture[]::new));
+    }
+
+    /** 봇에게 권한이 없으면 JDA가 바로 예외를 던지므로 함께 처리 */
+    private CompletableFuture<?> change(IPermissionContainer channel, String target, Supplier<CompletableFuture<?>> action) {
+        CompletableFuture<?> result;
+        try {
+            result = action.get();
+        } catch (RuntimeException error) {
+            result = CompletableFuture.failedFuture(error);
+        }
+        return result.handle((ignored, error) -> {
+            if (error != null) plugin.getLogger().warning("가문 Discord 권한을 설정하지 못했습니다 (" + channel.getName() + ", " + target + "): " + error.getMessage()
+                    + ". 봇에게 '채널 관리'와 '역할 관리' 권한이 있는지 확인하세요.");
             return null;
         });
     }
@@ -180,19 +207,19 @@ public final class FamilyDiscordSync {
     }
 
     private CompletableFuture<FamilyChannels> ensureChannels(Guild guild, Category category,
-                                                               FamilySettings settings, FamilyData family) {
+                                                               FamilySettings settings, FamilyData family, List<Access> wanted) {
         String textName = familyChannelName(settings.discordTextChannelFormat(), family.familyName());
         String voiceName = familyChannelName(settings.discordVoiceChannelFormat(), family.familyName());
         CompletableFuture<TextChannel> text = category.getTextChannels().stream()
                 .filter(channel -> channel.getId().equals(family.discordTextChannelId())).findFirst()
                 .or(() -> category.getTextChannels().stream().filter(channel -> channel.getName().equals(textName)).findFirst())
-                .map(CompletableFuture::completedFuture)
-                .orElseGet(() -> guild.createTextChannel(textName).setParent(category).submit());
+                .map(channel -> apply(guild, channel, wanted, family).thenApply(ignored -> channel))
+                .orElseGet(() -> grant(guild.createTextChannel(textName).setParent(category), wanted).submit());
         CompletableFuture<VoiceChannel> voice = category.getVoiceChannels().stream()
                 .filter(channel -> channel.getId().equals(family.discordVoiceChannelId())).findFirst()
                 .or(() -> category.getVoiceChannels().stream().filter(channel -> channel.getName().equals(voiceName)).findFirst())
-                .map(CompletableFuture::completedFuture)
-                .orElseGet(() -> guild.createVoiceChannel(voiceName).setParent(category).submit());
+                .map(channel -> apply(guild, channel, wanted, family).thenApply(ignored -> channel))
+                .orElseGet(() -> grant(guild.createVoiceChannel(voiceName).setParent(category), wanted).submit());
         return text.thenCombine(voice, FamilyChannels::new);
     }
 
@@ -247,22 +274,41 @@ public final class FamilyDiscordSync {
         });
     }
 
-    private static EnumSet<Permission> familyDenyPermissions() {
+    /** 가문에게만 주고 다른 사람에게는 막는 권한 */
+    private static EnumSet<Permission> defaultPermissions() {
         return EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY,
                 Permission.VOICE_CONNECT, Permission.VOICE_SPEAK);
     }
 
-    private static EnumSet<Permission> familyMemberPermissions() {
-        return EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY,
-                Permission.VOICE_CONNECT, Permission.VOICE_SPEAK);
+    static boolean satisfied(Set<Permission> allowed, Set<Permission> denied, Set<Permission> allow, Set<Permission> deny) {
+        return allowed.containsAll(allow) && denied.containsAll(deny);
     }
 
-    static boolean hasFamilyMemberAccess(Set<Permission> allowed) {
-        return allowed.containsAll(familyMemberPermissions());
+    static boolean hasFamilyMemberAccess(Set<Permission> allowed) { return satisfied(allowed, Set.of(), defaultPermissions(), Set.of()); }
+
+    static boolean isFullyDenied(Set<Permission> allowed, Set<Permission> denied) { return isFullyDenied(allowed, denied, defaultPermissions()); }
+
+    static boolean isFullyDenied(Set<Permission> allowed, Set<Permission> denied, Set<Permission> wanted) {
+        return !allowed.contains(Permission.VIEW_CHANNEL) && denied.containsAll(wanted);
     }
 
-    static boolean isFullyDenied(Set<Permission> allowed, Set<Permission> denied) {
-        return !allowed.contains(Permission.VIEW_CHANNEL) && denied.containsAll(familyDenyPermissions());
+    /** @param unknown 알 수 없는 이름을 받을 곳 */
+    static EnumSet<Permission> parsePermissions(List<String> names, java.util.function.Consumer<String> unknown) {
+        EnumSet<Permission> out = EnumSet.of(Permission.VIEW_CHANNEL);
+        for (String name : names) {
+            try {
+                out.add(Permission.valueOf(name.trim().toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                unknown.accept(name);
+            }
+        }
+        return out;
+    }
+
+    /** team.yml 의 family.discord.permissions */
+    private EnumSet<Permission> familyPermissions() {
+        List<String> names = plugin.getConfig().getStringList("family.discord.permissions");
+        return names.isEmpty() ? defaultPermissions() : parsePermissions(names, name -> plugin.getLogger().warning("[team.yml] family.discord.permissions: 알 수 없는 권한 " + name));
     }
 
     static String familyChannelName(String template, String familyName) {

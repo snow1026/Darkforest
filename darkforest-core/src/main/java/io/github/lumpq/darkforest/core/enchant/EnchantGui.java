@@ -124,6 +124,7 @@ public final class EnchantGui {
     // ------------------------------------------------------------ 메인 창
     private void openMain(Player p, View view) {
         EnchantConfig.Gui g = enchant.config().gui();
+        enchant.refreshInventory(p);
         boolean fits = g.rows() == g.design().rows();
         EnchantConfig.Design design = fits ? g.design() : g.design().disabled();
         SnowGui gui = base(p, g.title(), g.rows(), design, design.name(), g.filler(), view).id(MAIN).clickCooldown(g.clickCooldown());

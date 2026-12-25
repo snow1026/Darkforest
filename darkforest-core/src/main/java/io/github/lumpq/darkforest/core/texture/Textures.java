@@ -70,6 +70,7 @@ public final class Textures implements Listener {
         for (int rows = 1; rows <= 5; rows++) boards.put("pylon_storage_nav_" + rows, rows + 1); // 마지막 줄은 페이지 이동
         boards.put("pylon_shop_3", 3);
         boards.put("pylon_alerts_3", 3);
+        boards.put("avatar_5", 5);
         boards.put("admin_main_5", 5);
         boards.put("admin_list_6", 6);
         boards.put("admin_confirm_3", 3);

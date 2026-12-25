@@ -229,7 +229,7 @@
 
  게임 내 가문 명령은 조회를 포함해 전부 OP 또는 `darkforest.admin` 권한이 필요합니다.
 
-`team.yml`의 `family.require-membership`은 기본 `true`이며, 가문에 속하지 않은 인증 사용자의 접속을 거부합니다. 기존 사용자도 접속 전에 가문에 추가해야 합니다. `family.nether.enabled`가 켜져 있으면 가문별 Nether 월드로 포털 이동이 분리되고, `family.skin.follow-leader`는 접속 시 멤버에게 리더의 스킨을 적용합니다. `family.discord.enabled`를 켜면 가문별 비공개 카테고리·텍스트·음성 채널이 생성되고 Discord ID가 등록된 멤버에게만 권한이 부여되며, 가입 시 텍스트 채널에 알림을 보냅니다. 이름 형식과 알림 문구는 `team.yml`에서 바꿀 수 있습니다.
+`team.yml`의 `family.require-membership`은 기본 `true`이며, 가문에 속하지 않은 인증 사용자의 접속을 거부합니다. 기존 사용자도 접속 전에 가문에 추가해야 합니다. `family.nether.enabled`가 켜져 있으면 가문별 Nether 월드로 포털 이동이 분리되고, `family.skin.follow-leader`는 접속 시 멤버에게 리더의 스킨을 적용합니다. `family.discord.enabled`를 켜면 가문별 비공개 카테고리·텍스트·음성 채널이 생성되고, 세 곳 모두에 Discord ID가 등록된 멤버만 볼 수 있는 권한이 똑같이 들어가며(`discord.permissions`, 운영진처럼 함께 볼 역할은 `discord.viewer-role-ids`), 가입 시 텍스트 채널에 알림을 보냅니다. 이름 형식과 알림 문구는 `team.yml`에서 바꿀 수 있습니다.
 
 `world.border.size`는 월드 경계의 지름이며 기본 `40000`, 중심 `(0, 0)`일 때 X/Z 좌표 `-20000`부터 `20000`까지 허용합니다. `world.compass`는 기본적으로 플레이어가 있는 월드의 `(0, 0, 0)`을 나침반 목표로 설정합니다. 설정 변경 후 `/darkforest reload world`를 실행하면 기존 월드에도 즉시 적용됩니다.
 
@@ -541,6 +541,8 @@ Discord 봇을 연동하면 비공개 `관리자-알림` 채널을 만들어 관
 > 월드와 플레이어 인벤토리는 포함하지 않습니다. 파일런의 신호기 블록이 월드에 없으면 복원한 파일런은 곧 제거됩니다. 접속 종료 아바타는 인벤토리가 복사되는 것을 막기 위해 복원하지 않습니다. 백업에는 Discord 봇 토큰이 들어 있으니 공개하지 마세요.
 
 ## 접속 종료 아바타
+
+![아바타 인벤토리 창](docs/images/avatar.png)
 
 등록된 플레이어가 나가면 인벤토리와 체력, 스킨 프로필을 저장하고 같은 스킨의 네이티브 Mannequin 엔티티를 남깁니다. `players.yml`의 `avatar.pose`로 `SLEEPING` 등 마네킹 자세를 설정할 수 있으며, Discord 인증을 사용하지 않는 서버는 `registered-only: false`로 설정할 수 있습니다.
 
@@ -954,7 +956,7 @@ JDK 21과 JDK 25가 필요합니다.
 
 | 명령 | 설명 |
 |---|---|
-| `./gradlew build` | 전체 테스트와 통합 JAR 빌드. 결과는 `darkforest-plugin/build/libs/` |
+| `./gradlew build` | 전체 테스트와 통합 JAR 빌드. 결과는 `build/libs/` |
 | `./gradlew :darkforest-api:javadoc` | API 문서 생성. 주석이 깨져 있으면 실패 |
 | `./gradlew runServer -Pmc=1.21.11` | Paper 테스트 서버. SnowLibrary도 자동으로 받음 |
 | `./gradlew runFolia -Pmc=26.3` | Folia 테스트 서버 |

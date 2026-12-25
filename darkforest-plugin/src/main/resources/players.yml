@@ -118,12 +118,19 @@ avatar:
     enabled: true
     editable: true
     max-distance: 8
-    show-head: true
-    filler: true
+    title: "<name> 의 인벤토리"
+    design: { enable: true, name: gui/avatar, show-title: true }   # 리소스팩을 적용한 사람에게 보일 배경
+    show-head: true               # 가문에 속해 있으면 리더의 스킨 (team.yml 의 family.skin.follow-leader)
+    filler: true                  # 넣을 수 없는 칸을 아이템으로 채움. 배경을 사용하면 보이지 않음
+    filler-material: GRAY_STAINED_GLASS_PANE
     restrict-armor-slot: true
     binding-curse:
       lock: true
       scope: ARMOR
+    messages:
+      busy: "다른 플레이어가 이 아바타 인벤토리를 편집 중입니다."
+      bound: "<red>귀속 저주 아이템은 뺄 수 없습니다."
+      wrong-slot: "<red>이 칸에는 넣을 수 없습니다."
   hitbox:
     enabled: true
     type: INTERACTION

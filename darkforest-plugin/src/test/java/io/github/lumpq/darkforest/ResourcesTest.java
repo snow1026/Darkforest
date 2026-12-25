@@ -54,11 +54,12 @@ class ResourcesTest {
         for (int rows = 1; rows <= 5; rows++) assertBackground("pylon_storage_nav_" + rows, rows + 1);
         assertBackground("pylon_shop_3", 3);
         assertBackground("pylon_alerts_3", 3);
+        assertBackground("avatar_5", 5);
         assertBackground("admin_main_5", 5);
         assertBackground("admin_list_6", 6);
         assertBackground("admin_confirm_3", 3);
         // 글자 이미지는 오른쪽 끝의 투명한 열을 폭에서 빼므로, 끝 열에 픽셀이 있어야 제목이 밀리지 않음
-        for (String name : List.of("pylon_menu_4", "pylon_storage_1", "pylon_storage_4", "pylon_storage_nav_3", "pylon_shop_3", "pylon_alerts_3", "admin_main_5", "admin_list_6", "admin_confirm_3", "frame_button", "frame_gold", "frame_locked", "pylon_tree_6", "pylon_level_3")) {
+        for (String name : List.of("pylon_menu_4", "pylon_storage_1", "pylon_storage_4", "pylon_storage_nav_3", "pylon_shop_3", "pylon_alerts_3", "avatar_5", "admin_main_5", "admin_list_6", "admin_confirm_3", "frame_button", "frame_gold", "frame_locked", "pylon_tree_6", "pylon_level_3")) {
             BufferedImage image = ImageIO.read(RESOURCES.resolve("textures/gui/" + name + ".png").toFile());
             boolean filled = false;
             for (int y = 0; y < image.getHeight(); y++) filled |= image.getRGB(image.getWidth() - 1, y) >>> 24 != 0;

@@ -36,8 +36,8 @@ public final class EnchantConfig {
         public double chance(String key) { return chances.getOrDefault(key, defaultChance); }
     }
     public record LockCfg(boolean enabled, int maxLocks, boolean blockGrindstone, boolean unlockEnabled) {}
-    public record Display(String normal, String curse, String lockedMark, String permanentMark, boolean showSlotCount) {}
-    public record ItemLore(boolean enabled, boolean top, List<String> lines, String lockLine, String permanentLine) {}
+    public record Display(String normal, String curse, String lockedMark, String permanentMark, boolean showMarks, boolean showSlotCount) {}
+    public record ItemLore(boolean enabled, boolean top, List<String> lines, String lockLine, String permanentLine, boolean showLocks) {}
 
     public record Deco(List<Integer> slots, ConfigItem item) {}
     public record Panel(boolean enabled, int slot, boolean click, ConfigItem empty, ConfigItem ready, ConfigItem blocked) {}
@@ -182,13 +182,13 @@ public final class EnchantConfig {
         Display display = new Display(ds.getString("normal", "<gray><enchant> <level>"),
                 ds.getString("curse", "<red><enchant>"), ds.getString("locked-mark", "<gold>[고정]"),
                 ds.getString("permanent-mark", "<dark_red>[영구]"),
-                ds.getBoolean("show-slot-count", false));
+                ds.getBoolean("show-lock-marks", false), ds.getBoolean("show-slot-count", false));
         ConfigurationSection il = sec(cfg, "item-lore");
         ItemLore itemLore = new ItemLore(il.getBoolean("enabled", true),
                 !"bottom".equalsIgnoreCase(il.getString("position", "bottom")),
                 il.isList("lines") ? il.getStringList("lines") : List.of("<gray>인챈트 슬롯: <white><enchants></white>/<capacity>", "<lock-list>"),
                 il.getString("lock-line", "<gold>[고정] <enchant> <level>"),
-                il.getString("permanent-line", "<dark_red>[영구 고정] <enchant>"));
+                il.getString("permanent-line", "<dark_red>[영구 고정] <enchant>"), il.getBoolean("show-locks", false));
 
         WorldFilter worlds = WorldFilter.parse(sec(sec(cfg, "restrictions"), "worlds"));
 

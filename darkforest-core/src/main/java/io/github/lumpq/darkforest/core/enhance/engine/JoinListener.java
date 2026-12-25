@@ -20,10 +20,11 @@ public final class JoinListener implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        if (!darkforest.enhance().isActive() || !darkforest.enhanceEngine().config().lore().refreshOnJoin()) return;
         Player p = e.getPlayer();
         Scheduler.runEntityLater(plugin, p, () -> {
-            if (p.isOnline()) darkforest.enhanceEngine().refreshInventory(p);
+            if (!p.isOnline()) return;
+            if (darkforest.enhance().isActive() && darkforest.enhanceEngine().config().lore().refreshOnJoin()) darkforest.enhanceEngine().refreshInventory(p);
+            if (darkforest.enchant().isActive()) darkforest.enchantEngine().refreshInventory(p);
         }, 20L);
     }
 }

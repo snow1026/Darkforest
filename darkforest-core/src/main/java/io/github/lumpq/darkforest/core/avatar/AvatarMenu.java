@@ -6,6 +6,7 @@ import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.snowlib.item.SnowItem;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -27,12 +28,15 @@ public final class AvatarMenu implements InventoryHolder {
     final Inventory inventory;
     boolean closed;
 
-    AvatarMenu(AvatarData data, AvatarSettings settings, UUID viewer) {
+    /** @param textured 배경 그림을 볼 수 있는 사람이면 유리판 대신 보이지 않는 아이템으로 잠금 칸을 채움 */
+    AvatarMenu(AvatarData data, AvatarSettings settings, UUID viewer, String title, boolean textured) {
         this.owner = data.owner();
         this.viewer = viewer;
-        this.inventory = DarkforestImpl.get().platform().inventory(this, SIZE, Mini.escape(data.name + " 의 인벤토리"));
+        this.inventory = DarkforestImpl.get().platform().inventory(this, SIZE, title);
         if (settings.filler()) {
-            ItemStack pane = SnowItem.of(Material.GRAY_STAINED_GLASS_PANE).name(" ").hideTooltip().build();
+            Material found = Material.matchMaterial(settings.fillerMaterial());
+            ItemStack pane = SnowItem.of(found == null || found.isAir() || !found.isItem() ? Material.GRAY_STAINED_GLASS_PANE : found).name(" ").hideTooltip().build();
+            if (textured) ItemUtil.editMeta(pane, meta -> meta.setItemModel(NamespacedKey.minecraft("air")));
             for (int slot : new int[]{0, 1, 2, 7}) inventory.setItem(slot, pane);
         }
         if (settings.showHead()) head(data, data.skinUrl);

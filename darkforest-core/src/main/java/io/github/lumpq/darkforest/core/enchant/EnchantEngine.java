@@ -162,6 +162,20 @@ public final class EnchantEngine {
         });
     }
 
+    /** 설정이 바뀌기 전에 적힌 줄을 지금 설정에 맞게 다시 씀. 굴리거나 고정한 적이 없는 아이템은 건드리지 않음 */
+    public void refreshInventory(Player player) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || !item.hasItemMeta()) continue;
+            String before = SnowItem.get(item, LINE_KEY, PersistentDataType.STRING);
+            State state = state(item);
+            if ((before == null ? "" : before).equals(joinPlain(loreBlock(item, state))) || before == null && state.rolls() == 0 && state.locks().isEmpty()) continue;
+            writeState(item, state);
+            player.getInventory().setItem(slot, item);
+        }
+    }
+
     /** 상태/lore 를 모두 지우고 인챈트도 제거 (관리자용 초기화) */
     public void clear(ItemStack item) {
         for (Enchantment e : new ArrayList<>(item.getEnchantments().keySet())) item.removeEnchantment(e);
@@ -396,7 +410,7 @@ public final class EnchantEngine {
         for (Map.Entry<Enchantment, Integer> en : list) {
             LockedEnchantment l = st.locks().get(keyOf(en.getKey()));
             String line = enchantLine(en.getKey(), en.getValue());
-            if (l != null) {
+            if (l != null && config().display().showMarks()) {
                 String mark = l.permanent() ? config().display().permanentMark() : config().display().lockedMark();
                 line = mark + "<reset> " + line;
             }
@@ -417,7 +431,7 @@ public final class EnchantEngine {
         List<String> out = new ArrayList<>();
         for (String line : slotLines(il.lines())) {
             if (line.trim().equals("<lock-list>")) {
-                for (LockedEnchantment l : st.locks().values()) {
+                if (il.showLocks()) for (LockedEnchantment l : st.locks().values()) {
                     Enchantment e = enchantmentOf(l.key());
                     if (e == null) continue;
                     out.add(Mini.mm(l.permanent() ? il.permanentLine() : il.lockLine(), enchantTags(e, l.level())));

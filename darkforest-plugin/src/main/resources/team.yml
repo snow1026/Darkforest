@@ -32,6 +32,10 @@ family:
     text-channel-name: "{family}-chat"
     voice-channel-name: "{family}-voice"
     member-joined-message: "{username}님이 {family} 가문에 참여했습니다."
+    # 카테고리와 두 채널에서 가문 구성원에게만 주고 다른 사람에게는 막는 권한. VIEW_CHANNEL 은 항상 포함됩니다.
+    # 이름은 Discord 라이브러리(JDA)의 Permission 이름입니다. 예) MESSAGE_ATTACH_FILES, MESSAGE_ADD_REACTION, VOICE_STREAM
+    permissions: [VIEW_CHANNEL, MESSAGE_SEND, MESSAGE_HISTORY, VOICE_CONNECT, VOICE_SPEAK]
+    viewer-role-ids: []           # 모든 가문 공간을 함께 볼 수 있는 역할 ID. 예) 운영진
     commands:                     # Discord 명령어 이름. 바꾼 뒤 /darkforest reload auth
       root: 가문
       create: 생성

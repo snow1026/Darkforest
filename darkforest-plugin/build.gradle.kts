@@ -43,6 +43,7 @@ tasks {
     shadowJar {
         archiveBaseName.set("Darkforest")
         archiveClassifier.set("")
+        destinationDirectory.set(rootProject.layout.buildDirectory.dir("libs"))
         manifest {
             // 버전 모듈이 Mojang 이름으로 컴파일되므로 Paper가 Spigot 이름으로 보고 다시 매핑하지 않게 함
             attributes("paperweight-mappings-namespace" to "mojang")

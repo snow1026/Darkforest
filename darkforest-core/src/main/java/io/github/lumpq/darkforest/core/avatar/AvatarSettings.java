@@ -15,7 +15,7 @@ public record AvatarSettings(
         boolean syncEquipment, boolean syncHealth, boolean keepChunkLoaded, boolean teleportToAvatar,
         boolean killable, boolean environmentDamage, boolean despawnUnregistered,
         boolean killOnJoin, boolean dropOnAvatarDeath, boolean noAvatarIfDead, String deathBroadcast,
-        boolean gui, boolean editable, double maxDistance, boolean showHead, boolean filler,
+        boolean gui, boolean editable, double maxDistance, boolean showHead, boolean filler, String fillerMaterial,
         boolean restrictArmorSlot, boolean bindingLock, boolean bindingEverywhere,
         boolean hitbox, boolean slimeHitbox, Set<Pose> hitboxPoses,
         int segments, double length, double width, double height
@@ -55,6 +55,7 @@ public record AvatarSettings(
                 c.getDouble("avatar.gui.max-distance", 8),
                 c.getBoolean("avatar.gui.show-head", true),
                 c.getBoolean("avatar.gui.filler", true),
+                c.getString("avatar.gui.filler-material", "GRAY_STAINED_GLASS_PANE"),
                 c.getBoolean("avatar.gui.restrict-armor-slot", true),
                 c.getBoolean("avatar.gui.binding-curse.lock", true),
                 c.getString("avatar.gui.binding-curse.scope", "ARMOR").equalsIgnoreCase("ALL"),

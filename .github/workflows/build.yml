@@ -46,7 +46,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Darkforest
-          path: darkforest-plugin/build/libs/Darkforest-*.jar
+          path: build/libs/Darkforest-*.jar
           if-no-files-found: error
 
       - name: 테스트 보고서 보관
