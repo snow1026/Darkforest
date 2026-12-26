@@ -128,6 +128,7 @@ materials:
     enabled: true
     grindstone: menu              # menu(분해 창) | blocked(사용 금지) | vanilla(원래 숫돌)
     result: enhance-stone         # custom 의 ID
+    allow-engraved: false         # false: 룬을 새긴 장비도 막음
     allow-enhanced: false         # false: 강화한 장비는 실수로 분해하지 않도록 막음
     allow-enchanted: true         # 인챈트된 장비. 인챈트는 사라짐
     scale-by-durability: false    # true: 남은 내구도에 비례해 줄고 소수점은 버림
@@ -191,6 +192,7 @@ materials:
     dismantled: "<green>분해했습니다. <item> <gray>→ <result> <white><amount>개"
     not-dismantlable: "<red>분해할 수 없는 아이템입니다."
     enhanced: "<red>강화한 장비는 분해할 수 없습니다."
+    engraved: "<red>룬을 새긴 장비는 분해할 수 없습니다."
     enchanted: "<red>인챈트된 장비는 분해할 수 없습니다."
     grindstone-blocked: "<red>숫돌은 사용할 수 없습니다."
 

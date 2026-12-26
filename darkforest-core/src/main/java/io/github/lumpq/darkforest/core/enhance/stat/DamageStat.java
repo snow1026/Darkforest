@@ -111,7 +111,7 @@ public final class DamageStat extends BaseStat implements Listener {
             if (p != null) pct = p;
             if (f != null) flat = f;
         } else if (e.getDamager() instanceof LivingEntity attacker) {
-            if (e.getCause() == EntityDamageEvent.DamageCause.THORNS) return;
+            if (e.getCause() == EntityDamageEvent.DamageCause.THORNS || e.getCause() == EntityDamageEvent.DamageCause.MAGIC) return; // 가시와 룬의 피해는 무기의 피해가 아님
             for (Active a : activeOn(attacker)) {
                 Settings s = a.settings(Settings.class);
                 if (s.kind() == Kind.MELEE && s.mode() == AttributeStat.Mode.PERCENT) pct += a.value();

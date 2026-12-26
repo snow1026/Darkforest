@@ -24,6 +24,7 @@ import io.github.lumpq.snowlib.pack.GuiTexture;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -117,7 +118,17 @@ public final class EnhanceGui {
         });
         panel(gui, g.info(), view);
         panel(gui, g.anvil(), view);
+        runeButton(gui, p, block);
         gui.open(p);
+    }
+
+    /** 룬 각인 창으로 넘어가는 버튼. runes.yml 의 anvil-button */
+    private void runeButton(SnowGui gui, Player player, Location block) {
+        ConfigurationSection s = plugin.getConfig().getConfigurationSection("runes.anvil-button");
+        if (s == null || !s.getBoolean("enabled", true) || darkforest.engraver() == null || !darkforest.engraver().enabled()) return;
+        ConfigItem item = ConfigItem.parse(s, Material.AMETHYST_CLUSTER, plugin.getLogger(), false, "runes.yml");
+        gui.set(s.getInt("slot", 0), item.build(Var.all(), Map.of(), Set.of(), darkforest.textures().visibleTo(player)),
+                click -> Scheduler.runEntity(plugin, click.player(), () -> darkforest.engraver().open(click.player(), again -> open(again, block))));
     }
 
     private void panel(SnowGui gui, EnhanceConfig.Panel panel, View view) {

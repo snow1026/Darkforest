@@ -70,7 +70,7 @@ public final class DarkforestBootstrap {
         report.run("가문", this::startFamily);
         report.run("팀 게임", this::startGame);
         report.run("파일런", this::startPylons);
-        report.run("재료 얻기", this::startMaterials);
+        report.run("재료 얻기 / 룬", this::startMaterials);
         report.run("접속 종료 아바타", this::startAvatars);
         report.run("능력치 검사 / 투사체", this::startStatEngine);
         report.run("엔드 / 네더", this::startEndNether);
@@ -226,7 +226,7 @@ public final class DarkforestBootstrap {
     private Outcome startMaterials() {
         darkforest.startMaterials();
         return Outcome.ok("채굴 " + onOff(config().getBoolean("materials.mining.enabled", true)) + ", 낚시 " + onOff(config().getBoolean("materials.fishing.enabled", true))
-                + ", 제작 " + onOff(config().getBoolean("materials.crafting.enabled", true)) + ", 분해 " + onOff(config().getBoolean("materials.dismantle.enabled", true)));
+                + ", 제작 " + onOff(config().getBoolean("materials.crafting.enabled", true)) + ", 분해 " + onOff(config().getBoolean("materials.dismantle.enabled", true)) + ", 룬 " + onOff(darkforest.runes().enabled()));
     }
 
     private Outcome startAvatars() {

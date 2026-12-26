@@ -360,6 +360,8 @@ final class RuleBook {
         String grindstone = text("materials.dismantle.grindstone");
         if (on("materials.dismantle.enabled") && grindstone.equals("menu")) add("dismantle", "숫돌을 누르면 장비를 분해해 " + josa(item(text("materials.dismantle.result")), "을", "를") + " 얻을 수 있습니다. 숫돌의 원래 기능은 사용할 수 없습니다.");
         else addIf(!grindstone.equals("vanilla"), "grindstone", "숫돌은 사용할 수 없습니다.");
+        addIf(on("runes.enabled") && on("runes.engrave.enabled"), "rune", "모루의 강화 창에서 룬 각인 창으로 넘어가 무기, 활, 갑옷에 룬을 새길 수 있습니다. 장비 하나에 룬 하나이며, 새로 새기면 예전 룬은 사라집니다.");
+        addIf(on("runes.enabled") && on("runes.upgrade.enabled"), "rune-upgrade", "룬 강화 창에서 재료로 룬의 등급을 올립니다. 실패하면 재료만 사라집니다. 룬은 구조물 상자와 몬스터에게서 드물게 나옵니다.");
     }
 
     private static String range(ConfigurationSection drops, String id) {

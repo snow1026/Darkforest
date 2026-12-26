@@ -7,6 +7,7 @@ import io.github.lumpq.snowlib.pack.GuiTexture;
 import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.pack.PluginPack;
 import io.github.lumpq.snowlib.pack.TextureSource;
+import io.github.lumpq.snowlib.pack.VanillaTexture;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -35,7 +36,7 @@ public final class Textures implements Listener {
      * 필요한 칸에만 겹쳐 그립니다.
      */
     private static final Map<String, Integer> BOARDS = boards();
-    private static final List<String> FRAMES = List.of("button", "gold", "locked");
+    private static final List<String> FRAMES = List.of("button", "gold", "locked", "rune");
     /** 트리의 연결선. 칸 가운데에서 한쪽 끝까지의 9픽셀짜리 조각이며 방향은 북, 동, 남, 서 순서 */
     private static final List<String> LINKS = List.of("off", "on");
     private static final int LINK_LIT = 16;
@@ -48,7 +49,7 @@ public final class Textures implements Listener {
     private static final int WIDTH = 176;
     /** 모서리 장식이 창 밖으로 나오도록 이미지 둘레에 둔 여백 */
     private static final int MARGIN = 12;
-    private static final List<String> ITEMS = List.of("enhance_stone", "enchant_dust", "protect_stone",
+    private static final List<String> BASE_ITEMS = List.of("enhance_stone", "enchant_dust", "protect_stone",
             "button_enhance", "button_enhance_off", "button_max", "button_info", "button_dismantle", "button_dismantle_off", "result_hint", "button_roll", "button_roll_off",
             "button_lock", "button_lock_off", "button_back", "slot_hint",
             "tome_free", "tome_locked", "tome_unlockable", "tome_cursed", "tome_limit",
@@ -56,13 +57,44 @@ public final class Textures implements Listener {
             "pylon_members", "pylon_log", "pylon_alerts", "pylon_redeem", "pylon_upgrade", "pylon_locked", "pylon_step_on", "pylon_step_off",
             "admin_settings", "admin_family", "admin_death", "admin_game", "admin_hours", "admin_backup", "admin_reload", "admin_info", "admin_add",
             "admin_back", "admin_previous", "admin_next", "admin_yes", "admin_no", "admin_on", "admin_off", "admin_number", "admin_text", "admin_list", "admin_folder",
-            "admin_teleport", "admin_win", "admin_players", "admin_log", "admin_pause", "admin_maintenance", "pylon_stand");
+            "admin_teleport", "admin_win", "admin_players", "admin_log", "admin_pause", "admin_maintenance", "pylon_stand", "button_fuse", "button_fuse_off");
+    /** 룬의 속성과 그 등급. 등급마다의 룬 그림과 검격 그림 6장이 있음 */
+    private static final Map<String, List<String>> RUNES = runes();
+    /** 룬 기술의 그림. 이름마다 6장 */
+    private static final List<String> EFFECTS = List.of("flame", "frost", "freeze", "thunder", "bolt", "poison", "gust", "steel", "earth", "quake", "splash", "wave", "blood", "mark", "orb", "tentacle");
+    private static final List<String> GRADES = List.of("common", "rare", "epic", "legendary", "mythic", "genesis");
+    private static final List<String> ITEMS = items();
 
     private final JavaPlugin plugin;
     private final Set<UUID> loaded = ConcurrentHashMap.newKeySet();
 
+    /** 룬 그림까지 더한 아이템 텍스처 */
+    private static List<String> items() {
+        List<String> out = new ArrayList<>(BASE_ITEMS);
+        out.add("rune_empty");
+        RUNES.forEach((element, grades) -> {
+            for (String grade : grades) out.add("rune_" + element + "_" + grade);
+            for (int frame = 0; frame < 6; frame++) out.add("fx_slash_" + element + "_" + frame);
+        });
+        for (String effect : EFFECTS) for (int frame = 0; frame < 6; frame++) out.add("fx_" + effect + "_" + frame);
+        return List.copyOf(out);
+    }
+
+    private static Map<String, List<String>> runes() {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        for (String basic : List.of("flame", "frost", "thunder", "poison", "wind", "steel", "earth", "water")) out.put(basic, List.of("common", "rare", "epic", "legendary"));
+        out.put("blood", List.of("rare", "epic", "legendary", "mythic"));
+        return out;
+    }
+
+    /** 룬 등급의 색으로 테두리를 그린 설명창의 스타일 ID */
+    public static String tooltip(String grade) { return "minecraft:darkforest_rune_" + grade; }
+
     private static Map<String, Integer> boards() {
         Map<String, Integer> boards = new LinkedHashMap<>();
+        // 차례로 바꿔 움직이는 룬 강화 창: 평소, 힘이 모일 때, 실패했을 때, 오른 등급마다 빛날 때
+        for (String phase : List.of("", "_charge", "_fail", "_rare", "_epic", "_legendary", "_mythic")) for (int frame = 0; frame < 8; frame++) boards.put("rune_altar" + phase + frame + "_5", 5);
+        for (int frame = 0; frame < 8; frame++) boards.put("rune_engrave" + frame + "_5", 5);
         boards.put("pylon_menu_4", 4);
         boards.put("pylon_tree_6", 6);
         boards.put("pylon_level_3", 3);
@@ -88,6 +120,10 @@ public final class Textures implements Listener {
         }
         for (String name : ITEMS) {
             ItemTexture.builder(plugin, "item/" + name).source(TextureSource.resource(plugin, "textures/item/" + name + ".png")).build();
+        }
+        // 설명창 그림은 SnowLib에 전용 타입이 없어 바닐라에 없는 이름으로 넣음. 늘어나는 방식은 옆의 .mcmeta 를 따름
+        for (String grade : GRADES) for (String part : List.of("background", "frame")) {
+            VanillaTexture.replace(plugin, "gui/sprites/tooltip/darkforest_rune_" + grade + "_" + part, TextureSource.resource(plugin, "textures/tooltip/rune_" + grade + "_" + part + ".png"));
         }
         BOARDS.forEach((name, rows) -> FontTexture.from(plugin, "gui/" + name, TextureSource.resource(plugin, "textures/gui/" + name + ".png"),
                 114 + rows * 18 + MARGIN * 2, TITLE_Y + MARGIN));
@@ -153,7 +189,7 @@ public final class Textures implements Listener {
      * @param design 줄 수를 뺀 배경 이름. 예) gui/pylon_menu
      * @param rows 배경 이름 뒤에 붙는 줄 수
      * @param slots 테두리를 그릴 칸
-     * @param style 테두리 종류: button, gold, locked
+     * @param style 테두리 종류: button, gold, locked, rune
      * @return 그 줄 수의 배경이 없거나 플레이어가 팩을 적용하지 않았으면 null
      */
     public String title(Player player, String design, int rows, Collection<Integer> slots, String style, String title) {

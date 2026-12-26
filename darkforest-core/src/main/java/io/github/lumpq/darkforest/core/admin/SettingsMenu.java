@@ -32,6 +32,7 @@ final class SettingsMenu {
             new Source("team.yml", "가문과 팀 게임", Material.WHITE_BANNER, "가문, 산개, 승리 조건, 사망 제한, 채팅"),
             new Source("pylon.yml", "파일런", Material.BEACON, "파일런 규칙, 창고, 메뉴, 상점"),
             new Source("items.yml", "아이템과 비용", Material.CHEST, "커스텀 아이템, 강화석·마법가루 얻기, 장비 그룹, 비용"),
+            new Source("runes.yml", "룬", Material.AMETHYST_CLUSTER, "룬의 등급과 속성별 효과, 얻는 곳, 강화와 각인 창"),
             new Source("enhance.yml", "강화", Material.ANVIL, "단계와 확률, 표시, 강화 창, 메시지"),
             new Source("abilities.yml", "능력", Material.BLAZE_POWDER, "강화 능력치와 특수 능력"),
             new Source("enchant.yml", "랜덤 인챈트", Material.ENCHANTING_TABLE, "후보, 슬롯, 저주, 고정, 창, 메시지"));
@@ -42,6 +43,7 @@ final class SettingsMenu {
             "pylon.yml:pylon-menu/shop/offers", Map.of("enabled", true, "slot", 22, "levels", 10, "material", "STONE", "name", "<yellow>새 품목", "lore", List.of("<gray>비용: <green><levels>레벨"),
                     "rewards", List.of(Map.of("material", "STONE", "amount", 1))),
             "pylon.yml:pylon/upgrade/tree", Map.of("slot", 53, "material", "NETHER_STAR", "name", "<white>새 강화", "lore", List.of(), "requires", List.of(), "cost", List.of(Map.of("material", "DIAMOND", "amount", 16)), "effects", Map.of("zone-size", 10)),
+            "runes.yml:runes/loot/structures", Map.of("tables", List.of("chests/simple_dungeon"), "chances", Map.of("common", 5.0)),
             "items.yml:custom", Map.of("material", "PAPER", "name", "<white>새 아이템", "lore", List.of(), "glow", false, "match", List.of("marker")));
 
     private record View(String file, List<Object> path, int page) {

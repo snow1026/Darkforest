@@ -9,6 +9,7 @@ import io.github.lumpq.darkforest.core.enhance.lore.LoreRenderer;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.text.Var;
+import io.github.lumpq.darkforest.core.rune.RuneService;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.util.TextUtil;
 import io.github.lumpq.darkforest.enhance.EnhanceChance;
@@ -165,6 +166,7 @@ public final class EnhanceEngine {
                 pdc.remove(HIDE_KEY);
             }
         });
+        RuneService.settle(item);
     }
 
     /** lore.stats.mode: minecraft 이고 hide-vanilla-tooltip 이 켜져 있어서 바닐라 속성 툴팁을 숨겨야 하는지 */

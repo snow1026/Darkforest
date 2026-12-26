@@ -54,12 +54,14 @@ class ResourcesTest {
         for (int rows = 1; rows <= 5; rows++) assertBackground("pylon_storage_nav_" + rows, rows + 1);
         assertBackground("pylon_shop_3", 3);
         assertBackground("pylon_alerts_3", 3);
+        for (String phase : List.of("", "_charge", "_fail", "_rare", "_epic", "_legendary", "_mythic")) for (int frame = 0; frame < 8; frame++) assertBackground("rune_altar" + phase + frame + "_5", 5);
+        for (int frame = 0; frame < 8; frame++) assertBackground("rune_engrave" + frame + "_5", 5);
         assertBackground("avatar_5", 5);
         assertBackground("admin_main_5", 5);
         assertBackground("admin_list_6", 6);
         assertBackground("admin_confirm_3", 3);
         // 글자 이미지는 오른쪽 끝의 투명한 열을 폭에서 빼므로, 끝 열에 픽셀이 있어야 제목이 밀리지 않음
-        for (String name : List.of("pylon_menu_4", "pylon_storage_1", "pylon_storage_4", "pylon_storage_nav_3", "pylon_shop_3", "pylon_alerts_3", "avatar_5", "admin_main_5", "admin_list_6", "admin_confirm_3", "frame_button", "frame_gold", "frame_locked", "pylon_tree_6", "pylon_level_3")) {
+        for (String name : List.of("pylon_menu_4", "pylon_storage_1", "pylon_storage_4", "pylon_storage_nav_3", "pylon_shop_3", "pylon_alerts_3", "avatar_5", "rune_altar0_5", "frame_rune", "admin_main_5", "admin_list_6", "admin_confirm_3", "frame_button", "frame_gold", "frame_locked", "pylon_tree_6", "pylon_level_3")) {
             BufferedImage image = ImageIO.read(RESOURCES.resolve("textures/gui/" + name + ".png").toFile());
             boolean filled = false;
             for (int y = 0; y < image.getHeight(); y++) filled |= image.getRGB(image.getWidth() - 1, y) >>> 24 != 0;
@@ -106,10 +108,31 @@ class ResourcesTest {
         try (Stream<Path> files = Files.list(RESOURCES.resolve("textures/item"))) {
             for (Path file : files.toList()) {
                 BufferedImage image = ImageIO.read(file.toFile());
-                assertEquals(16, image.getWidth(), file.toString());
-                assertEquals(16, image.getHeight(), file.toString());
+                String name = file.getFileName().toString();
+                assertEquals(image.getHeight(), image.getWidth(), name);
+                if (name.startsWith("fx_")) assertTrue(image.getWidth() <= 64, name); // 전투 효과
+                else assertEquals(16, image.getWidth(), name);
             }
         }
+    }
+
+    /** 등급마다 설명창 배경과 테두리가 있고, 늘어나는 방식이 함께 적혀 있어야 함 */
+    @Test
+    void everyGradeHasTooltip() throws Exception {
+        var grades = YamlConfiguration.loadConfiguration(RESOURCES.resolve("runes.yml").toFile()).getConfigurationSection("runes.grades").getKeys(false);
+        assertEquals(6, grades.size());
+        for (String grade : grades) for (String part : List.of("background", "frame")) {
+            Path file = RESOURCES.resolve("textures/tooltip/rune_" + grade + "_" + part + ".png");
+            assertEquals(100, ImageIO.read(file.toFile()).getWidth(), file.toString());
+            assertTrue(Files.readString(Path.of(file + ".mcmeta")).contains("nine_slice"), file.toString());
+        }
+    }
+
+    /** yml 에 적힌 darkforest 그림은 모두 있어야 함 */
+    @Test
+    void runeIconsExist() throws Exception {
+        var found = java.util.regex.Pattern.compile("texture: item/([a-z_]+)").matcher(Files.readString(RESOURCES.resolve("runes.yml")));
+        while (found.find()) assertTrue(Files.exists(RESOURCES.resolve("textures/item/" + found.group(1) + ".png")), found.group(1));
     }
 
     /** 한 가지에 집중했을 때 1시간에 강화석 약 50개, 마법가루 약 65개. 채굴과 낚시의 속도는 가정한 값 */

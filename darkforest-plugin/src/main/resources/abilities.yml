@@ -256,7 +256,9 @@ skills:
       description:
         - "적중 시 체력을 <math:'heal_flat/2':1>칸 회복합니다."
     targets:
+      # 기본으로는 어떤 장비에도 붙지 않습니다. 검에 붙이려면 enabled 를 true 로 바꾸세요.
       sword:
+        enabled: false
         level: max
         heal-flat: 2.0              # 적중당 기본 회복량 (체력 2 = 하트 1칸)
         heal-percent: 0              # 가한 피해 기준 추가 회복률(%)

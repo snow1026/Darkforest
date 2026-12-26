@@ -47,6 +47,7 @@ public final class DarkforestCommand {
                         .sub("send", send -> send.description("리소스팩 받기").playerOnly().executes(ctx ->
                                 Reply.result(ctx.sender(), Snow.get().pack().send(ctx.player()), "리소스팩을 요청했습니다."))));
         if (enhanceReady) new ItemCommand(darkforest, settings).build(root);
+        if (darkforest.runes() != null) new io.github.lumpq.darkforest.core.rune.RuneCommand(darkforest).build(root);
         if (enhanceReady) new EnhanceCommand(darkforest, settings).build(root);
         if (enchantReady) new EnchantCommand(darkforest, settings).build(root);
         if (darkforest.endAccess() != null) new EndCommand(darkforest, settings).build(root);

@@ -7,6 +7,7 @@ import io.github.lumpq.darkforest.core.enchant.cost.EnchantCostConfig;
 import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.text.Names;
 import io.github.lumpq.darkforest.core.text.Var;
+import io.github.lumpq.darkforest.core.rune.RuneService;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.util.Keys;
 import io.github.lumpq.darkforest.core.util.TextUtil;
@@ -160,6 +161,7 @@ public final class EnchantEngine {
             if (block.isEmpty()) pdc.remove(LINE_KEY);
             else pdc.set(LINE_KEY, PersistentDataType.STRING, joinPlain(block));
         });
+        RuneService.settle(item);
     }
 
     /** 설정이 바뀌기 전에 적힌 줄을 지금 설정에 맞게 다시 씀. 굴리거나 고정한 적이 없는 아이템은 건드리지 않음 */

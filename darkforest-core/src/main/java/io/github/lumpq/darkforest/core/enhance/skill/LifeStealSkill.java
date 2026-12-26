@@ -51,7 +51,7 @@ public final class LifeStealSkill extends BaseSkill implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand) return;
+        if (!(e.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || e.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.MAGIC) return;
         Active a = attackerActive(e.getDamager());
         if (a == null) return;
 

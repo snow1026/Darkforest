@@ -1,7 +1,13 @@
 package io.github.lumpq.darkforest.core;
 
 import io.github.lumpq.darkforest.core.materials.DismantleGui;
+import io.github.lumpq.darkforest.core.common.gui.ClickSounds;
 import io.github.lumpq.darkforest.core.materials.MaterialService;
+import io.github.lumpq.darkforest.core.rune.RuneAltar;
+import io.github.lumpq.darkforest.core.rune.RuneCombat;
+import io.github.lumpq.darkforest.core.rune.RuneEngraver;
+import io.github.lumpq.darkforest.core.rune.RuneLoot;
+import io.github.lumpq.darkforest.core.rune.RuneService;
 import io.github.lumpq.darkforest.Darkforest;
 import io.github.lumpq.darkforest.DarkforestProvider;
 import io.github.lumpq.darkforest.core.admin.Alerts;
@@ -116,6 +122,9 @@ public final class DarkforestImpl implements Darkforest, Listener {
     private StorageAudit storageAudit;
     private VoteService votes;
     private MaterialService materials;
+    private RuneService runes;
+    private RuneEngraver engraver;
+    private RuneCombat runeCombat;
     private FamilyBoard board;
     private FamilyRestore familyRestore;
     private EndListener endListener;
@@ -190,6 +199,8 @@ public final class DarkforestImpl implements Darkforest, Listener {
     public StorageAudit storageAudit() { return storageAudit; }
     public VoteService votes() { return votes; }
     public MaterialService materials() { return materials; }
+    public RuneService runes() { return runes; }
+    public RuneEngraver engraver() { return engraver; }
     public FamilyBoard board() { return board; }
     public FamilyRestore familyRestore() { return familyRestore; }
 
@@ -275,10 +286,22 @@ public final class DarkforestImpl implements Darkforest, Listener {
         pylonTask = Scheduler.runGlobalTimer(plugin, guarded("파일런", pylonService::tick), interval, interval);
     }
 
-    /** 강화석과 마법가루 얻기: 채굴, 낚시, 제작, 분해 */
+    /** 강화석과 마법가루 얻기(채굴, 낚시, 제작, 분해)와, 모루에서 이어지는 룬 */
     public void startMaterials() {
         materials = new MaterialService(this);
         listen(materials);
+        listen(new ClickSounds(plugin));
+        runes = new RuneService(this);
+        listen(runes);
+        runeCombat = new RuneCombat(this, runes);
+        listen(runeCombat);
+        listen(runeCombat.statuses());
+        listen(new RuneLoot(this, runes));
+        Scheduler.runGlobalTimer(plugin, guarded("룬", runeCombat::tick), 20L, 10L);
+        engraver = new RuneEngraver(this, runes);
+        RuneAltar altar = new RuneAltar(this, runes);
+        altar.engraver(engraver);
+        engraver.altar(altar);
         new DismantleGui(this, materials).register();
     }
 
@@ -401,6 +424,7 @@ public final class DarkforestImpl implements Darkforest, Listener {
             if (pylonService != null) pylonService.shutdown();
         });
         safely("재료 조합법", () -> { if (materials != null) materials.shutdown(); });
+        safely("룬", () -> { if (runeCombat != null) runeCombat.shutdown(); });
         safely("이름표 패킷", () -> nameTagPackets.unregister(plugin));
         safely("게임룰", () -> { if (gameRules != null) gameRules.stop(); });
         safely("아바타", () -> { if (avatarManager != null) avatarManager.shutdown(); });

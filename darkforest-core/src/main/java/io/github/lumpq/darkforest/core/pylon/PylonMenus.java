@@ -4,6 +4,7 @@ import org.bukkit.inventory.ItemStack;
 import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.auth.AuthUser;
+import io.github.lumpq.darkforest.core.common.gui.ClickSounds;
 import io.github.lumpq.darkforest.core.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.core.common.gui.MenuWindow;
 import io.github.lumpq.darkforest.core.family.FamilyData;
@@ -73,7 +74,7 @@ public final class PylonMenus {
     /** 버튼을 누를 때 소리를 냄. 빈칸과 채움 아이템은 제외 */
     static SnowGui clicks(PylonService pylons, SnowGui gui, ConfigurationSection s) {
         Material filler = Material.matchMaterial(s.getString("filler.material", "GRAY_STAINED_GLASS_PANE"));
-        return gui.onClick(click -> {
+        return gui.id(ClickSounds.OWN).onClick(click -> {
             ItemStack item = click.clicked();
             if (!ItemUtil.isEmpty(item) && item.getType() != filler) pylons.sound(click.player(), "click");
         });

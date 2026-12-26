@@ -30,6 +30,7 @@ public final class Configs {
             new MainFile("players.yml", List.of("auth", "evaluation", "avatar")),
             new MainFile("team.yml", List.of("family", "game", "rules")),
             new MainFile("items.yml", List.of("materials")),
+            new MainFile("runes.yml", List.of("runes")),
             new MainFile("pylon.yml", List.of("pylon", "pylon-menu")));
 
     /** 들여쓰기, 한 줄짜리 목록이나 묶음, 그 옆의 주석 */

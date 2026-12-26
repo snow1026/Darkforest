@@ -29,6 +29,7 @@ public final class Reloads {
             actions.get("enchant").run();
             if (darkforest.materials() != null) darkforest.materials().reload();
         });
+        actions.put("rune", () -> { if (darkforest.runes() != null) darkforest.runes().reload(); });
         actions.put("end", () -> {
             if (darkforest.endAccess() != null) darkforest.endAccess().reload();
             darkforest.startTasks();
@@ -69,6 +70,7 @@ public final class Reloads {
             case "enchant.yml" -> "enchant";
             case "items.yml" -> "item";
             case "pylon.yml" -> "pylon";
+            case "runes.yml" -> "rune";
             case "config.yml" -> switch (root) {
                 case "backup" -> "backup";
                 case "textures", "debug", "logging", "notice", "update-check", "admin" -> "game";

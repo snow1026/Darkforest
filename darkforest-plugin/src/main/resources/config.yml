@@ -7,6 +7,7 @@
 #   items.yml      커스텀 아이템, 장비 그룹, 비용
 #   enhance.yml    강화           abilities.yml  강화 능력치와 특수 능력
 #   enchant.yml    랜덤 인챈트
+#   runes.yml      룬의 효과와 등급, 얻는 곳, 강화와 각인
 
 # 강화(Enhance) 시스템 전체 사용 여부.
 enhance:
@@ -122,7 +123,8 @@ feedback:
     enabled: true
 
   sounds:
-    select: { sound: "ui.button.click", volume: 1.0, pitch: 1.2 }
+    select: { sound: "item.armor.equip_iron", volume: 1.0, pitch: 1.1 }   # 창에 아이템을 올릴 때
+    click: { sound: "ui.button.click", volume: 0.5, pitch: 1.2 }          # 모든 창의 버튼을 누를 때. 파일런 메뉴는 pylon.yml 의 pylon.sounds.click
 
 # 강화 결과 기록. enhance/enhance-log.txt 에 저장합니다.
 logging:

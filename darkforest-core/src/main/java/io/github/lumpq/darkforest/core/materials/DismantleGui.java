@@ -72,6 +72,7 @@ public final class DismantleGui {
     /** @return 분해할 수 없는 이유(메시지 키). 분해할 수 있으면 null */
     private String refusal(ItemStack item) {
         if (darkforest.items().idOf(item) != null || pieces(config(), item) <= 0) return "not-dismantlable";
+        if (!config().getBoolean("allow-engraved", false) && darkforest.runes() != null && darkforest.runes().engraved(item) != null) return "engraved";
         if (!config().getBoolean("allow-enhanced", false) && darkforest.enhanceEngine().getLevel(item) > 0) return "enhanced";
         if (!config().getBoolean("allow-enchanted", true) && !item.getEnchantments().isEmpty()) return "enchanted";
         return null;
