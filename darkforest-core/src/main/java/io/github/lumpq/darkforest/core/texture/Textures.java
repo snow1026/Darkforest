@@ -71,7 +71,7 @@ public final class Textures implements Listener {
         boards.put("pylon_shop_3", 3);
         boards.put("pylon_alerts_3", 3);
         boards.put("avatar_5", 5);
-        boards.put("admin_main_5", 5);
+        boards.put("admin_main_4", 4);
         boards.put("admin_list_6", 6);
         boards.put("admin_confirm_3", 3);
         return Collections.unmodifiableMap(boards);

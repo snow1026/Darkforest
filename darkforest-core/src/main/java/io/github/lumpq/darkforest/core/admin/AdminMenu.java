@@ -53,25 +53,25 @@ public final class AdminMenu {
     public void open(Player player) {
         Map<Integer, Button> buttons = new LinkedHashMap<>();
         GameService game = darkforest.gameService();
-        buttons.put(10, button(window.icon(player, Material.COMPARATOR, "settings", "<#bfe3ff>설정", "<gray>모든 yml 값을 창에서 바꿉니다."), settings::open).needs(Access.SETTINGS));
-        if (darkforest.familyService() != null) buttons.put(12, button(window.icon(player, Material.WHITE_BANNER, "family", "<#bfe3ff>가문", "<gray>가문 <white>" + darkforest.familyService().store().all().size() + "개"), viewer -> families(viewer, 0)));
+        buttons.put(21, button(window.icon(player, Material.COMPARATOR, "settings", "<#bfe3ff>설정", "<gray>모든 yml 값을 창에서 바꿉니다."), settings::open).needs(Access.SETTINGS));
+        if (darkforest.familyService() != null) buttons.put(13, button(window.icon(player, Material.WHITE_BANNER, "family", "<#bfe3ff>가문", "<gray>가문 <white>" + darkforest.familyService().store().all().size() + "개"), viewer -> families(viewer, 0)));
         if (darkforest.pylonService() != null) buttons.put(14, button(window.icon(player, Material.BEACON, null, "<#bfe3ff>파일런", "<gray>설치됨 <white>" + darkforest.pylonService().all().size() + "개"), viewer -> pylons(viewer, 0)));
         if (game != null) {
             buttons.put(16, button(window.icon(player, Material.SKELETON_SKULL, "death", "<#bfe3ff>사망 제한", "<gray>접속이 막힌 사람 <white>" + game.banned().size() + "명"), viewer -> deaths(viewer, 0)));
-            buttons.put(28, button(window.icon(player, Material.IRON_SWORD, "game", "<#bfe3ff>팀 게임", game.paused() ? "<yellow>멈춤" : game.running() ? "<green>진행 중" : "<gray>진행 중이 아님"), this::game));
-            buttons.put(38, button(window.icon(player, game.paused() ? Material.LIME_DYE : Material.ORANGE_DYE, "pause", game.paused() ? "<green>게임 다시 시작" : "<#ffd98f>게임 일시정지", !game.running() ? "<gray>진행 중인 게임이 없습니다." : game.paused() ? "<gray>멈춰 있던 시간만큼 모든 시간을 미룹니다." : "<gray>피해, 건축, 사망 제한 시간을 멈춥니다."), viewer -> pause(viewer, this::open)).needs(Access.GAME));
+            buttons.put(11, button(window.icon(player, Material.IRON_SWORD, "game", "<#bfe3ff>팀 게임", game.paused() ? "<yellow>멈춤" : game.running() ? "<green>진행 중" : "<gray>진행 중이 아님"), this::game));
+            buttons.put(12, button(window.icon(player, game.paused() ? Material.LIME_DYE : Material.ORANGE_DYE, "pause", game.paused() ? "<green>게임 다시 시작" : "<#ffd98f>게임 일시정지", !game.running() ? "<gray>진행 중인 게임이 없습니다." : game.paused() ? "<gray>멈춰 있던 시간만큼 모든 시간을 미룹니다." : "<gray>피해, 건축, 사망 제한 시간을 멈춥니다."), viewer -> pause(viewer, this::open)).needs(Access.GAME));
         }
-        buttons.put(20, button(window.icon(player, Material.SPYGLASS, "players", "<#bfe3ff>플레이어 조사", "<gray>접속, 가문, 전투, 채굴 기록을 봅니다."), viewer -> players(viewer, 0)));
-        buttons.put(24, button(window.icon(player, Material.WRITABLE_BOOK, "log", "<#bfe3ff>관리자 기록", "<gray>누가 무엇을 바꿨는지 봅니다."), viewer -> logs(viewer, "", 0)));
+        buttons.put(15, button(window.icon(player, Material.SPYGLASS, "players", "<#bfe3ff>플레이어 조사", "<gray>접속, 가문, 전투, 채굴 기록을 봅니다."), viewer -> players(viewer, 0)));
+        buttons.put(19, button(window.icon(player, Material.WRITABLE_BOOK, "log", "<#bfe3ff>관리자 기록", "<gray>누가 무엇을 바꿨는지 봅니다."), viewer -> logs(viewer, "", 0)));
         boolean closed = darkforest.maintenance().enabled();
-        buttons.put(42, button(window.icon(player, Material.IRON_DOOR, "maintenance", closed ? "<green>점검 끝내기" : "<#ffd98f>점검 모드", closed ? "<yellow>지금은 관리자만 접속할 수 있습니다." : "<gray>관리자만 접속할 수 있게 합니다."), this::maintenance).needs(Access.GAME));
-        buttons.put(30, button(window.icon(player, Material.CLOCK, "hours", "<#bfe3ff>운영 시간", "<gray>" + Mini.escape(darkforest.hours().status()), "<yellow>클릭하면 설정을 엽니다"), viewer -> settings.open(viewer, "world.yml", "server-hours")).needs(Access.SETTINGS));
+        buttons.put(24, button(window.icon(player, Material.IRON_DOOR, "maintenance", closed ? "<green>점검 끝내기" : "<#ffd98f>점검 모드", closed ? "<yellow>지금은 관리자만 접속할 수 있습니다." : "<gray>관리자만 접속할 수 있게 합니다."), this::maintenance).needs(Access.GAME));
+        buttons.put(22, button(window.icon(player, Material.CLOCK, "hours", "<#bfe3ff>운영 시간", "<gray>" + Mini.escape(darkforest.hours().status()), "<yellow>클릭하면 설정을 엽니다"), viewer -> settings.open(viewer, "world.yml", "server-hours")).needs(Access.SETTINGS));
         long next = darkforest.backups().untilNext();
-        buttons.put(32, button(window.icon(player, Material.ENDER_CHEST, "backup", "<#bfe3ff>백업", "<gray>보관 중 <white>" + darkforest.backups().list().size() + "개", next < 0 ? "<red>자동 백업 꺼짐" : "<gray>다음 자동 백업: <white>" + GameService.format(next) + " 뒤",
+        buttons.put(23, button(window.icon(player, Material.ENDER_CHEST, "backup", "<#bfe3ff>백업", "<gray>보관 중 <white>" + darkforest.backups().list().size() + "개", next < 0 ? "<red>자동 백업 꺼짐" : "<gray>다음 자동 백업: <white>" + GameService.format(next) + " 뒤",
                 darkforest.backups().scheduled() == null ? "" : "<yellow>복원 예약됨"), viewer -> backups(viewer, 0)));
-        buttons.put(40, button(window.icon(player, Material.WRITTEN_BOOK, "list", "<#bfe3ff>규칙", "<gray>설정으로 만든 게임 규칙을 보냅니다.", "<gray>Discord: " + (darkforest.auth() != null && darkforest.auth().botConnected() ? "<green>연결됨" : "<red>연결되지 않음")), this::rules));
-        buttons.put(34, button(window.icon(player, Material.LIGHTNING_ROD, "reload", "<#bfe3ff>다시 읽기", "<gray>파일을 직접 고친 뒤 적용합니다."), this::reload).needs(Access.SETTINGS));
-        buttons.put(22, new Button(window.icon(player, Material.NETHER_STAR, "info", "<white>서버 상태", "<gray>접속 중 <white>" + Bukkit.getOnlinePlayers().size() + "명", "<gray>운영 시간: <white>" + Mini.escape(darkforest.hours().status()),
+        buttons.put(20, button(window.icon(player, Material.WRITTEN_BOOK, "list", "<#bfe3ff>규칙", "<gray>설정으로 만든 게임 규칙을 보냅니다.", "<gray>Discord: " + (darkforest.auth() != null && darkforest.auth().botConnected() ? "<green>연결됨" : "<red>연결되지 않음")), this::rules));
+        buttons.put(25, button(window.icon(player, Material.LIGHTNING_ROD, "reload", "<#bfe3ff>다시 읽기", "<gray>파일을 직접 고친 뒤 적용합니다."), this::reload).needs(Access.SETTINGS));
+        buttons.put(10, new Button(window.icon(player, Material.NETHER_STAR, "info", "<white>서버 상태", "<gray>접속 중 <white>" + Bukkit.getOnlinePlayers().size() + "명", "<gray>운영 시간: <white>" + Mini.escape(darkforest.hours().status()),
                 "<gray>팀 게임: " + (game != null && game.running() ? "<green>진행 중" : "<white>대기 중"), "<gray>서버 속도: <white>" + Math.round(darkforest.watch().tps() * 10) / 10d + " TPS"), click -> { }));
         window.buttons(player, "Darkforest 관리", buttons);
     }

@@ -47,7 +47,7 @@ final class AdminWindow {
 
     // ------------------------------------------------------------ 창
     private void show(Player player, String design, int rows, String title, Map<Integer, Button> buttons, boolean framed, int fillerFrom) {
-        String board = darkforest.textures().title(player, "gui/" + design, rows, framed ? buttons.keySet() : buttons.keySet().stream().filter(slot -> slot >= fillerFrom).toList(), FRAME, title);
+        String board = darkforest.textures().title(player, "gui/" + design, rows, framed ? buttons.keySet() : buttons.keySet().stream().filter(slot -> fillerFrom > 0 && slot >= fillerFrom).toList(), FRAME, title);
         SnowGui gui = SnowGui.of(darkforest.plugin(), board == null ? "<dark_blue>" + title : board).rows(rows).lockPlayerInventory().clickCooldown(3);
         if (board == null) for (int slot = fillerFrom; slot < rows * 9; slot++) {
             if (!buttons.containsKey(slot)) gui.set(slot, SnowItem.of(Material.BLACK_STAINED_GLASS_PANE).name(" ").hideTooltip());
@@ -60,7 +60,8 @@ final class AdminWindow {
         gui.open(player);
     }
 
-    void buttons(Player player, String title, Map<Integer, Button> buttons) { show(player, "admin_main", 5, title, buttons, true, 0); }
+    /** 테두리가 붙으면 격자처럼 보이므로 버튼마다의 테두리는 그리지 않음 */
+    void buttons(Player player, String title, Map<Integer, Button> buttons) { show(player, "admin_main", 4, title, buttons, false, 0); }
 
     /**
      * @param extras 맨 아래 줄에 더 넣을 버튼
