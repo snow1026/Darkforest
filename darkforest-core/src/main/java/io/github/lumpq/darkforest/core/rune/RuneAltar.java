@@ -1,5 +1,9 @@
 package io.github.lumpq.darkforest.core.rune;
 
+import io.github.lumpq.darkforest.core.util.TextUtil;
+import io.github.lumpq.darkforest.rune.event.RuneUpgradedEvent;
+import io.github.lumpq.darkforest.rune.event.RuneUpgradeEvent;
+import io.github.lumpq.darkforest.rune.RuneUpgrade;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.core.cost.CostLines;
@@ -107,10 +111,17 @@ public final class RuneAltar {
         ConfigurationSection s = next == null ? null : config().getConfigurationSection("grades." + next.grade().key());
         if (s == null) return null;
         var items = darkforest.enhanceEngine().costs().items();
-        List<CostSpec> costs = CostParser.entries(s, "costs", darkforest.plugin().getLogger(), items, false, "runes.yml upgrade." + next.grade().key(), darkforest.costs());
+        String key = rune.element().kinds().stream().map(kind -> "costs-" + kind).filter(s::contains).findFirst().orElse("costs");
+        List<CostSpec> costs = CostParser.entries(s, key, darkforest.plugin().getLogger(), items, false, "runes.yml upgrade." + next.grade().key(), darkforest.costs());
         List<ItemStack> icons = new ArrayList<>();
-        for (Map<?, ?> raw : s.getMapList("costs")) icons.add(raw.get("item") == null ? null : darkforest.items().create(String.valueOf(raw.get("item")), 1));
+        for (Map<?, ?> raw : s.getMapList(key)) icons.add(raw.get("item") == null ? null : darkforest.items().create(String.valueOf(raw.get("item")), 1));
         return new Price(Math.clamp(s.getDouble("chance", 0), 0, 100), costs, icons);
+    }
+
+    /** @return 공개 API에 보여 줄 강화 조건. 더 올릴 수 없으면 null */
+    RuneUpgrade upgrade(Rune rune) {
+        Price price = price(rune);
+        return price == null ? null : new RuneUpgrade(rune.next().view(), price.chance(), price.costs().stream().map(CostSpec::entry).toList());
     }
 
     private static CostContext context(Player player, ItemStack item, View view, Rune rune) {
@@ -315,12 +326,26 @@ public final class RuneAltar {
         Rune rune = rune(item);
         Price price = rune == null ? null : price(rune);
         CostContext context = price == null ? null : context(player, item, view, rune);
-        if (!enabled() || price == null || !ready(player, view, item, rune, price) || !CostService.tryCharge(price.costs(), context)) {
+        if (!enabled() || price == null || !ready(player, view, item, rune, price)) {
             refuse(player, session, view);
             return;
         }
         Rune next = rune.next();
-        boolean success = ThreadLocalRandom.current().nextDouble(100) < price.chance();
+        RuneUpgradeEvent pre = new RuneUpgradeEvent(player, item, rune.view(), next.view(), price.chance());
+        Bukkit.getPluginManager().callEvent(pre);
+        if (pre.isCancelled()) {
+            if (pre.getCancelMessage() != null) TextUtil.send(player, pre.getCancelMessage());
+            view.phase = "";
+            runes.sound(player, "invalid");
+            refresh(player, session, view);
+            return;
+        }
+        // 이벤트를 받은 플러그인이 인벤토리를 바꿨을 수 있음
+        if (source(player, view) == null || !CostService.tryCharge(price.costs(), context)) {
+            refuse(player, session, view);
+            return;
+        }
+        boolean success = ThreadLocalRandom.current().nextDouble(100) < pre.getChance();
         Var vars = Var.all(Var.text("player", player.getName()), Var.mini("rune", runes.nameOf(success ? next : rune)), Var.mini("grade", runes.gradeName(success ? next.grade() : rune.grade())));
         if (success) {
             raise(player, view, rune, next);
@@ -334,6 +359,7 @@ public final class RuneAltar {
             runes.notice().send(player, "failed", vars);
             runes.sound(player, "fail");
         }
+        Bukkit.getPluginManager().callEvent(new RuneUpgradedEvent(player, rune.view(), next.view(), success));
         if (!config().getBoolean("effect.enabled", true)) {
             refresh(player, session, view);
             return;

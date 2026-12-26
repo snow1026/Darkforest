@@ -23,8 +23,8 @@ public final class RuneCommand {
     }
 
     private RuneService runes() {
-        if (darkforest.runes() == null) throw new CommandException("룬 기능이 시작되지 않았습니다.");
-        return darkforest.runes();
+        if (darkforest.runeService() == null) throw new CommandException("룬 기능이 시작되지 않았습니다.");
+        return darkforest.runeService();
     }
 
     public void build(Commands root) {
@@ -32,7 +32,7 @@ public final class RuneCommand {
         Argument<String> rune = Arguments.<String>custom("룬", (sender, input) -> {
             if (runes().create(input, 1) == null) throw new CommandException("없는 룬: " + input + ". 속성:등급 형식입니다. 예) flame:legendary");
             return input;
-        }).suggests(ctx -> darkforest.runes() == null ? List.of() : darkforest.runes().book().ids());
+        }).suggests(ctx -> darkforest.runeService() == null ? List.of() : darkforest.runeService().book().ids());
         Argument<Integer> amount = Arguments.integer("수량", 1, 6400).suggests(ctx -> List.of("1", "16", "64")).optional(sender -> 1);
         root.sub("rune", node -> node.aliases("룬").description("룬 관리").permission(Access.VIEW)
                 .sub("give", sub -> sub.permission(Access.GAME).aliases("지급").description("룬 지급. 룬은 속성:등급").argument(players).argument(rune).argument(amount).executes(ctx -> {

@@ -154,8 +154,9 @@ public final class StatTicker implements Runnable, Listener {
         }
     }
 
+    /** force_ 는 이름을 바꾸기 전 버전이 붙이던 것. 플레이어 데이터에 저장된 채 남아 장비를 벗어도 사라지지 않음 */
     static boolean isManagedModifier(NamespacedKey key, String namespace) {
-        return key.getNamespace().equals(namespace) && key.getKey().startsWith("enhance_");
+        return key.getNamespace().equals(namespace) && (key.getKey().startsWith("enhance_") || key.getKey().startsWith("force_"));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

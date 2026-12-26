@@ -393,7 +393,8 @@ final class RuleBook {
         }
         addIf(on("nether-fire.enabled"), "fire", "네더에서는 화염 저항 효과가 없으면 몸에 불이 붙습니다.");
         addIf(on("warden-drop.enabled"), "warden", "워든을 잡으면 " + percent(Math.min(1, c.getDouble("warden-drop.chance"))) + " 확률로 화염 저항 포션(" + time("warden-drop.duration") + ")을 " + c.getInt("warden-drop.amount") + "개 얻습니다.");
-        if (on("structure-loot.enabled")) for (String id : List.of("enchant-dust", "enhance-stone")) {
+        if (on("structure-loot.enabled")) for (String id : c.getConfigurationSection("structure-loot").getKeys(false)) {
+            if (!c.isConfigurationSection("structure-loot." + id)) continue;
             String path = "structure-loot." + id;
             addIf(on(path + ".enabled"), "loot-" + id, "구조물 상자에서 " + percent(c.getDouble(path + ".chance")) + " 확률로 " + josa(item(id), "이", "가") + " " + c.getInt(path + ".min-amount") + "~" + c.getInt(path + ".max-amount")
                     + "개씩 최대 " + c.getInt(path + ".max-stacks") + "묶음 나옵니다.");

@@ -1,11 +1,15 @@
 package io.github.lumpq.darkforest.core.rune;
 
+import org.bukkit.Bukkit;
+import io.github.lumpq.darkforest.rune.event.RuneEngravedEvent;
+import io.github.lumpq.darkforest.rune.event.RuneEngraveEvent;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.gui.ConfigItem;
 import io.github.lumpq.darkforest.core.rune.RuneBook.Rune;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.text.Mini;
 import io.github.lumpq.darkforest.core.text.Var;
+import io.github.lumpq.darkforest.core.util.ItemUtil;
 import io.github.lumpq.darkforest.core.util.TextUtil;
 import io.github.lumpq.snowlib.event.SnowEvents;
 import io.github.lumpq.snowlib.gui.GuiSession;
@@ -99,7 +103,12 @@ public final class RuneEngraver {
         if (board == null && s.getBoolean("filler.enabled", true)) gui.fill(icon(player, "filler", Var.all(), Map.of()));
         gui.dynamic(s.getInt("gear-slot", 11), viewer -> {
             ItemStack gear = gear(viewer, view);
-            return gear == null ? icon(viewer, "gear-empty", Var.all(), Map.of()) : SnowItem.of(gear.clone());
+            if (gear == null) return icon(viewer, "gear-empty", Var.all(), Map.of());
+            Rune own = runes.engravedRune(gear);
+            if (own == null || runes.config().getStringList("engrave.lore").contains("<effects>")) return SnowItem.of(gear.clone());
+            List<String> lore = ItemUtil.lore(gear.getItemMeta()); // 장비에는 기술 이름만 적혀 있으므로 자세한 수치를 덧붙임
+            lore.addAll(runes.effects(own));
+            return SnowItem.of(gear.clone()).lore(lore.toArray(String[]::new));
         }, click -> {
             if (view.gear >= 0) runes.sound(click.player(), "remove");
             view.gear = -1;
@@ -183,6 +192,20 @@ public final class RuneEngraver {
             refuse(player, why, Var.text("groups", runes.groupNames(rune)));
             return;
         }
+        Rune before = runes.engravedRune(gear);
+        RuneEngraveEvent pre = new RuneEngraveEvent(player, gear, rune.view(), before == null ? null : before.view());
+        Bukkit.getPluginManager().callEvent(pre);
+        if (pre.isCancelled()) {
+            if (pre.getCancelMessage() != null) TextUtil.send(player, pre.getCancelMessage());
+            runes.sound(player, "invalid");
+            return;
+        }
+        gear = gear(player, view); // 이벤트를 받은 플러그인이 인벤토리를 바꿨을 수 있음
+        if (gear == null || rune(player, view) == null) {
+            refuse(player, "engrave-not-ready");
+            session.refresh();
+            return;
+        }
         runes.takeOne(player, rune.id());
         String name = TextUtil.effectiveName(gear);
         ItemStack done = gear.clone();
@@ -193,6 +216,7 @@ public final class RuneEngraver {
         runes.notice().send(player, "engraved", Var.mini("gear", name), Var.mini("rune", runes.nameOf(rune)));
         runes.sound(player, "engrave");
         runes.celebrate(player, rune.grade());
+        Bukkit.getPluginManager().callEvent(new RuneEngravedEvent(player, done, rune.view(), before == null ? null : before.view()));
         session.refresh();
     }
 }

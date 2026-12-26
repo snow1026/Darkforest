@@ -21,6 +21,10 @@ public interface ItemApi {
     String ENCHANT_DUST = "enchant-dust";
     /** 강화 실패로 인한 파괴와 하락을 막는 기본 아이템의 ID입니다. */
     String PROTECT_STONE = "protect-stone";
+    /** 룬을 강화할 때 쓰는 기본 아이템의 ID입니다. */
+    String MAGIC_SHARD = "magic-shard";
+    /** 높은 등급의 룬을 강화할 때 쓰는 기본 아이템의 ID입니다. */
+    String MAGIC_PIECE = "magic-piece";
 
     /**
      * 정의된 아이템 ID를 반환합니다.

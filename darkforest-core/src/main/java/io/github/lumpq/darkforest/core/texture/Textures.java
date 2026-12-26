@@ -49,7 +49,7 @@ public final class Textures implements Listener {
     private static final int WIDTH = 176;
     /** 모서리 장식이 창 밖으로 나오도록 이미지 둘레에 둔 여백 */
     private static final int MARGIN = 12;
-    private static final List<String> BASE_ITEMS = List.of("enhance_stone", "enchant_dust", "protect_stone",
+    private static final List<String> BASE_ITEMS = List.of("enhance_stone", "enchant_dust", "protect_stone", "magic_shard", "magic_piece",
             "button_enhance", "button_enhance_off", "button_max", "button_info", "button_dismantle", "button_dismantle_off", "result_hint", "button_roll", "button_roll_off",
             "button_lock", "button_lock_off", "button_back", "slot_hint",
             "tome_free", "tome_locked", "tome_unlockable", "tome_cursed", "tome_limit",
@@ -61,12 +61,22 @@ public final class Textures implements Listener {
     /** 룬의 속성과 그 등급. 등급마다의 룬 그림과 검격 그림 6장이 있음 */
     private static final Map<String, List<String>> RUNES = runes();
     /** 룬 기술의 그림. 이름마다 6장 */
-    private static final List<String> EFFECTS = List.of("flame", "frost", "freeze", "thunder", "bolt", "poison", "gust", "steel", "earth", "quake", "splash", "wave", "blood", "mark", "orb", "tentacle");
+    private static final List<String> EFFECTS = List.of("flame", "frost", "thunder", "bolt", "poison", "gust", "steel", "earth", "quake", "splash", "wave", "blood", "mark", "orb", "tentacle",
+            "flash", "halo", "pillar", "beam", "shade", "wisp", "souls", "vortex", "crush",
+            "cut_wind", "cut_void", "void", "rift", "creation", "blade", "genesis",
+            "cut_space", "space", "seam", "gate", "ruin", "crater", "doom", "banner", "feeler", "devour", "maw", "clock", "dial", "chaos", "charm", "mad", "fate", "dice", "order", "judge", "court", "life", "spirit", "leaf", "tree", "meadow", "wither");
+    /** HUD와 머리 위에 보이는 상태 */
+    private static final List<String> STATUSES = List.of("combat", "burn", "chill", "freeze", "venom", "crack", "root", "soaked", "marked", "lit", "weight", "wind", "rush", "guard", "stance", "regen", "focus", "veil", "souls", "hollow", "primed", "blades", "realm",
+            "shattered", "sapped", "weakened", "stasis", "warped", "charmed", "unlucky", "sealed", "gate", "war", "avatar", "feast", "law", "spirit");
+    /** HUD에 아이콘이 있는 바닐라 효과 */
+    public static final List<String> POTIONS = List.of("speed", "slowness", "haste", "mining_fatigue", "strength", "weakness", "regeneration", "poison", "wither", "resistance", "fire_resistance", "blindness", "darkness",
+            "glowing", "levitation", "absorption", "invisibility", "jump_boost", "slow_falling", "hunger", "night_vision", "water_breathing");
     private static final List<String> GRADES = List.of("common", "rare", "epic", "legendary", "mythic", "genesis");
     private static final List<String> ITEMS = items();
 
     private final JavaPlugin plugin;
     private final Set<UUID> loaded = ConcurrentHashMap.newKeySet();
+    private boolean hearts;
 
     /** 룬 그림까지 더한 아이템 텍스처 */
     private static List<String> items() {
@@ -75,7 +85,10 @@ public final class Textures implements Listener {
         RUNES.forEach((element, grades) -> {
             for (String grade : grades) out.add("rune_" + element + "_" + grade);
             for (int frame = 0; frame < 6; frame++) out.add("fx_slash_" + element + "_" + frame);
+            for (int frame = 0; frame < 6; frame++) out.add("fx_trail_" + element + "_" + frame);
         });
+        for (String status : STATUSES) if (!status.equals("combat")) out.add("status_" + status);
+        for (int digit = 0; digit < 10; digit++) out.add("status_num_" + digit);
         for (String effect : EFFECTS) for (int frame = 0; frame < 6; frame++) out.add("fx_" + effect + "_" + frame);
         return List.copyOf(out);
     }
@@ -83,7 +96,8 @@ public final class Textures implements Listener {
     private static Map<String, List<String>> runes() {
         Map<String, List<String>> out = new LinkedHashMap<>();
         for (String basic : List.of("flame", "frost", "thunder", "poison", "wind", "steel", "earth", "water")) out.put(basic, List.of("common", "rare", "epic", "legendary"));
-        out.put("blood", List.of("rare", "epic", "legendary", "mythic"));
+        for (String rare : List.of("blood", "light", "dark", "soul", "gravity")) out.put(rare, List.of("rare", "epic", "legendary", "mythic"));
+        for (String epic : List.of("void", "creation", "space", "destruction", "war", "devour", "time", "chaos", "fate", "order", "life")) out.put(epic, List.of("epic", "legendary", "mythic", "genesis"));
         return out;
     }
 
@@ -93,7 +107,7 @@ public final class Textures implements Listener {
     private static Map<String, Integer> boards() {
         Map<String, Integer> boards = new LinkedHashMap<>();
         // 차례로 바꿔 움직이는 룬 강화 창: 평소, 힘이 모일 때, 실패했을 때, 오른 등급마다 빛날 때
-        for (String phase : List.of("", "_charge", "_fail", "_rare", "_epic", "_legendary", "_mythic")) for (int frame = 0; frame < 8; frame++) boards.put("rune_altar" + phase + frame + "_5", 5);
+        for (String phase : List.of("", "_charge", "_fail", "_rare", "_epic", "_legendary", "_mythic", "_genesis")) for (int frame = 0; frame < 8; frame++) boards.put("rune_altar" + phase + frame + "_5", 5);
         for (int frame = 0; frame < 8; frame++) boards.put("rune_engrave" + frame + "_5", 5);
         boards.put("pylon_menu_4", 4);
         boards.put("pylon_tree_6", 6);
@@ -127,6 +141,8 @@ public final class Textures implements Listener {
         }
         BOARDS.forEach((name, rows) -> FontTexture.from(plugin, "gui/" + name, TextureSource.resource(plugin, "textures/gui/" + name + ".png"),
                 114 + rows * 18 + MARGIN * 2, TITLE_Y + MARGIN));
+        ItemTexture.builder(plugin, "model/ice_shard").source(TextureSource.resource(plugin, "textures/model/ice_shard.json")).build();
+        registerHud();
         for (String frame : FRAMES) for (int row = 0; row < 6; row++) {
             FontTexture.from(plugin, frame(frame, row), TextureSource.resource(plugin, "textures/gui/frame_" + frame + ".png"), FRAME_SIZE, TITLE_Y - (17 + 18 * row - FRAME_BORDER));
         }
@@ -142,6 +158,35 @@ public final class Textures implements Listener {
             plugin.getLogger().warning("pack 폴더를 만들지 못했습니다: " + e.getMessage());
         }
     }
+
+    /** 액션바 글자의 위쪽 끝은 화면 아래에서 72픽셀. ascent 를 줄인 만큼 아래로 내려감 */
+    private static int below(int bottom) { return bottom - 65; }
+
+    private void hud(String name, int height, int bottom) { FontTexture.from(plugin, "hud/" + name, TextureSource.resource(plugin, "textures/hud/" + name.substring(4) + ".png"), height, below(bottom)); }
+
+    private void registerHud() {
+        hud("hud_bar", 9, 39);
+        for (int size = 1; size <= 64; size *= 2) {
+            hud("hud_fill_" + size, 7, 38);
+            hud("hud_line_" + size, 2, 33);
+        }
+        for (int digit = 0; digit < 10; digit++) {
+            hud("hud_num_" + digit, 7, 38);
+            hud("hud_tiny_" + digit, 5, 32);
+        }
+        for (String sign : List.of("heart", "slash", "dot")) hud("hud_num_" + sign, 7, 38);
+        for (String status : STATUSES) hud("hud_status_" + status, 11, 38);
+        for (String potion : POTIONS) hud("hud_status_potion_" + potion, 11, 38);
+        hearts = plugin.getConfig().getBoolean("textures.enabled", true) && plugin.getConfig().getBoolean("hud.enabled", true) && plugin.getConfig().getBoolean("hud.health.enabled", true);
+        if (!hearts) return;
+        // 한 줄 체력이 대신하므로 원래 하트를 투명하게 함. 탈것의 하트는 그대로
+        List<String> names = new ArrayList<>(List.of("container", "container_blinking", "container_hardcore", "container_hardcore_blinking"));
+        for (String kind : List.of("", "absorbing_", "frozen_", "poisoned_", "withered_")) for (String mode : List.of("", "hardcore_")) for (String size : List.of("full", "half")) for (String blink : List.of("", "_blinking")) names.add(kind + mode + size + blink);
+        for (String name : names) VanillaTexture.replace(plugin, "gui/sprites/hud/heart/" + name, TextureSource.resource(plugin, "textures/hud/empty.png"));
+    }
+
+    /** 원래 하트를 지우고 한 줄 체력으로 보여 주는지. 서버를 켤 때 정해짐 */
+    public boolean hearts() { return hearts; }
 
     public int count() { return GUIS.size() + ITEMS.size() + BOARDS.size() + FRAMES.size() + LINKS.size(); }
 
@@ -227,12 +272,15 @@ public final class Textures implements Listener {
         return out.append(heading("gui/" + name, title)).toString();
     }
 
+    /** 색을 입히지 않은 글자 이미지. 아직 팩에 없으면 빈 문자열 */
+    public static String raw(String name) { return FontTexture.fromId("darkforest:" + name).text(); }
+
     private static String glyph(String name) {
-        String text = FontTexture.fromId("darkforest:" + name).text();
+        String text = raw(name);
         return text.isEmpty() ? "" : "<white>" + text + "</white>";
     }
 
-    private static String shift(int pixels) { return pixels == 0 ? "" : "<shift:" + pixels + ">"; }
+    public static String shift(int pixels) { return pixels == 0 ? "" : "<shift:" + pixels + ">"; }
 
     @EventHandler
     public void onStatus(PlayerResourcePackStatusEvent event) {

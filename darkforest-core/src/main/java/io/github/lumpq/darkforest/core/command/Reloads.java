@@ -27,9 +27,9 @@ public final class Reloads {
         actions.put("item", () -> {
             actions.get("enhance").run();
             actions.get("enchant").run();
-            if (darkforest.materials() != null) darkforest.materials().reload();
+            if (darkforest.materialService() != null) darkforest.materialService().reload();
         });
-        actions.put("rune", () -> { if (darkforest.runes() != null) darkforest.runes().reload(); });
+        actions.put("rune", () -> { if (darkforest.runeService() != null) darkforest.runeService().reload(); });
         actions.put("end", () -> {
             if (darkforest.endAccess() != null) darkforest.endAccess().reload();
             darkforest.startTasks();
@@ -56,7 +56,7 @@ public final class Reloads {
     public void run(String target) {
         darkforest.reloadManagedConfig();
         actions.forEach((name, action) -> { if (target.equals(name) || target.equals("all") && !name.equals("item")) action.run(); });
-        if (target.equals("all") && darkforest.materials() != null) darkforest.materials().reload();
+        if (target.equals("all") && darkforest.materialService() != null) darkforest.materialService().reload();
     }
 
     /**
@@ -73,7 +73,7 @@ public final class Reloads {
             case "runes.yml" -> "rune";
             case "config.yml" -> switch (root) {
                 case "backup" -> "backup";
-                case "textures", "debug", "logging", "notice", "update-check", "admin" -> "game";
+                case "textures", "debug", "logging", "notice", "update-check", "admin", "hud" -> "game";
                 default -> "item";
             };
             case "world.yml" -> switch (root) {

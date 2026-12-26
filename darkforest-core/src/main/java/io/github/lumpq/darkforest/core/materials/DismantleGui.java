@@ -1,6 +1,7 @@
 package io.github.lumpq.darkforest.core.materials;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
+import io.github.lumpq.darkforest.material.MaterialSource;
 import io.github.lumpq.darkforest.core.common.Feedback;
 import io.github.lumpq.darkforest.core.common.gui.MenuWindow;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
@@ -69,14 +70,36 @@ public final class DismantleGui {
         return (int) Math.floor(amount * left + 1e-9);
     }
 
+    /** 분해하면 나오는 재료. id 는 items.yml 의 custom */
+    record Yield(String id, int amount) {}
+
+    /** @return 룬을 분해하면 나오는 재료. 종류(weapon, bow, armor)에 따로 정한 것이 있으면 그것을 씀. 나오지 않으면 null */
+    static Yield rune(ConfigurationSection config, String grade, List<String> kinds) {
+        ConfigurationSection s = config.getConfigurationSection("runes");
+        if (s == null || !s.getBoolean("enabled", true) || grade == null) return null;
+        String path = kinds.stream().map(kind -> kind + "." + grade).filter(s::isConfigurationSection).findFirst().orElse(grade);
+        int amount = s.getInt(path + ".amount", 0);
+        return amount <= 0 ? null : new Yield(s.getString(path + ".item", "magic-shard"), amount);
+    }
+
+    private Yield outcome(ItemStack item) {
+        if (darkforest.runeService() != null && darkforest.runeService().idOf(item) != null) return rune(config(), darkforest.runeService().gradeOf(item), darkforest.runeService().kindsOf(item));
+        int amount = darkforest.items().idOf(item) != null ? 0 : pieces(config(), item);
+        return amount <= 0 ? null : new Yield(config().getString("result", "enhance-stone"), amount);
+    }
+
     /** @return 분해할 수 없는 이유(메시지 키). 분해할 수 있으면 null */
     private String refusal(ItemStack item) {
-        if (darkforest.items().idOf(item) != null || pieces(config(), item) <= 0) return "not-dismantlable";
-        if (!config().getBoolean("allow-engraved", false) && darkforest.runes() != null && darkforest.runes().engraved(item) != null) return "engraved";
+        if (outcome(item) == null) return "not-dismantlable";
+        if (darkforest.runeService() != null && darkforest.runeService().idOf(item) != null) return null;
+        if (!config().getBoolean("allow-engraved", false) && darkforest.runeService() != null && darkforest.runeService().engraved(item) != null) return "engraved";
         if (!config().getBoolean("allow-enhanced", false) && darkforest.enhanceEngine().getLevel(item) > 0) return "enhanced";
         if (!config().getBoolean("allow-enchanted", true) && !item.getEnchantments().isEmpty()) return "enchanted";
         return null;
     }
+
+    /** @return 분해하면 나오는 재료. 분해할 수 없으면 null */
+    Yield preview(ItemStack item) { return ItemUtil.isEmpty(item) || refusal(item) != null ? null : outcome(item); }
 
     private ItemStack source(Player player, View view) {
         if (view.slot < 0) return null;
@@ -96,23 +119,24 @@ public final class DismantleGui {
         gui.dynamic(s.getInt("result-slot", 15), viewer -> {
             ItemStack real = source(viewer, view);
             if (real == null) return icon(viewer, "result-empty", Var.all());
-            int amount = pieces(config(), real);
-            ItemStack result = darkforest.items().create(config().getString("result", "enhance-stone"), Math.clamp(amount, 1, 64));
+            Yield out = outcome(real);
+            ItemStack result = darkforest.items().create(out.id(), Math.clamp(out.amount(), 1, 64));
             return result == null ? icon(viewer, "result-empty", Var.all()) : SnowItem.of(result);
         }, null);
         if (s.getBoolean("info.enabled", true)) gui.set(s.getInt("info.slot", 8), icon(player, "info", Var.all()));
         gui.dynamic(s.getInt("button.slot", 31), viewer -> {
             ItemStack real = source(viewer, view);
-            return icon(viewer, real == null ? "button.empty" : "button.ready", real == null ? Var.all() : vars(real));
+            return icon(viewer, real == null ? "button.empty" : "button.ready", real == null ? Var.all() : vars(real, outcome(real).amount()));
         }, click -> dismantle(click.player(), view, click.session()));
         gui.open(player);
     }
 
     private SnowItem icon(Player player, String path, Var vars) { return window.icon(player, config().getConfigurationSection("menu." + path), vars); }
 
-    private Var vars(ItemStack item) {
-        ItemStack result = darkforest.items().create(config().getString("result", "enhance-stone"), 1);
-        return Var.all(Var.mini("item", TextUtil.effectiveName(item)), Var.mini("result", result == null ? "-" : TextUtil.effectiveName(result)), Var.text("amount", pieces(config(), item)));
+    private Var vars(ItemStack item, int amount) {
+        Yield out = outcome(item);
+        ItemStack result = darkforest.items().create(out.id(), 1);
+        return Var.all(Var.mini("item", TextUtil.effectiveName(item)), Var.mini("result", result == null ? "-" : TextUtil.effectiveName(result)), Var.text("amount", amount));
     }
 
     /** 내 인벤토리 클릭: 분해할 장비 선택. 이동은 SnowGui가 막음 */
@@ -142,13 +166,18 @@ public final class DismantleGui {
             session.refresh();
             return;
         }
-        String result = config().getString("result", "enhance-stone");
+        Yield out = outcome(real);
+        String result = out.id();
         if (darkforest.items().create(result, 1) == null) {
-            darkforest.plugin().getLogger().warning("[items.yml] materials.dismantle.result: 알 수 없는 아이템 " + result);
+            darkforest.plugin().getLogger().warning("[items.yml] materials.dismantle: 알 수 없는 아이템 " + result);
             return;
         }
-        int amount = pieces(config(), real);
-        Var vars = vars(real);
+        int amount = MaterialService.gain(player, MaterialSource.DISMANTLING, result, out.amount());
+        if (amount < 1) { // 다른 플러그인이 막음
+            sound(player, "invalid");
+            return;
+        }
+        Var vars = vars(real, amount);
         ItemStack left = real.clone();
         left.setAmount(real.getAmount() - 1);
         player.getInventory().setItem(view.slot, left.getAmount() > 0 ? left : null);

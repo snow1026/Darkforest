@@ -54,7 +54,7 @@ class ResourcesTest {
         for (int rows = 1; rows <= 5; rows++) assertBackground("pylon_storage_nav_" + rows, rows + 1);
         assertBackground("pylon_shop_3", 3);
         assertBackground("pylon_alerts_3", 3);
-        for (String phase : List.of("", "_charge", "_fail", "_rare", "_epic", "_legendary", "_mythic")) for (int frame = 0; frame < 8; frame++) assertBackground("rune_altar" + phase + frame + "_5", 5);
+        for (String phase : List.of("", "_charge", "_fail", "_rare", "_epic", "_legendary", "_mythic", "_genesis")) for (int frame = 0; frame < 8; frame++) assertBackground("rune_altar" + phase + frame + "_5", 5);
         for (int frame = 0; frame < 8; frame++) assertBackground("rune_engrave" + frame + "_5", 5);
         assertBackground("avatar_5", 5);
         assertBackground("admin_main_5", 5);

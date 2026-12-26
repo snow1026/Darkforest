@@ -30,6 +30,25 @@ textures:
   enabled: true
   title-color: "#2e1e0c"       # 전용 배경 위의 창 제목 색. "" 이면 각 창의 title 에 적은 색을 그대로 사용
 
+# 화면 표시(HUD). 서버 리소스팩을 적용한 사람에게만 보이고, 나머지 사람에게는 원래 화면이 보입니다.
+# 액션바에 그리므로 액션바를 쓰는 다른 플러그인이 있으면 서로 깜빡일 수 있습니다.
+hud:
+  enabled: true
+  update-ticks: 4                 # 다시 그리는 간격 (20 = 1초)
+  # 하트 여러 줄 대신 막대 한 줄에 "11♥ / 30♥" 로 표시. enabled 는 서버를 껐다 켜야 적용됨
+  health:
+    enabled: true
+    unit: hearts                  # hearts(하트 칸 수, 반 칸은 .5) | points(체력 수치)
+    low: 30                       # 체력이 이만큼(%) 아래면 low 색
+    colors: { normal: "#e0323c", low: "#ff6a3c", poison: "#86b82e", wither: "#6b5560", frozen: "#6cc4ff", absorption: "#ffd34d" }
+  # 체력 막대 왼쪽의 아이콘. 주황 테두리는 전투 중, 빨강은 디버프, 파랑은 버프. 숫자는 남은 시간(초)이나 겹 수
+  status:
+    enabled: true
+    combat: true                  # 전투 중 표시. 남은 시간은 runes.yml 의 combat.combat-seconds
+    potions: true                 # 신속, 독 같은 바닐라 효과도 표시
+    max: 8                        # 한 번에 보이는 수
+    hidden: []                    # 숨길 아이콘. 예) [haste, resistance, guard]
+
 # 게임, 가문, 파일런, 운영 시간 알림을 보내는 방식. 각 알림의 문구는 team.yml, pylon.yml, world.yml 의 messages 에 있습니다.
 # 꺼진 방식으로만 문구가 적혀 있는 알림은 채팅으로 대신 보냅니다.
 notice:

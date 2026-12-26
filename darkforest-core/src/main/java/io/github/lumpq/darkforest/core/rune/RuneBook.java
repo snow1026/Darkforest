@@ -1,5 +1,6 @@
 package io.github.lumpq.darkforest.core.rune;
 
+import io.github.lumpq.darkforest.rune.RuneGrade;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.math.BigDecimal;
@@ -47,6 +48,9 @@ final class RuneBook {
     record Rune(RuneBook book, Element element, Grade grade) {
         String id() { return element.id() + ":" + grade.key(); }
 
+        /** 공개 API의 룬 */
+        io.github.lumpq.darkforest.rune.Rune view() { return new io.github.lumpq.darkforest.rune.Rune(element.id(), RuneGrade.valueOf(grade.name())); }
+
         boolean is(String id) { return element.id().equals(id); }
 
         /** @return 다음 등급의 룬. 가장 높은 등급이면 null */
@@ -73,6 +77,9 @@ final class RuneBook {
             ConfigurationSection s = holder(key);
             return s == null ? 0 : Math.max(0, s.getDouble(key));
         }
+
+        /** stance-every 처럼 재사용 대기를 뜻하는 이름과 횟수를 뜻하는 이름이 겹치지 않게 하려고 횟수는 -every 또는 -hits 로 읽음 */
+        double times(String skill) { return number(has(skill + "-hits") ? skill + "-hits" : skill + "-every"); }
 
         int whole(String key) { return (int) Math.round(number(key)); }
         int ticks(String key) { return (int) Math.round(number(key) * 20); }

@@ -8,7 +8,9 @@ import io.github.lumpq.darkforest.enhance.EnhanceApi;
 import io.github.lumpq.darkforest.family.FamilyApi;
 import io.github.lumpq.darkforest.game.GameApi;
 import io.github.lumpq.darkforest.item.ItemApi;
+import io.github.lumpq.darkforest.material.MaterialApi;
 import io.github.lumpq.darkforest.pylon.PylonApi;
+import io.github.lumpq.darkforest.rune.RuneApi;
 
 import java.util.Optional;
 
@@ -21,7 +23,7 @@ import java.util.Optional;
  * Darkforest.get().items().give(player, "enhance-stone", 3);
  * }</pre>
  *
- * <p>애드온이 등록한 능력치, 특수 능력, 비용 종류, lore 요소는 애드온이 비활성화될 때 자동으로 해제됩니다.
+ * <p>애드온이 등록한 능력치, 특수 능력, 룬 효과, 비용 종류, lore 요소는 애드온이 비활성화될 때 자동으로 해제됩니다.
  *
  * <p><b>텍스트.</b> 이 API의 모든 표시 문자열은 MiniMessage 형식입니다. 플레이어 이름처럼 외부에서 들어온 값은
  * SnowLib의 {@code SnowText.escape(...)}로 감싸세요.
@@ -112,4 +114,18 @@ public interface Darkforest {
      * @return 파일런 API
      */
     PylonApi pylons();
+
+    /**
+     * 룬 서비스를 반환합니다.
+     *
+     * @return 룬 API
+     */
+    RuneApi runes();
+
+    /**
+     * 강화 재료 획득과 장비 분해 서비스를 반환합니다.
+     *
+     * @return 재료 API
+     */
+    MaterialApi materials();
 }

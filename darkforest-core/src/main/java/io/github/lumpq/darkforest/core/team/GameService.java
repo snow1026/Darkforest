@@ -10,6 +10,7 @@ import io.github.lumpq.darkforest.core.family.Identity;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
 import io.github.lumpq.darkforest.core.text.Var;
 import io.github.lumpq.darkforest.core.util.JsonFile;
+import io.github.lumpq.darkforest.game.event.GamePauseEvent;
 import io.github.lumpq.darkforest.game.event.GameStateChangeEvent;
 import io.github.lumpq.snowlib.Snow;
 import org.bukkit.Bukkit;
@@ -151,6 +152,7 @@ public final class GameService implements FamilyHook {
             save();
         }
         announce("paused", pauseVars());
+        pauseEvent(true);
         return new FamilyService.Result(true, "게임을 멈췄습니다. 사망 제한, 제한 시간, 대기 시간이 함께 멈춥니다.");
     }
 
@@ -172,6 +174,7 @@ public final class GameService implements FamilyHook {
         if (darkforest.pylonService() != null) darkforest.pylonService().delay(from, length);
         if (darkforest.itemRules() != null) darkforest.itemRules().delay(from, length);
         announce("resumed", vars);
+        pauseEvent(false);
         return new FamilyService.Result(true, "게임을 다시 시작했습니다. 멈춰 있던 시간: " + format(length));
     }
 
@@ -210,6 +213,10 @@ public final class GameService implements FamilyHook {
         notice.send(Bukkit.getOnlinePlayers(), "stopped");
         if (darkforest.backups() != null) darkforest.backups().gameChanged();
         return new FamilyService.Result(true, "게임을 끝냈습니다.");
+    }
+
+    private void pauseEvent(boolean paused) {
+        Scheduler.runGlobal(plugin, () -> Bukkit.getPluginManager().callEvent(new GamePauseEvent(paused)));
     }
 
     private void event(boolean running) {

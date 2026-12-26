@@ -42,6 +42,9 @@ public final class GameApiImpl implements GameApi {
         return darkforest.gameService() == null ? CompletableFuture.completedFuture(false) : darkforest.gameService().start().thenApply(FamilyService.Result::ok);
     }
 
+    @Override public boolean isPaused() { return darkforest.gameService() != null && darkforest.gameService().paused(); }
+    @Override public boolean pause(String reason) { return darkforest.gameService() != null && darkforest.gameService().pause(reason).ok(); }
+    @Override public boolean resume() { return darkforest.gameService() != null && darkforest.gameService().resume().ok(); }
     @Override public boolean stop() { return darkforest.gameService() != null && darkforest.gameService().stop().ok(); }
     @Override public int deaths(OfflinePlayer player) { return darkforest.gameService() == null ? 0 : darkforest.gameService().deaths(player.getUniqueId()); }
 

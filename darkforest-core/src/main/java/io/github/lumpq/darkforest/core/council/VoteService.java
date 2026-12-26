@@ -1,5 +1,10 @@
 package io.github.lumpq.darkforest.core.council;
 
+import java.util.Locale;
+import java.time.Instant;
+import org.bukkit.Bukkit;
+import io.github.lumpq.darkforest.family.event.FamilyVoteEndEvent;
+import io.github.lumpq.darkforest.family.FamilyVote;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.common.Notice;
 import io.github.lumpq.darkforest.core.family.FamilyData;
@@ -330,7 +335,14 @@ public final class VoteService implements FamilyHook {
         });
     }
 
+    /** 공개 API에 보여 줄 사본 */
+    public synchronized FamilyVote view(Vote vote) {
+        return new FamilyVote(vote.id, vote.family, vote.type, vote.question, vote.starter, vote.options.stream().map(Vote.Option::label).toList(), Instant.ofEpochMilli(vote.endsAt), vote.approval);
+    }
+
     private void close(Vote vote, String outcome, String summary) {
+        FamilyVoteEndEvent event = new FamilyVoteEndEvent(view(vote), FamilyVoteEndEvent.Result.valueOf(outcome.toUpperCase(Locale.ROOT).replace('-', '_')));
+        Scheduler.runGlobal(plugin, () -> Bukkit.getPluginManager().callEvent(event));
         vote.outcome = outcome;
         vote.closed = summary;
         if (discord()) darkforest.auth().closeVote(vote, outcome, summary, true);

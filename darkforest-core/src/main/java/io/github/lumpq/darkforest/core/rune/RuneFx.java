@@ -37,6 +37,7 @@ import java.util.function.BooleanSupplier;
  */
 final class RuneFx {
     static final int FRAMES = 6;
+    private static final ItemStack SHARD = SnowItem.of(Material.PAPER).texture(ItemTexture.fromId("darkforest:model/ice_shard")).build();
 
     private final DarkforestImpl darkforest;
     private final JavaPlugin plugin;
@@ -142,6 +143,101 @@ final class RuneFx {
         }, interval);
     }
 
+    /** alive 인 동안 한자리에 머무는 그림 */
+    void linger(String name, Location at, float scale, BooleanSupplier alive) { loop(sprite(name, at, new Vector3f(scale), new Quaternionf(), Display.Billboard.CENTER), name, 2, alive); }
+
+    /** alive 인 동안 땅에서 솟아 있는 그림 */
+    void stand(String name, Location ground, float width, float height, BooleanSupplier alive) {
+        loop(sprite(name, ground.clone().add(0, height / 2, 0), new Vector3f(width, height, width), new Quaternionf(), Display.Billboard.VERTICAL), name, 4, alive);
+    }
+
+    /** 움직이지 않는 그림 한 장. 주사위의 눈처럼 장면을 골라 보여 줌 */
+    void still(String name, int at, Location where, float scale, int ticks) {
+        ItemDisplay shown = sprite(name, where, new Vector3f(scale), new Quaternionf(), Display.Billboard.CENTER);
+        if (shown == null) return;
+        shown.setItemStack(frame(name, at));
+        Scheduler.runEntityLater(plugin, shown, shown::remove, Math.max(1, ticks));
+    }
+
+    /** 둘레의 땅이 솟아 가두었다가 안쪽으로 무너지는 모습. 보여 주기만 하며 블록은 그대로 */
+    void terrain(Location center, double radius, int ticks) {
+        if (!enabled() || center.getWorld() == null) return;
+        int count = (int) Math.clamp(radius * 4, 8, 24);
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count;
+            Location at = center.clone().add(Math.cos(angle) * radius * 0.8, 0, Math.sin(angle) * radius * 0.8);
+            Material ground = at.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).getType();
+            float size = 0.9f + i % 3 * 0.25f, tall = 1.6f + i * 7 % 5 * 0.45f;
+            at.setYaw((float) Math.toDegrees(angle));
+            at.setPitch(0);
+            BlockDisplay rock = center.getWorld().spawn(at, BlockDisplay.class, spawned -> {
+                spawned.setPersistent(false);
+                spawned.setBlock((ground.isOccluding() ? ground : Material.STONE).createBlockData());
+                spawned.setTransformation(new Transformation(new Vector3f(-size / 2, -tall, -size / 2), new Quaternionf(), new Vector3f(size, tall, size), new Quaternionf()));
+            });
+            Quaternionf lean = new Quaternionf().rotateX(i % 2 == 0 ? 0.18f : -0.18f);
+            Scheduler.runEntityLater(plugin, rock, () -> shift(rock, new Vector3f(-size / 2, -0.1f, -size / 2), lean, new Vector3f(size, tall, size), 5), 2);
+            Vector3f inside = new Vector3f((float) -Math.cos(angle), 0, (float) -Math.sin(angle)).mul((float) radius * 0.6f).rotateY((float) Math.toRadians(at.getYaw()));
+            Scheduler.runEntityLater(plugin, rock, () -> shift(rock, inside.add(-size / 4, 0.4f, -size / 4), lean, new Vector3f(size / 2), 4), Math.max(8, ticks - 3));
+            Scheduler.runEntityLater(plugin, rock, rock::remove, Math.max(12, ticks + 2));
+        }
+    }
+
+    private static void shift(BlockDisplay rock, Vector3f to, Quaternionf rotation, Vector3f scale, int time) {
+        rock.setInterpolationDelay(0);
+        rock.setInterpolationDuration(time);
+        rock.setTransformation(new Transformation(to, rotation, scale, new Quaternionf()));
+    }
+
+    /** 두 곳을 잇는 빛줄기. 옆에서도 보이도록 그림 두 장을 엇갈려 놓음 */
+    void beam(String name, Location from, Location to, float width) {
+        Vector way = to.toVector().subtract(from.toVector());
+        Location middle = from.clone().add(way.clone().multiply(0.5));
+        middle.setYaw(0);
+        middle.setPitch(0);
+        for (double turn : new double[] {0, Math.PI / 2}) {
+            Transformation shape = tie(way, width, turn);
+            play(name, middle, shape.getScale(), shape.getLeftRotation(), Display.Billboard.FIXED, 2);
+        }
+    }
+
+    /** alive 인 동안 땅에 깔려 있는 그림 */
+    void carpet(String name, Location ground, float size, BooleanSupplier alive) {
+        Location at = ground.clone().add(0, 0.06, 0);
+        at.setPitch(0);
+        loop(sprite(name, at, new Vector3f(size), new Quaternionf().rotateX((float) Math.toRadians(90)), Display.Billboard.FIXED), name, 3, alive);
+    }
+
+    /** from 에서 나온 그림이 닿을 때까지 대상을 쫓아감. 점점 빨라져 아무리 빨리 달아나도 따라잡음. 그 전에 죽으면 사라짐 */
+    void chase(LivingEntity player, Location from, String name, int rgb, double speed, double boost, Runnable arrive) {
+        dust(from, rgb, 1.2f, 8, 0.2);
+        ItemDisplay shown = sprite(name, from, new Vector3f(0.8f), new Quaternionf(), Display.Billboard.CENTER);
+        long[] seen = {System.currentTimeMillis()};
+        loop(shown, name, 2, () -> System.currentTimeMillis() - seen[0] < 1000); // 주인이 나가 더 움직이지 않으면 사라짐
+        chase(player, from, rgb, Math.max(0.1, speed), Math.max(0.01, boost), arrive, shown, seen);
+    }
+
+    private void chase(LivingEntity player, Location at, int rgb, double speed, double boost, Runnable arrive, ItemDisplay shown, long[] seen) {
+        Runnable step = () -> {
+            Location goal = player.getLocation().add(0, player.getHeight() * 0.6, 0);
+            Vector way = goal.getWorld() == at.getWorld() ? goal.toVector().subtract(at.toVector()) : new Vector(); // 다른 월드로 가면 바로 도착
+            if (player.isDead() || way.length() <= Math.max(0.5, speed)) {
+                if (shown != null) Scheduler.runOwned(plugin, shown, shown::remove);
+                if (player.isDead()) return;
+                dust(goal, rgb, 1f, 10, 0.3);
+                arrive.run();
+                return;
+            }
+            Location next = at.clone().add(way.normalize().multiply(speed));
+            seen[0] = System.currentTimeMillis();
+            move(shown, next);
+            dust(at, rgb, 0.9f, 2, 0.05);
+            chase(player, next, rgb, speed + boost, boost, arrive, shown, seen);
+        };
+        if (player instanceof Player online) Scheduler.runPlayerLater(plugin, online, step, 1);
+        else Scheduler.runEntityLater(plugin, player, step, 1);
+    }
+
     /** 띄운 그림을 다음 위치로 부드럽게 옮김 */
     void move(ItemDisplay display, Location to) {
         if (display == null) return;
@@ -189,14 +285,37 @@ final class RuneFx {
         });
         Scheduler.runEntityLater(plugin, ice, ice::remove, Math.max(1, ticks));
         for (Player viewer : viewers(at)) Scheduler.runOwned(plugin, viewer, () -> viewer.hideEntity(plugin, ice));
-        float size = height * 1.45f;
-        ItemDisplay crystal = sprite("freeze", at.clone().add(0, size * 0.47, 0), new Vector3f(size), new Quaternionf(), Display.Billboard.VERTICAL);
-        if (crystal == null) return;
-        for (int frame = 1; frame < FRAMES; frame++) { // 앞의 4장은 얼어붙는 모습, 뒤의 2장은 깨지는 모습
-            int shown = frame;
-            Scheduler.runEntityLater(plugin, crystal, () -> crystal.setItemStack(frame("freeze", shown)), frame < 4 ? frame * 2L : Math.max(8, ticks) + (frame - 4) * 2L);
+        // 발밑의 작은 결정, 몸을 감싸는 결정, 위로 솟은 큰 결정
+        shards(at, 7, width * 0.95, height * 0.42f, 48, ticks, 0);
+        shards(at, 6, width * 0.62, height * 0.85f, 20, ticks, 1);
+        shards(at, 4, width * 0.3, height * 1.2f, 7, ticks, 2);
+    }
+
+    /** 둘레에 세운 입체 얼음 결정. 바닥에서 자라나고, 녹을 때 바깥으로 흩어짐 */
+    private void shards(Location at, int count, double radius, float length, double lean, int ticks, int turn) {
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count + turn * 0.7 + i % 2 * 0.15;
+            float tall = length * (1 - i % 3 * 0.13f), thick = tall * (turn == 0 ? 0.62f : 0.5f);
+            Vector3f base = new Vector3f((float) (Math.cos(angle) * radius), -0.08f, (float) (Math.sin(angle) * radius)), out = new Vector3f((float) Math.cos(angle), 0, (float) Math.sin(angle));
+            // 바깥쪽으로 기울임
+            Quaternionf rotation = new Quaternionf().rotateAxis((float) Math.toRadians(lean), new Vector3f(out.z, 0, -out.x)).rotateY(i * 1.1f);
+            ItemDisplay shard = sprite("ice", at, new Vector3f(0.01f), rotation, Display.Billboard.FIXED);
+            if (shard == null) return;
+            shard.setItemStack(SHARD);
+            shard.setBrightness(new Display.Brightness(12, 15));
+            Scheduler.runEntityLater(plugin, shard, () -> grow(shard, base, rotation, thick, tall, 3), 2 + turn);
+            Vector3f away = new Vector3f(base).add(new Vector3f(out).mul(0.7f)).add(0, 0.25f, 0);
+            Scheduler.runEntityLater(plugin, shard, () -> grow(shard, away, new Quaternionf(rotation).rotateX(0.8f), thick * 0.35f, tall * 0.35f, 4), Math.max(8, ticks));
+            Scheduler.runEntityLater(plugin, shard, shard::remove, Math.max(8, ticks) + 4L);
         }
-        Scheduler.runEntityLater(plugin, crystal, crystal::remove, Math.max(8, ticks) + 4L);
+    }
+
+    /** 모델의 아래쪽 가운데가 base 에 오도록 함. 모델은 가운데를 기준으로 그려짐 */
+    private static void grow(ItemDisplay shard, Vector3f base, Quaternionf rotation, float thick, float tall, int time) {
+        Vector3f middle = new Quaternionf(rotation).transform(new Vector3f(0, tall / 2, 0)).add(base);
+        shard.setInterpolationDelay(0);
+        shard.setInterpolationDuration(time);
+        shard.setTransformation(new Transformation(middle, new Quaternionf(rotation), new Vector3f(thick, tall, thick), new Quaternionf()));
     }
 
     // ------------------------------------------------------------ 바닐라 파티클

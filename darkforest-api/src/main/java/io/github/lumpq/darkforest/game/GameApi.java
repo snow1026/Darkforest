@@ -18,6 +18,28 @@ public interface GameApi {
     boolean isRunning();
 
     /**
+     * 팀 게임이 멈춰 있는지 확인합니다. 멈춘 동안에는 사망 제한과 제한 시간이 흐르지 않습니다.
+     *
+     * @return 진행 중인 게임이 멈춰 있으면 {@code true}
+     */
+    boolean isPaused();
+
+    /**
+     * 진행 중인 팀 게임을 멈춥니다. {@code /darkforest pause}와 같습니다.
+     *
+     * @param reason 플레이어에게 보여 줄 이유. {@code null}이면 기본 문구
+     * @return 멈췄으면 {@code true}. 진행 중이 아니거나 이미 멈춰 있으면 {@code false}
+     */
+    boolean pause(String reason);
+
+    /**
+     * 멈춘 팀 게임을 다시 이어 갑니다. {@code /darkforest resume}과 같습니다.
+     *
+     * @return 이어 갔으면 {@code true}. 멈춘 게임이 없으면 {@code false}
+     */
+    boolean resume();
+
+    /**
      * 가문이 산개된 위치를 반환합니다. 구성원은 이 위치에서 부활합니다.
      *
      * @param family 가문 이름

@@ -8,7 +8,6 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -46,10 +45,12 @@ final class RuneBlood {
     private final JavaPlugin plugin;
     private final RuneForce force;
     private final RuneFx fx;
+    private final RuneBadges badges;
     private final Map<UUID, Map<UUID, Mark>> marks = new ConcurrentHashMap<>();
     private final Map<UUID, Focus> focused = new ConcurrentHashMap<>();
 
-    RuneBlood(JavaPlugin plugin, RuneForce force, RuneFx fx) {
+    RuneBlood(JavaPlugin plugin, RuneForce force, RuneFx fx, RuneBadges badges) {
+        this.badges = badges;
         this.plugin = plugin;
         this.force = force;
         this.fx = fx;
@@ -66,38 +67,12 @@ final class RuneBlood {
     /** 적의 심장에서 나와 닿을 때까지 쫓아가고, 닿으면 회복 */
     private void fly(Player player, Rune rune, Location heart, double heal) {
         if (heal <= 0) return;
-        fx.dust(heart, RED, 1.2f, 8, 0.2);
-        ItemDisplay shown = fx.sprite("orb", heart, new Vector3f(0.8f), new Quaternionf(), Display.Billboard.CENTER);
-        long[] seen = {System.currentTimeMillis()};
-        fx.loop(shown, "orb", 2, () -> System.currentTimeMillis() - seen[0] < 1000); // 도착했거나 주인이 나가 더 움직이지 않으면 사라짐
-        chase(player, rune, heart, heal, Math.max(0.1, rune.number("blood-speed")), shown, seen);
+        fx.chase(player, heart, "orb", RED, rune.number("blood-speed"), rune.number("blood-boost"), () -> {
+            force.heal(player, heal);
+            fx.particles(player.getLocation().add(0, player.getHeight() * 0.9, 0), "heart", 1, 0.2);
+            fx.sound(player.getLocation(), rune, "heal");
+        });
     }
-
-    private void chase(Player player, Rune rune, Location at, double heal, double speed, ItemDisplay shown, long[] seen) {
-        Scheduler.runPlayerLater(plugin, player, () -> {
-            if (player.isDead()) {
-                vanish(shown);
-                return;
-            }
-            Location goal = player.getLocation().add(0, player.getHeight() * 0.6, 0);
-            Vector way = goal.getWorld() == at.getWorld() ? goal.toVector().subtract(at.toVector()) : new Vector(); // 다른 월드로 가면 바로 도착
-            if (way.length() <= Math.max(0.5, speed)) {
-                vanish(shown);
-                force.heal(player, heal);
-                fx.dust(goal, RED, 1f, 10, 0.3);
-                fx.particles(goal.clone().add(0, 0.6, 0), "heart", 1, 0.2);
-                fx.sound(goal, rune, "heal");
-                return;
-            }
-            Location next = at.clone().add(way.normalize().multiply(speed));
-            seen[0] = System.currentTimeMillis();
-            fx.move(shown, next);
-            fx.dust(at, RED, 0.9f, 2, 0.05);
-            chase(player, rune, next, heal, speed + Math.max(0.01, rune.number("blood-boost")), shown, seen); // 점점 빨라져 아무리 빨리 달아나도 따라잡음
-        }, 1);
-    }
-
-    private void vanish(ItemDisplay shown) { if (shown != null) Scheduler.runOwned(plugin, shown, shown::remove); }
 
     // ------------------------------------------------------------ 흡혈 표식
     private void mark(Player player, Rune rune, LivingEntity target) {
@@ -105,6 +80,7 @@ final class RuneBlood {
         Map<UUID, Mark> own = marks.computeIfAbsent(player.getUniqueId(), ignored -> new ConcurrentHashMap<>());
         own.values().removeIf(mark -> mark.until() < now);
         boolean fresh = own.put(target.getUniqueId(), new Mark(target, now + rune.millis("mark-time"))) == null;
+        badges.put(target, "marked", rune.millis("mark-time"), 0);
         if (fresh) {
             fx.burst("mark", target.getLocation().add(0, target.getHeight() + 0.6, 0), 1.3f);
             fx.sound(target.getLocation(), rune, "mark");
@@ -116,6 +92,7 @@ final class RuneBlood {
         for (Mark mark : all) {
             LivingEntity marked = mark.target();
             if (marked == null || !marked.isValid()) continue;
+            badges.remove(marked.getUniqueId(), "marked");
             Scheduler.runEntity(plugin, marked, () -> {
                 if (marked.getWorld() != player.getWorld()) return;
                 Location heart = RuneFx.middle(marked);
@@ -152,6 +129,7 @@ final class RuneBlood {
             return;
         }
         focus.rune = rune;
+        badges.put(player, "focus", 400, 0);
         double radius = rune.number("drain-radius");
         focus.tentacles.values().removeIf(tentacle -> {
             LivingEntity target = tentacle.target;

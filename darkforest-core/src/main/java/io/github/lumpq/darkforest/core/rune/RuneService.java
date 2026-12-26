@@ -49,7 +49,10 @@ public final class RuneService implements Listener {
         reload();
     }
 
-    public void reload() { book = new RuneBook(config()); }
+    public void reload() {
+        darkforest.runes().extend(config()); // 애드온이 더한 속성
+        book = new RuneBook(config());
+    }
 
     ConfigurationSection config() { return darkforest.plugin().getConfig().getConfigurationSection("runes"); }
     RuneBook book() { return book; }
@@ -70,6 +73,18 @@ public final class RuneService implements Listener {
 
     /** @return 룬 아이템의 룬. 룬이 아니거나 설정에서 사라졌으면 null */
     Rune runeOf(ItemStack item) { return book.rune(idOf(item)); }
+
+    /** @return 룬 아이템의 등급. 룬이 아니면 null */
+    public String gradeOf(ItemStack item) {
+        Rune rune = runeOf(item);
+        return rune == null ? null : rune.grade().key();
+    }
+
+    /** @return 룬 아이템을 새길 수 있는 장비의 종류: weapon, bow, armor */
+    public List<String> kindsOf(ItemStack item) {
+        Rune rune = runeOf(item);
+        return rune == null ? List.of() : rune.element().kinds();
+    }
 
     /** @param id 속성:등급. 없는 룬이면 null */
     public ItemStack create(String id, int amount) {
@@ -100,7 +115,7 @@ public final class RuneService implements Listener {
     private boolean bordered(String where) { return darkforest.textures().enabled() && config().getBoolean("tooltip." + where, true); }
 
     /** 이 등급의 최종 능력치. 기술마다 제목 한 줄과 수치 줄 */
-    private List<String> effects(Rune rune) {
+    List<String> effects(Rune rune) {
         ConfigurationSection s = config().getConfigurationSection("description");
         List<String> out = new ArrayList<>();
         for (RuneBook.Skill skill : rune.skills()) {
@@ -167,7 +182,7 @@ public final class RuneService implements Listener {
         List<String> block = new ArrayList<>();
         for (String line : config().getStringList("engrave.lore")) {
             if (line.trim().equals("<effects>")) block.addAll(effects(rune));
-            else block.add(Mini.mm(line.replace("<rune-color>", color(rune.grade())), Var.mini("rune", nameOf(rune)), Var.mini("grade", gradeName(rune.grade()))));
+            else block.add(Mini.mm(line.replace("<rune-color>", color(rune.grade())), Var.text("skills", rune.skills().stream().map(RuneBook.Skill::name).collect(Collectors.joining(", "))), Var.mini("rune", nameOf(rune)), Var.mini("grade", gradeName(rune.grade()))));
         }
         return block;
     }
@@ -187,9 +202,23 @@ public final class RuneService implements Listener {
         });
     }
 
+    /** 장비에 새긴 룬과 그 설명을 지움. @return 새긴 룬이 있었으면 true */
+    boolean erase(ItemStack item) {
+        if (engraved(item) == null) return false;
+        List<String> lore = ItemUtil.lore(item.getItemMeta());
+        String old = read(item, engravedLoreKey);
+        if (old != null && !old.isEmpty()) ItemUtil.removeBlock(lore, old);
+        ItemUtil.lore(item, lore, meta -> {
+            if (meta.getTooltipStyle() != null && meta.getTooltipStyle().toString().startsWith(Textures.tooltip(""))) meta.setTooltipStyle(null);
+            meta.getPersistentDataContainer().remove(engravedKey);
+            meta.getPersistentDataContainer().remove(engravedLoreKey);
+        });
+        return true;
+    }
+
     /** 강화나 인챈트로 설명이 다시 쓰인 뒤에도 룬 설명이 맨 아래에 오게 함 */
     public static void settle(ItemStack item) {
-        RuneService runes = DarkforestImpl.get() == null ? null : DarkforestImpl.get().runes();
+        RuneService runes = DarkforestImpl.get() == null ? null : DarkforestImpl.get().runeService();
         String own = runes == null ? null : runes.read(item, runes.engravedLoreKey);
         if (own == null || own.isEmpty()) return;
         List<String> lore = ItemUtil.lore(item.getItemMeta()), block = List.of(own.split("\n", -1));

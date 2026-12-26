@@ -19,7 +19,10 @@ public final class TextUtil {
 
     public static void send(CommandSender sender, String mini) { SnowText.of(mini).send(sender); }
 
-    public static void actionBar(Player player, String mini) { SnowText.of(mini).actionBar(player); }
+    /** HUD를 보는 사람에게는 HUD와 겹치지 않게 함께 그림 */
+    public static void actionBar(Player player, String mini) {
+        if (DarkforestImpl.get().hud() == null || !DarkforestImpl.get().hud().message(player, mini)) SnowText.of(mini).actionBar(player);
+    }
 
     public static void showTitle(Player player, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
         SnowText.of(title).title(player, SnowText.of(subtitle), fadeIn, stay, fadeOut);

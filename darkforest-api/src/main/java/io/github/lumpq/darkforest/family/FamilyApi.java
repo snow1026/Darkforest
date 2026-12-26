@@ -68,4 +68,12 @@ public interface FamilyApi {
      * @return 리더를 포함한 플레이어 목록. 가문이 없으면 빈 목록
      */
     Collection<Player> online(String family);
+
+    /**
+     * 가문에서 진행 중인 투표를 반환합니다.
+     *
+     * @param family 가문 이름
+     * @return 투표 목록. 없으면 빈 목록
+     */
+    Collection<FamilyVote> votes(String family);
 }

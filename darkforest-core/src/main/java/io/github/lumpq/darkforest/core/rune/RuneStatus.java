@@ -54,6 +54,9 @@ final class RuneStatus implements Listener {
     private final Map<UUID, Map<String, Loop>> loops = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> held = new ConcurrentHashMap<>();
     private final Map<UUID, Cut> cuts = new ConcurrentHashMap<>();
+    /** 주는 피해가 줄어든 정도. 이름마다 하나씩이고 가장 큰 것만 적용 */
+    private final Map<UUID, Map<String, Cut>> dulled = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> sealed = new ConcurrentHashMap<>();
 
     RuneStatus(JavaPlugin plugin) { this.plugin = plugin; }
 
@@ -66,6 +69,13 @@ final class RuneStatus implements Listener {
         changes.computeIfAbsent(entity.getUniqueId(), ignored -> new ConcurrentHashMap<>()).put(key, new Change(attribute, Scheduler.currentTick() + ticks));
         AttributeStat.setModifier(instance, key, operation, amount);
         Scheduler.runEntityLater(plugin, entity, () -> expire(entity, key), ticks + 1L);
+    }
+
+    /** @return 그 이름으로 줄여 둔 양. 줄이지 않았으면 0 */
+    double amount(LivingEntity entity, Attribute attribute, String name) {
+        AttributeInstance instance = entity.getAttribute(attribute);
+        if (instance != null) for (var modifier : instance.getModifiers()) if (modifier.getKey().equals(new NamespacedKey(plugin, "rune_" + name))) return -modifier.getAmount();
+        return 0;
     }
 
     private void expire(LivingEntity entity, NamespacedKey key) {
@@ -160,6 +170,24 @@ final class RuneStatus implements Listener {
         return cut == null || cut.until() < Scheduler.currentTick() ? 1 : 1 - cut.percent() / 100;
     }
 
+    // ------------------------------------------------------------ 약해짐과 봉인
+    /** 주는 피해를 percent% 줄임. 근접, 화살, 몬스터의 공격 모두 */
+    void dull(LivingEntity entity, String name, double percent, int ticks) {
+        if (percent > 0 && ticks > 0) dulled.computeIfAbsent(entity.getUniqueId(), ignored -> new ConcurrentHashMap<>()).put(name, new Cut(Math.clamp(percent, 0, 90), Scheduler.currentTick() + ticks));
+    }
+
+    /** @return 주는 피해에 곱할 값 */
+    double might(Entity entity) {
+        Map<String, Cut> own = dulled.get(entity.getUniqueId());
+        int now = Scheduler.currentTick();
+        return own == null ? 1 : 1 - own.values().stream().filter(cut -> cut.until() >= now).mapToDouble(Cut::percent).max().orElse(0) / 100;
+    }
+
+    /** 지닌 룬이 모두 멈춤 */
+    void seal(LivingEntity entity, int ticks) { if (ticks > 0) sealed.merge(entity.getUniqueId(), Scheduler.currentTick() + ticks, Math::max); }
+
+    boolean sealed(Entity entity) { return !sealed.isEmpty() && sealed.getOrDefault(entity.getUniqueId(), 0) > Scheduler.currentTick(); }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onRegain(EntityRegainHealthEvent event) {
         if (event.getEntity() instanceof LivingEntity living && healing(living) < 1) event.setAmount(event.getAmount() * healing(living));
@@ -207,6 +235,8 @@ final class RuneStatus implements Listener {
         loops.remove(id);
         held.remove(id);
         cuts.remove(id);
+        dulled.remove(id);
+        sealed.remove(id);
     }
 
     @EventHandler
@@ -226,6 +256,9 @@ final class RuneStatus implements Listener {
         int now = Scheduler.currentTick();
         held.values().removeIf(until -> until < now);
         cuts.values().removeIf(cut -> cut.until() < now);
+        dulled.values().forEach(own -> own.values().removeIf(cut -> cut.until() < now));
+        dulled.values().removeIf(Map::isEmpty);
+        sealed.values().removeIf(until -> until < now);
         loops.values().forEach(own -> own.values().removeIf(loop -> loop.until + 200 < now));
         loops.values().removeIf(Map::isEmpty);
         changes.values().forEach(own -> own.values().removeIf(change -> change.until() + 12000 < now));

@@ -471,7 +471,7 @@ public final class SettingsCommand {
             }
             case "item" -> {
                 darkforest.reloadManagedConfig();
-                if (darkforest.materials() != null) darkforest.materials().reload();
+                if (darkforest.materialService() != null) darkforest.materialService().reload();
             }
             case "pylon" -> {
                 darkforest.reloadManagedConfig();

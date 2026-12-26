@@ -9,6 +9,10 @@ import io.github.lumpq.darkforest.enhance.EnhanceSkill;
 import io.github.lumpq.darkforest.enhance.EnhanceStat;
 import io.github.lumpq.darkforest.family.FamilyApi;
 import io.github.lumpq.darkforest.item.ItemApi;
+import io.github.lumpq.darkforest.rune.Rune;
+import io.github.lumpq.darkforest.rune.RuneApi;
+import io.github.lumpq.darkforest.rune.RuneEffect;
+import io.github.lumpq.darkforest.rune.RuneGrade;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
@@ -22,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 애드온이 core 없이 API만으로 확장을 작성하고 서비스를 찾을 수 있는지 확인합니다. */
 class AddonSurfaceTest {
     private record SampleSkill(Plugin owner, String id) implements EnhanceSkill, Listener {}
+    private record SampleRune(Plugin owner, String id) implements RuneEffect, Listener {}
     private record SampleStat(Plugin owner, String id) implements EnhanceStat {}
     private record SampleCost(Plugin owner, String id) implements CostType {
         @Override public CostEntry parse(ConfigurationSection entry, CostItems items) {
@@ -44,6 +49,7 @@ class AddonSurfaceTest {
         enhance.registerStat(new SampleStat(addon, "sample"));
         enhance.registerLorePlaceholder(addon, "sample", context -> "x");
         enhance.registerLoreSection(addon, "sample", (rule, level, item) -> List.of("<gray>sample"));
+        RuneApi.get().registerEffect(new SampleRune(addon, "sample"));
         Darkforest.get().costs().register(new SampleCost(addon, "sample"));
     }
 
@@ -56,6 +62,12 @@ class AddonSurfaceTest {
         assertEquals("skills", skill.folder());
         assertEquals(-1, skill.defaultMinLevel());
         assertEquals("enhance/skills/sample.yml", skill.defaultResource());
+        RuneEffect rune = new SampleRune(null, "sample");
+        assertEquals("rune/sample.yml", rune.defaultResource());
+        assertEquals(1, rune.damageMultiplier(null, null, null));
+        assertEquals(1, rune.receivedMultiplier(null, null));
+        assertEquals(0, rune.focusTicks(null));
+        assertEquals("flame:legendary", new Rune("flame", RuneGrade.LEGENDARY).id());
         assertEquals("attributes", new SampleStat(null, "sample").folder());
     }
 
@@ -73,6 +85,8 @@ class AddonSurfaceTest {
             @Override public EndApi end() { return null; }
             @Override public io.github.lumpq.darkforest.game.GameApi game() { return null; }
             @Override public io.github.lumpq.darkforest.pylon.PylonApi pylons() { return null; }
+            @Override public RuneApi runes() { return null; }
+            @Override public io.github.lumpq.darkforest.material.MaterialApi materials() { return null; }
         };
         DarkforestProvider.set(service);
         assertSame(service, Darkforest.get());

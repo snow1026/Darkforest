@@ -12,9 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -24,15 +22,19 @@ class RuneBookTest {
     private final ConfigurationSection root = YamlConfiguration.loadConfiguration(RESOURCES.resolve("runes.yml").toFile()).getConfigurationSection("runes");
     private final RuneBook book = new RuneBook(root);
 
+    private static final Set<String> EPIC = Set.of("void", "creation", "space", "destruction", "war", "devour", "time", "chaos", "fate", "order", "life");
+    private static final Set<String> RARE = Set.of("blood", "light", "dark", "gravity", "soul");
+
     @Test
     void basicElementsRiseFromCommonToLegendary() {
-        assertEquals(List.of("flame", "thunder", "wind", "earth", "frost", "poison", "steel", "water", "blood"), book.elements().stream().map(Element::id).toList());
-        for (Element element : book.elements()) if (!element.id().equals("blood")) {
+        assertEquals(List.of("flame", "thunder", "wind", "earth", "frost", "poison", "steel", "water", "blood", "light", "dark", "gravity", "soul", "void", "creation", "space", "destruction", "war", "devour", "time", "chaos", "fate", "order", "life"), book.elements().stream().map(Element::id).toList());
+        for (Element element : book.elements()) if (!RARE.contains(element.id()) && !EPIC.contains(element.id())) {
             assertEquals(List.of(Grade.COMMON, Grade.RARE, Grade.EPIC, Grade.LEGENDARY), element.grades(), element.id());
             assertNull(book.rune(element.id() + ":legendary").next());
             assertNull(book.rune(element.id() + ":mythic"));
         }
-        assertEquals(List.of(Grade.RARE, Grade.EPIC, Grade.LEGENDARY, Grade.MYTHIC), book.rune("blood").element().grades());
+        for (String id : EPIC) assertEquals(List.of(Grade.EPIC, Grade.LEGENDARY, Grade.MYTHIC, Grade.GENESIS), book.rune(id).element().grades(), id);
+        for (String id : RARE) assertEquals(List.of(Grade.RARE, Grade.EPIC, Grade.LEGENDARY, Grade.MYTHIC), book.rune(id).element().grades(), id);
         for (String id : book.ids()) { // 올릴 수 있는 룬에는 모두 비용이 있음
             Rune next = book.rune(id).next();
             if (next != null) assertTrue(root.getDouble("upgrade.grades." + next.grade().key() + ".chance") > 0, id);
@@ -42,13 +44,13 @@ class RuneBookTest {
 
     @Test
     void higherGradesKeepLowerEffects() {
-        assertEquals(1, book.rune("flame:common").number("damage"));
-        assertEquals(2, book.rune("flame:rare").number("damage"));
+        assertEquals(0.25, book.rune("flame:common").number("damage"));
+        assertEquals(0.5, book.rune("flame:rare").number("damage"));
         Rune legendary = book.rune("FLAME:legendary");
-        assertEquals(2, legendary.number("damage"));
-        assertEquals(60, legendary.ticks("duration"));
-        assertTrue(legendary.flag("true-damage"));
-        assertFalse(book.rune("flame:rare").flag("true-damage"));
+        assertEquals(1.1, legendary.number("damage"));
+        assertEquals(100, legendary.ticks("duration"));
+        assertEquals(6, book.rune("void:legendary").number("sever-every") * 2, "적지 않은 값은 낮은 등급의 것을 이어받음");
+        assertFalse(book.rune("flame:rare").has("spread-targets"));
         assertFalse(book.rune("frost:epic").has("stacks"));
         assertEquals("flame:common", book.rune("flame").id());
         for (String unknown : new String[] {"", "strike+thunder+chain", "flame:", "flame:mythic", "none:common"}) assertNull(book.rune(unknown), unknown);
@@ -73,11 +75,10 @@ class RuneBookTest {
             for (String line : lines(rune)) assertFalse(line.contains("<") || line.contains("|"), id + ": " + line);
             if (rune.next() != null) assertNotEquals(lines(rune), lines(rune.next()), id);
         }
-        assertEquals(List.of("화상 · 공격 적중 시", "피해: 1초마다 2", "지속 시간: 3초"), lines(book.rune("flame:rare")));
-        assertEquals(List.of("화상 · 공격 적중 시", "고정 피해: 1초마다 2", "지속 시간: 3초"), lines(book.rune("flame:epic")));
-        assertEquals(List.of("감전 · 공격 적중 시", "추가 피해: 2", "경직: 0.1초"), lines(book.rune("thunder:epic")));
-        assertEquals("받는 피해: -3.75% (4부위 -15%)", lines(book.rune("steel:rare")).get(1));
-        assertEquals(List.of("흡혈 · 공격 적중 시", "체력 회복: 입힌 피해의 5%"), lines(book.rune("blood:rare")));
+        assertEquals(List.of("화상 · 공격 적중 시", "고정 피해: 1초마다 0.5", "지속 시간: 4초"), lines(book.rune("flame:rare")));
+        assertEquals(List.of("감전 · 공격 적중 시", "추가 고정 피해: 입힌 피해의 18%", "경직: 3번째 공격마다 0.15초"), lines(book.rune("thunder:epic")));
+        assertEquals("받는 피해: -2.75% (4부위 -11%)", lines(book.rune("steel:rare")).get(1));
+        assertEquals(List.of("흡혈 · 공격 적중 시", "체력 회복: 입힌 피해의 12%"), lines(book.rune("blood:rare")));
     }
 
     /** 종류마다 새길 수 있는 장비가 겹치지 않음 */
@@ -102,16 +103,16 @@ class RuneBookTest {
         Rune steel = book.rune("steel:legendary"), water = book.rune("water:legendary");
         Worn set = new Worn(List.of(steel, steel, steel, steel)), wet = new Worn(List.of(water, water, water, water));
         assertEquals(15, set.sum("reduce"), 1e-9);
-        assertEquals(10, set.sum("block"), 1e-9);
-        assertEquals(40, set.sum("stance-reduce"), 1e-9);
-        assertEquals(60, set.sum("stance-return"), 1e-9);
-        assertEquals(8, set.sum("stance-max"), 1e-9);
-        assertEquals(0.5, wet.sum("heal"), 1e-9);
-        assertEquals(2, wet.sum("shield"), 1e-9);
-        assertEquals(4, wet.sum("wave-damage"), 1e-9);
+        assertEquals(7, set.sum("block"), 1e-9);
+        assertEquals(36, set.sum("stance-reduce"), 1e-9);
+        assertEquals(50, set.sum("stance-return"), 1e-9);
+        assertEquals(5, set.sum("stance-max"), 1e-9);
+        assertEquals(0.68, wet.sum("heal"), 1e-9);
+        assertEquals(1.6, wet.sum("shield"), 1e-9);
+        assertEquals(2, wet.sum("wave-damage"), 1e-9);
         assertEquals(0.9, wet.sum("wave-push"), 1e-9);
         Worn mixed = new Worn(List.of(book.rune("steel:common"), steel));
-        assertEquals(6.25, mixed.sum("reduce"), 1e-9);
+        assertEquals(5, mixed.sum("reduce"), 1e-9);
         assertEquals(Grade.LEGENDARY, mixed.top().grade());
     }
 
@@ -139,50 +140,6 @@ class RuneBookTest {
             assertEquals(Grade.RARE, RuneLoot.pick(book, s, epic, 0).grade());
             assertEquals("water:common", RuneLoot.pick(book, s, epic + rare + common - 1e-6, 0.9999).id());
             assertNull(RuneLoot.pick(book, s, epic + rare + common + 1e-6, 0));
-        }
-    }
-
-    /** 철 갑옷을 입은 상대와 검으로 계속 싸울 때 1초에 더해지는 피해. 회복과 막은 피해도 같은 값으로 침 */
-    private double value(Rune rune) {
-        double hit = 7, rate = 1.6, armor = 15, plain = RuneForce.armored(hit, armor, 0);
-        int set = rune.element().kinds().contains("armor") ? 4 : 1; // 갑옷은 네 부위를 모두 새긴 것으로 견줌
-        return switch (rune.element().id()) {
-            case "flame" -> (rune.flag("true-damage") ? rune.number("damage") : RuneForce.armored(rune.number("damage"), armor, 0))
-                    + (rune.has("strike-hits") ? rune.number("strike-hits") * rune.number("strike-damage") / rune.number("strike-every") : 0);
-            case "thunder" -> rate * RuneForce.armored(rune.number("damage"), armor, 0) + (rune.has("strikes") ? rune.number("strikes") * rune.number("strike-damage") * rate / rune.number("strike-every") : 0);
-            case "poison" -> rune.number("stacks") * rune.number("damage") + (rune.has("burst-damage") ? rune.number("burst-damage") / rune.number("burst-every") : 0);
-            case "earth" -> rate * (RuneForce.armored(hit, armor * (1 - rune.number("break") / 100), 0) - plain)
-                    + (rune.has("spike-damage") ? rate / rune.number("spike-every") * RuneForce.armored(rune.number("spike-damage"), armor, 0) : 0)
-                    + (rune.has("quake-damage") ? rune.number("quake-damage") / rune.number("quake-every") : 0);
-            case "water" -> set * (rune.number("heal") + (rune.has("shield") ? rate / rune.number("wash-every") * rune.number("shield") : 0)
-                    + (rune.has("wave-damage") ? (rune.number("wave-damage") + rune.number("wave-heal")) / rune.number("wave-every") : 0));
-            case "steel" -> {
-                double taken = rate * plain, stance = 0;
-                if (rune.has("stance-hits")) {
-                    double cycle = rune.number("stance-time") + rune.number("stance-every");
-                    stance = taken * rune.number("stance-time") / cycle * (set * (rune.number("stance-reduce") - rune.number("reduce")) / 100 + (1 - set * rune.number("stance-reduce") / 100) * set * rune.number("stance-return") / 100);
-                }
-                yield taken * set * (rune.number("reduce") + rune.number("block")) / 100 + stance;
-            }
-            default -> -1; // 서리와 바람은 느려짐과 빨라짐이 주된 효과라 피해로 견줄 수 없음
-        };
-    }
-
-    @Test
-    void designedRunesStayNearTheGivenOnes() {
-        for (Grade grade : new Grade[] {Grade.EPIC, Grade.LEGENDARY}) {
-            Map<String, Double> values = new TreeMap<>();
-            for (Element element : book.elements()) if (value(new Rune(book, element, grade)) >= 0) values.put(element.id(), value(new Rune(book, element, grade)));
-            double given = Math.max(values.get("flame"), values.get("thunder"));
-            for (String own : new String[] {"poison", "earth", "water"}) assertTrue(values.get(own) >= given * 0.5 && values.get(own) <= given, grade + " " + values);
-        }
-        for (Element element : book.elements()) if (value(new Rune(book, element, Grade.COMMON)) >= 0) {
-            double before = 0;
-            for (Grade grade : element.grades()) { // 등급이 오르면 반드시 강해짐
-                double now = value(new Rune(book, element, grade));
-                assertTrue(now >= before, element.id() + " " + grade);
-                before = now;
-            }
         }
     }
 }

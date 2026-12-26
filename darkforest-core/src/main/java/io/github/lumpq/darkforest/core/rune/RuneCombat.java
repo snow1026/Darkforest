@@ -4,6 +4,7 @@ import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.rune.RuneBook.Rune;
 import io.github.lumpq.darkforest.core.rune.RuneBook.Worn;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.core.util.ItemUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -15,6 +16,8 @@ import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -28,6 +31,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -56,16 +60,30 @@ import static io.github.lumpq.darkforest.core.rune.RuneBook.ARMOR_PIECES;
 /** 손에 든 무기와 입은 갑옷에 새긴 룬의 전투 효과. 수치는 모두 runes.yml 의 elements */
 public final class RuneCombat implements Listener {
     /** 갑옷에 새겨 부위마다 수치를 더하는 속성 */
-    private static final List<String> ARMOR = List.of("steel", "water");
+    private static final List<String> ARMOR = List.of("steel", "water", "soul", "creation", "order", "life");
+    /** 웅크려 정신집중하면 나가는 기술: 속성 → 있어야 할 값, 웅크리는 시간 */
+    private static final Map<String, List<String>> FOCUS = Map.ofEntries(Map.entry("void", List.of("blink-distance", "blink-charge")), Map.entry("blood", List.of("focus-reduce", "focus-charge")),
+            Map.entry("light", List.of("ray-damage", "ray-charge")), Map.entry("dark", List.of("step-range", "step-charge")), Map.entry("gravity", List.of("slam-damage", "slam-charge")),
+            Map.entry("space", List.of("gate-damage", "gate-charge")), Map.entry("destruction", List.of("doom-damage", "doom-charge")), Map.entry("war", List.of("charge-damage", "charge-time")),
+            Map.entry("devour", List.of("maw-damage", "maw-charge")), Map.entry("time", List.of("rewind-heal", "rewind-charge")), Map.entry("chaos", List.of("swap-damage", "swap-charge")),
+            Map.entry("fate", List.of("scale-win", "scale-charge")));
+    /** 갑옷을 모두 새기고 웅크리면 펼치는 영역: 속성 → 있어야 할 값, 웅크리는 시간 */
+    private static final Map<String, List<String>> REALMS = Map.of("creation", List.of("realm-heal", "realm-charge"), "order", List.of("court-weaken", "court-charge"), "life", List.of("tree-heal", "tree-charge"));
+    /** 전투 중에 저절로 나가는 기술: 속성 → 간격 */
+    private static final Map<String, String> TIMED = Map.of("flame", "strike-every", "earth", "quake-every", "gravity", "field-every", "water", "wave-every",
+            "space", "distort-every", "destruction", "wreck-every", "war", "cry-every", "devour", "feed-every", "time", "zone-every", "chaos", "world-every");
     private static final int VENOM = 0x86d828, AMBER = 0xd89a4a;
 
     /** 짧은 시간에 입힌 피해 */
     private record Blow(UUID target, long at, double damage) {}
     /** 적에게 쌓인 서리. immune 은 다시 쌓일 수 있는 시각 */
     private record Frost(int stacks, long until, long immune) {}
+    /** 대지의 균열이 새겨져 공격을 더 아프게 받는 적 */
+    private record Wound(double percent, long until) {}
 
     /** 한 사람의 전투 상태. 그 사람이 있는 스레드에서만 고침 */
     private static final class Fighter {
+        final UUID id;
         volatile long until;
         /** 싸우고 있는 상대. 모두 죽으면 바로 전투가 끝남 */
         final Set<UUID> foes = ConcurrentHashMap.newKeySet();
@@ -79,13 +97,17 @@ public final class RuneCombat implements Listener {
         int slashes;
         /** 룬 → 전투 중에 저절로 나가는 기술의 다음 시각. 전투가 끝나면 비움 */
         final Map<String, Long> due = new ConcurrentHashMap<>();
-        /** 룬 → 공격한 횟수 */
-        final Map<String, Integer> hits = new ConcurrentHashMap<>();
+        /** 기술 → 공격한 횟수. 느린 무기의 한 번은 여러 번으로 셈 */
+        final Map<String, Double> hits = new ConcurrentHashMap<>();
+        /** 기술 → 다시 나갈 수 있는 시각. 전투가 끝나도 남음 */
+        final Map<String, Long> rested = new ConcurrentHashMap<>();
         final Deque<Blow> blows = new ArrayDeque<>();
         long reducedUntil;
         long stanceUntil;
         double soaked;
         int sneaks;
+
+        Fighter(UUID id) { this.id = id; }
     }
 
     private final DarkforestImpl darkforest;
@@ -94,10 +116,19 @@ public final class RuneCombat implements Listener {
     private final RuneStatus status;
     private final RuneForce force;
     private final RuneFx fx;
+    private final RuneBadges badges;
     private final RuneBlood blood;
+    private final RuneRare rare;
+    private final RuneEpic epic;
+    private final RuneMight might;
+    private final RuneReality reality;
+    private final RuneLaw law;
     private final NamespacedKey arrowKey;
     private final Map<UUID, Fighter> fighters = new ConcurrentHashMap<>();
     private final Map<UUID, Frost> frosts = new ConcurrentHashMap<>();
+    private final Map<UUID, Wound> wounds = new ConcurrentHashMap<>();
+    /** 날아가는 화살 → 궤적을 마지막으로 그린 자리 */
+    private final Map<UUID, Location> trails = new ConcurrentHashMap<>();
     /** 사람 → 기술 → 다시 쓸 수 있는 시각. 나갔다 들어와도 남음 */
     private final Map<UUID, Map<String, Long>> cooldowns = new ConcurrentHashMap<>();
 
@@ -106,14 +137,35 @@ public final class RuneCombat implements Listener {
         this.plugin = darkforest.plugin();
         this.runes = runes;
         this.status = new RuneStatus(plugin);
-        this.force = new RuneForce(darkforest, runes, status::healing);
+        this.badges = new RuneBadges(darkforest, runes);
+        this.force = new RuneForce(darkforest, runes, status::healing, (caster, other) -> facing(caster, other) || facing(other, caster));
         this.fx = new RuneFx(darkforest, runes);
-        this.blood = new RuneBlood(plugin, force, fx);
+        this.blood = new RuneBlood(plugin, force, fx, badges);
+        this.rare = new RuneRare(plugin, this, force, fx, status, badges);
+        this.epic = new RuneEpic(plugin, this, force, fx, status, badges);
+        this.might = new RuneMight(plugin, this, force, fx, status, badges, epic);
+        this.reality = new RuneReality(plugin, this, force, fx, status, badges, rare);
+        this.law = new RuneLaw(plugin, this, force, fx, status, badges);
         this.arrowKey = new NamespacedKey(plugin, "rune_shot");
     }
 
+    RuneForce force() { return force; }
+    RuneStatus status() { return status; }
+
     /** 함께 등록할 리스너 */
     public Listener statuses() { return status; }
+    public RuneBadges badges() { return badges; }
+
+    /** @return 전투가 끝나기까지 남은 시간(밀리초). 싸우고 있지 않으면 0 */
+    public long fighting(Player player) {
+        Fighter fighter = fighters.get(player.getUniqueId());
+        return fighter == null || !active() ? 0 : Math.max(0, fighter.until - System.currentTimeMillis());
+    }
+
+    private boolean facing(Player player, Player other) {
+        Fighter fighter = fighters.get(player.getUniqueId());
+        return fighter != null && fighter.until >= System.currentTimeMillis() && fighter.foes.contains(other.getUniqueId());
+    }
 
     // ------------------------------------------------------------ 공통
     private boolean active() {
@@ -122,17 +174,19 @@ public final class RuneCombat implements Listener {
         return !runes.config().getBoolean("combat.only-during-game", false) || darkforest.game().isRunning();
     }
 
-    private Fighter fighter(Player player) { return fighters.computeIfAbsent(player.getUniqueId(), ignored -> new Fighter()); }
+    private Fighter fighter(Player player) { return fighters.computeIfAbsent(player.getUniqueId(), Fighter::new); }
 
-    /** 손에 든 무기의 룬. 없거나 새길 수 없는 무기면 null */
+    /** 손에 든 무기의 룬. 없거나 새길 수 없는 무기거나 봉인되었으면 null */
     private Rune held(Player player) {
+        if (status.sealed(player)) return null;
         ItemStack hand = player.getInventory().getItemInMainHand();
         Rune rune = runes.engravedRune(hand);
         return rune != null && runes.fits(rune, hand) ? rune : null;
     }
 
     /** 몸에 지닌 그 속성의 룬. 갑옷 네 부위와 손에 든 무기를 봄. 없으면 null */
-    private Worn worn(Player player, String element) {
+    Worn worn(Player player, String element) {
+        if (status.sealed(player)) return null;
         List<Rune> pieces = new ArrayList<>(ARMOR_PIECES);
         for (ItemStack piece : player.getInventory().getArmorContents()) {
             Rune rune = runes.engravedRune(piece);
@@ -144,7 +198,7 @@ public final class RuneCombat implements Listener {
     }
 
     /** @return 쉬는 중이 아니면 true. 그때부터 다시 쉼 */
-    private boolean take(Player player, String id, long millis) {
+    boolean take(Player player, String id, long millis) {
         Map<String, Long> own = cooldowns.computeIfAbsent(player.getUniqueId(), ignored -> new ConcurrentHashMap<>());
         long now = System.currentTimeMillis();
         if (own.getOrDefault(id, 0L) > now) return false;
@@ -152,12 +206,25 @@ public final class RuneCombat implements Listener {
         return true;
     }
 
-    /** @return 이번이 every 번째 공격이면 true */
-    private static boolean counted(Fighter fighter, String id, int every) {
-        int hits = fighter.hits.merge(id, 1, Integer::sum);
-        if (hits < Math.max(1, every)) return false;
+    /**
+     * &lt;skill&gt;-every 번째 공격인지 셈. 아직 쉬는 중(&lt;skill&gt;-wait)이면 센 횟수를 들고 있다가 쉬고 난 첫 공격에 나감
+     *
+     * @param weight 이번 공격을 몇 번으로 칠지
+     */
+    private static boolean counted(Fighter fighter, Rune rune, String skill, double weight) {
+        String id = rune.element().id() + "-" + skill;
+        double hits = fighter.hits.merge(id, weight, Double::sum);
+        long now = System.currentTimeMillis();
+        if (hits < Math.max(1, rune.times(skill)) - 1e-6 || fighter.rested.getOrDefault(id, 0L) > now) return false;
         fighter.hits.remove(id);
+        fighter.rested.put(id, now + rune.millis(skill + "-wait"));
         return true;
+    }
+
+    /** 느린 무기도 검과 비슷한 간격으로 발동하도록 한 번의 공격을 몇 번으로 칠지 */
+    private double weight(ItemStack weapon) {
+        var rule = ItemUtil.isEmpty(weapon) ? null : darkforest.enhanceEngine().ruleOf(weapon);
+        return rule == null ? 1 : Math.clamp(runes.config().getDouble("combat.hit-weight." + rule.name(), 1), 0.1, 10);
     }
 
     /** 전투가 끝난 뒤 처음 싸우는 것이면, 앞 전투에서 세던 시간과 공격 횟수를 모두 버리고 처음부터 셈 */
@@ -167,6 +234,8 @@ public final class RuneCombat implements Listener {
             fighter.hits.clear();
             fighter.blows.clear();
             fighter.foes.clear();
+            might.calm(fighter.id);
+            reality.calm(fighter.id);
         }
         fighter.until = now + Math.round(runes.config().getDouble("combat.combat-seconds", 5) * 1000);
         if (foe != null) fighter.foes.add(foe);
@@ -175,7 +244,21 @@ public final class RuneCombat implements Listener {
     /** 싸우던 상대가 모두 죽으면 시간이 남았어도 전투가 끝남 */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDeath(EntityDeathEvent event) {
+        badges.clear(event.getEntity().getUniqueId());
         blood.died(event.getEntity());
+        rare.died(event.getEntity());
+        might.died(event.getEntity());
+        reality.died(event.getEntity());
+        law.died(event.getEntity());
+        Player killer = event.getEntity().getKiller();
+        if (killer != null && killer != event.getEntity() && (event.getEntity() instanceof Enemy || event.getEntity() instanceof Player) && active()) {
+            Location from = RuneFx.middle(event.getEntity());
+            Scheduler.runEntity(plugin, killer, () -> {
+                Worn soul = worn(killer, "soul");
+                if (soul != null) rare.reap(killer, soul, from);
+                darkforest.runes().kill(killer, event.getEntity(), id -> worn(killer, id));
+            });
+        }
         UUID dead = event.getEntity().getUniqueId();
         Fighter own = fighters.get(dead);
         if (own != null) own.until = 0;
@@ -189,12 +272,49 @@ public final class RuneCombat implements Listener {
     /** @return 공격에 쓴 무기의 룬. 화살은 쏠 때의 무기를 따름 */
     private Rune rune(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player) return held(player);
-        return event.getDamager() instanceof Projectile shot ? runes.book().rune(shot.getPersistentDataContainer().get(arrowKey, PersistentDataType.STRING)) : null;
+        return event.getDamager() instanceof Projectile shot && !(shot.getShooter() instanceof Player shooter && status.sealed(shooter)) ? runes.book().rune(shot.getPersistentDataContainer().get(arrowKey, PersistentDataType.STRING)) : null;
+    }
+
+    /** 노란 체력이 대신 받은 몫까지 더한 피해. 보호막이 모두 받아 냈어도 맞은 것으로 봄. 방패로 막았으면 0 */
+    @SuppressWarnings("deprecation") // 노란 체력이 받은 몫을 알아낼 다른 방법이 없음
+    private static double landed(EntityDamageEvent event) {
+        return event.getFinalDamage() - (event.isApplicable(EntityDamageEvent.DamageModifier.ABSORPTION) ? event.getDamage(EntityDamageEvent.DamageModifier.ABSORPTION) : 0);
     }
 
     private static Player attacker(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player) return player;
         return event.getDamager() instanceof Projectile shot && shot.getShooter() instanceof Player player ? player : null;
+    }
+
+    /** @return 화살이면 쏜 엔티티 */
+    private static LivingEntity source(EntityDamageByEntityEvent event) {
+        Entity source = event.getDamager() instanceof Projectile shot && shot.getShooter() instanceof Entity shooter ? shooter : event.getDamager();
+        return source instanceof LivingEntity living ? living : null;
+    }
+
+    /** 매혹되었거나 불운한 적의 공격은 없던 일이 되고, 약해진 적의 공격은 줄어듦 */
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onWeakened(EntityDamageByEntityEvent event) {
+        if (!blow(event.getCause()) || !(event.getEntity() instanceof LivingEntity victim) || !active()) return;
+        LivingEntity source = source(event);
+        if (source == null || source == victim) return;
+        if (reality.charmed(source, victim) || reality.misses(source, victim)) {
+            event.setCancelled(true);
+            return;
+        }
+        double might = status.might(source);
+        if (might < 1) event.setDamage(event.getDamage() * might);
+    }
+
+    /** 빛나는 적에게 쏠 때, 뒤에서 벨 때, 균열이 난 적을 때릴 때 늘어나는 피해 */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBoost(EntityDamageByEntityEvent event) {
+        if (!blow(event.getCause()) || !(event.getEntity() instanceof LivingEntity target) || !active()) return;
+        Player player = attacker(event);
+        Wound wound = player == null ? null : wounds.get(target.getUniqueId());
+        if (wound != null && wound.until() > System.currentTimeMillis()) event.setDamage(event.getDamage() * (1 + wound.percent() / 100));
+        Rune rune = player == null ? null : rune(event);
+        if (rune != null && force.harmable(player, target)) event.setDamage(event.getDamage() * rare.boost(player, rune, target) * might.boost(player, rune, target) * darkforest.runes().multiplier(player, target, rune));
     }
 
     /** 서리가 쌓인 적에게 주는 피해. 다른 계산이 끝나기 전에 늘림 */
@@ -208,17 +328,19 @@ public final class RuneCombat implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
-        if (!blow(event.getCause()) || event.getFinalDamage() <= 0 || !(event.getEntity() instanceof LivingEntity target) || !active()) return;
+        if (!blow(event.getCause()) || landed(event) <= 0 || !(event.getEntity() instanceof LivingEntity target) || !active()) return;
         Player player = attacker(event);
         boolean shot = event.getDamager() instanceof Projectile;
+        if (player != null && player != target && (target instanceof Player || target instanceof Enemy)) engage(fighter(player), target.getUniqueId(), System.currentTimeMillis()); // 룬이 없어도 전투 중
         if (player != null && !shot) swing(player);
         if (player == null || !force.harmable(player, target)) return;
         if (!shot && !charged(player)) return;
         Rune rune = rune(event);
-        double dealt = Math.min(event.getFinalDamage(), target.getHealth() + target.getAbsorptionAmount());
+        double dealt = Math.min(landed(event), target.getHealth() + target.getAbsorptionAmount());
+        double weight = event.getDamager() instanceof Trident trident ? weight(trident.getItem()) : shot ? 1 : weight(player.getInventory().getItemInMainHand());
         // 쏜 사람은 다른 스레드에 있을 수 있음
-        if (shot) Scheduler.runEntity(plugin, player, () -> struck(player, rune, target, true, dealt));
-        else struck(player, rune, target, false, dealt);
+        if (shot) Scheduler.runEntity(plugin, player, () -> struck(player, rune, target, true, dealt, weight));
+        else struck(player, rune, target, false, dealt, weight);
     }
 
     /** 1초에 때릴 수 있는 횟수 */
@@ -236,27 +358,34 @@ public final class RuneCombat implements Listener {
         return passed * rate(player) / 10 >= runes.config().getDouble("combat.min-charge", 50);
     }
 
-    private void struck(Player player, Rune rune, LivingEntity target, boolean shot, double dealt) {
+    private void struck(Player player, Rune rune, LivingEntity target, boolean shot, double dealt, double weight) {
         Fighter fighter = fighter(player);
         engage(fighter, target.getUniqueId(), System.currentTimeMillis());
         fighter.target = target;
         fighter.ranged = shot;
-        Worn water = worn(player, "water");
-        if (water != null) {
-            water(player, fighter, water);
-            timed(player, fighter, "water", water.top());
-        }
         if (rune == null) return;
         switch (rune.element().id()) {
+            case "void" -> {
+                if (epic.primed(player) || counted(fighter, rune, "sever", weight)) epic.sever(player, rune);
+            }
             case "flame" -> flame(player, rune, target);
             case "frost" -> frost(player, rune, target);
-            case "thunder" -> thunder(player, fighter, rune, target);
+            case "thunder" -> thunder(player, fighter, rune, target, dealt, weight);
             case "poison" -> poison(player, rune, target);
             case "wind" -> wind(player, fighter, rune, target, dealt);
-            case "earth" -> earth(player, fighter, rune, target);
+            case "earth" -> earth(player, fighter, rune, target, weight);
             case "blood" -> blood.struck(player, rune, target, dealt);
-            default -> { } // 강철은 맞을 때, 물은 위에서 동작
+            case "light" -> rare.light(player, rune, target, rune.has("blind") && counted(fighter, rune, "blind", weight), rune.has("pillar-damage") && counted(fighter, rune, "pillar", weight));
+            case "dark" -> rare.dark(player, rune, target, rune.has("clones") && counted(fighter, rune, "clone", weight));
+            case "gravity" -> rare.gravity(player, rune, target, rune.has("pull-damage") && counted(fighter, rune, "pull", weight));
+            case "space" -> { if (counted(fighter, rune, "cut", weight)) might.cut(player, rune); }
+            case "destruction" -> might.ruin(player, rune, target, dealt, counted(fighter, rune, "shatter", weight));
+            case "time" -> reality.time(player, rune, target, dealt, rune.has("stop-time") && counted(fighter, rune, "stop", weight));
+            case "chaos" -> reality.chaos(player, rune, target, rune.has("charm-time") && counted(fighter, rune, "charm", weight));
+            case "fate" -> reality.fate(player, rune, target, dealt, rune.has("dice-damage") && counted(fighter, rune, "dice", weight));
+            default -> { } // 갑옷 룬은 맞을 때, 전쟁과 포식은 전투 중에 저절로 동작
         }
+        darkforest.runes().hit(player, target, dealt, rune);
         if (!rune.is("water")) timed(player, fighter, rune.element().id(), rune);
     }
 
@@ -272,7 +401,7 @@ public final class RuneCombat implements Listener {
 
     private void swing(Player player) {
         ItemStack hand = player.getInventory().getItemInMainHand();
-        if (runes.kind("bow", hand)) return; // 활은 쏠 때
+        if (runes.kind("bow", hand)) return; // 활은 화살에 궤적이 남음
         Rune rune = shown(held(player));
         // 무기에 보일 룬이 없으면 갑옷에 가장 많이 새긴 룬
         if (rune == null && runes.kind("weapon", hand) && runes.config().getBoolean("combat.slash.armor", true)) {
@@ -290,7 +419,45 @@ public final class RuneCombat implements Listener {
     /** @return 검격이 나가는 등급이면 그대로, 아니면 null */
     private Rune shown(Rune rune) { return rune != null && runes.config().getStringList("combat.slash.grades").stream().anyMatch(grade -> grade.equalsIgnoreCase(rune.grade().key())) ? rune : null; }
 
-    /** 휘두르거나 쏠 때마다 속성에 맞는 검격과 소리를 냄. 보여 주기만 하며 피해는 없음 */
+    /** 화살이 지나간 자리에 속성의 빛줄기를 남김 */
+    private void trail(Projectile shot, Rune rune) {
+        ConfigurationSection s = runes.config().getConfigurationSection("combat.trail");
+        if (s == null || !s.getBoolean("enabled", true)) return;
+        fx.sound(shot.getLocation(), rune, "slash");
+        trail(shot, rune, shot.getLocation(), (float) Math.clamp(s.getDouble("width", 0.6), 0.1, 4), Math.clamp(s.getInt("max-ticks", 60), 1, 200));
+    }
+
+    private void trail(Projectile shot, Rune rune, Location from, float width, int left) {
+        trails.put(shot.getUniqueId(), from);
+        Scheduler.runEntityLater(plugin, shot, () -> {
+            if (!trails.containsKey(shot.getUniqueId())) return; // 이미 맞음
+            Location at = shot.getLocation();
+            boolean moved = at.getWorld() == from.getWorld() && at.distanceSquared(from) > 0.01; // 쏜 직후에는 아직 움직이지 않았을 수 있음
+            if (moved) streak(rune, from, at, width);
+            if (left <= 0 || at.getWorld() != from.getWorld()) trails.remove(shot.getUniqueId());
+            else trail(shot, rune, moved ? at : from, width, left - 1);
+        }, 1);
+    }
+
+    /** 이 속성의 그림이 있는지. 애드온이 더한 속성에는 없을 수 있고, 그때는 파티클만 보임 */
+    private boolean drawn(String kind, Rune rune) { return darkforest.textures().itemNames().contains("fx_" + kind + "_" + rune.element().id() + "_0"); }
+
+    private void streak(Rune rune, Location from, Location to, float width) {
+        if (drawn("trail", rune)) fx.beam("trail_" + rune.element().id(), from, to, width);
+        fx.particles(to, runes.config().getString("elements." + rune.element().id() + ".particle", ""), 2, 0.08);
+    }
+
+    /** 맞은 자리까지 이어 그림 */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onLand(ProjectileHitEvent event) {
+        Location from = trails.remove(event.getEntity().getUniqueId());
+        Rune rune = from == null ? null : runes.book().rune(event.getEntity().getPersistentDataContainer().get(arrowKey, PersistentDataType.STRING));
+        if (rune == null) return;
+        Location to = event.getHitEntity() instanceof LivingEntity target ? RuneFx.middle(target) : event.getEntity().getLocation();
+        if (to.getWorld() == from.getWorld() && to.distanceSquared(from) > 0.04 && to.distanceSquared(from) < 256) streak(rune, from, to, (float) Math.clamp(runes.config().getDouble("combat.trail.width", 0.6), 0.1, 4));
+    }
+
+    /** 휘두를 때마다 속성에 맞는 검격과 소리를 냄. 보여 주기만 하며 피해는 없음 */
     private void slash(Player player, Rune rune) {
         ConfigurationSection s = runes.config().getConfigurationSection("combat.slash");
         if (s == null || !s.getBoolean("enabled", true)) return;
@@ -303,7 +470,7 @@ public final class RuneCombat implements Listener {
         float scale = (float) Math.clamp(s.getDouble("size", 3.4), 0.5, 10);
         Location eye = player.getEyeLocation();
         Vector way = eye.getDirection();
-        fx.slash("slash_" + rune.element().id(), eye.clone().add(way.clone().multiply(1.1)).add(0, roll > 90 ? 0.4 : -0.4, 0), scale, roll);
+        if (drawn("slash", rune)) fx.slash("slash_" + rune.element().id(), eye.clone().add(way.clone().multiply(1.1)).add(0, roll > 90 ? 0.4 : -0.4, 0), scale, roll);
         String particle = runes.config().getString("elements." + rune.element().id() + ".particle", "");
         for (int i = -3; i <= 3; i++) fx.particles(eye.clone().add(way.clone().rotateAroundY(i * 0.27).multiply(scale * 0.5)).add(0, -0.4 + i * (roll > 90 ? 0.1 : -0.1), 0), particle, 1, 0.05);
         fx.sound(eye, rune, "slash");
@@ -311,11 +478,20 @@ public final class RuneCombat implements Listener {
 
     // ------------------------------------------------------------ 화염
     private void flame(Player player, Rune rune, LivingEntity target) {
+        burn(player, rune, target);
+        if (rune.has("spread-targets")) on(target, () -> { // 가까운 적에게 옮겨붙음
+            int left = rune.whole("spread-targets");
+            for (LivingEntity enemy : force.enemies(player, target.getLocation(), rune.number("spread-radius"))) if (enemy != target && left-- > 0) burn(player, rune, enemy);
+        });
+    }
+
+    private void burn(Player player, Rune rune, LivingEntity target) {
         on(target, () -> {
+            badges.put(target, "burn", rune.millis("duration"), 0);
             fx.burst("flame", RuneFx.middle(target), 1.3f);
             fx.particles(RuneFx.middle(target), "flame", 6, 0.3);
             status.loop(target, "flame", 20, rune.ticks("duration"), enemy -> {
-                force.damage(player, enemy, rune.number("damage"), rune.flag("true-damage"));
+                force.damage(player, enemy, rune.number("damage"), true);
                 fx.rise("flame", enemy.getLocation(), (float) enemy.getWidth() * 2.4f, (float) enemy.getHeight() * 1.1f);
                 fx.particles(RuneFx.middle(enemy), "flame", 6, 0.3);
                 fx.particles(RuneFx.middle(enemy), "smoke", 4, 0.25);
@@ -369,6 +545,7 @@ public final class RuneCombat implements Listener {
             int ticks = rune.ticks("duration");
             status.change(target, Attribute.MOVEMENT_SPEED, "frost_speed", Operation.MULTIPLY_SCALAR_1, -Math.min(100, rune.number("slow")) / 100, ticks);
             if (rune.has("attack-slow")) status.change(target, Attribute.ATTACK_SPEED, "frost_attack", Operation.MULTIPLY_SCALAR_1, -Math.min(100, rune.number("attack-slow")) / 100, ticks);
+            badges.put(target, "chill", rune.millis("duration"), 0);
             fx.burst("frost", RuneFx.middle(target), 1.2f);
             fx.particles(RuneFx.middle(target), "snowflake", 8, 0.35);
             if (!rune.has("stacks")) return;
@@ -378,11 +555,14 @@ public final class RuneCombat implements Listener {
             int stacks = (before == null || before.until() < now ? 0 : before.stacks()) + 1;
             if (stacks < rune.whole("stacks")) {
                 frosts.put(target.getUniqueId(), new Frost(stacks, now + rune.millis("stack-keep"), 0));
+                badges.put(target, "chill", rune.millis("stack-keep"), stacks);
                 target.setFreezeTicks(Math.max(target.getFreezeTicks(), (int) (target.getMaxFreezeTicks() * 0.9 * stacks / Math.max(1, rune.whole("stacks"))))); // 화면 가장자리가 점점 얼어붙음
                 return;
             }
             int freeze = rune.ticks("freeze");
             frosts.put(target.getUniqueId(), new Frost(0, 0, now + rune.millis("freeze") + rune.millis("immune")));
+            badges.remove(target.getUniqueId(), "chill");
+            badges.put(target, "freeze", rune.millis("freeze"), 0);
             status.hold(target, freeze);
             status.change(target, Attribute.KNOCKBACK_RESISTANCE, "frozen", Operation.ADD_NUMBER, 1, freeze);
             target.setVelocity(new Vector(0, Math.min(0, target.getVelocity().getY()), 0));
@@ -398,14 +578,14 @@ public final class RuneCombat implements Listener {
     }
 
     // ------------------------------------------------------------ 전기
-    private void thunder(Player player, Fighter fighter, Rune rune, LivingEntity target) {
-        force.damage(player, target, rune.number("damage"), false);
-        boolean storm = rune.has("strikes") && counted(fighter, "thunder", rune.whole("strike-every"));
+    private void thunder(Player player, Fighter fighter, Rune rune, LivingEntity target, double dealt, double weight) {
+        force.damage(player, target, dealt * rune.number("damage-percent") / 100, true);
+        boolean storm = rune.has("strikes") && counted(fighter, rune, "strike", weight), stun = rune.has("stun") && counted(fighter, rune, "stun", weight);
         on(target, () -> {
             fx.particles(RuneFx.middle(target), "electric_spark", 16, 0.4);
             fx.burst("thunder", RuneFx.middle(target), 1.5f);
             fx.sound(target.getLocation(), rune, "hit");
-            if (rune.has("stun")) status.hold(target, rune.ticks("stun"));
+            if (stun) status.hold(target, rune.ticks("stun"));
         });
         if (storm) for (int i = 0; i < Math.clamp(rune.whole("strikes"), 1, 20); i++) {
             Scheduler.runEntityLater(plugin, target, () -> {
@@ -427,6 +607,7 @@ public final class RuneCombat implements Listener {
             fx.burst("poison", RuneFx.middle(target), 1.2f);
             if (!rune.has("burst-damage") || venom.stacks < rune.whole("stacks") || !take(player, "poison:" + target.getUniqueId(), rune.millis("burst-every"))) return;
             status.stop(target, "poison");
+            badges.remove(target.getUniqueId(), "venom");
             fx.burst("poison", RuneFx.middle(target), 3f);
             fx.sound(target.getLocation(), rune, "burst");
             force.damage(player, target, rune.number("burst-damage"), true);
@@ -448,6 +629,7 @@ public final class RuneCombat implements Listener {
             fx.dust(RuneFx.middle(enemy), VENOM, 1f, 4, 0.3);
         });
         venom.stacks = Math.max(had, Math.min(rune.whole("stacks"), had + stacks));
+        badges.put(target, "venom", rune.millis("duration"), venom.stacks);
         if (rune.has("heal-cut")) status.cutHealing(target, rune.number("heal-cut"), rune.ticks("duration"));
         return venom;
     }
@@ -457,6 +639,7 @@ public final class RuneCombat implements Listener {
         int ticks = rune.ticks("duration");
         status.change(player, Attribute.ATTACK_SPEED, "wind_attack", Operation.ADD_SCALAR, rune.number("attack-speed") / 100, ticks);
         if (rune.has("speed")) status.change(player, Attribute.MOVEMENT_SPEED, "wind_speed", Operation.ADD_SCALAR, rune.number("speed") / 100, ticks);
+        badges.put(player, "wind", rune.millis("duration"), 0);
         fx.particles(player.getLocation().add(0, 0.3, 0), "cloud", 3, 0.2);
         if (!rune.has("rush-speed")) return;
         long now = System.currentTimeMillis();
@@ -466,7 +649,10 @@ public final class RuneCombat implements Listener {
         AttributeInstance max = target.getAttribute(Attribute.MAX_HEALTH);
         if (max == null || total < max.getValue() * rune.number("rush-percent") / 100 || !take(player, "wind-rush", rune.millis("rush-every"))) return;
         fighter.blows.clear();
+        badges.put(player, "rush", rune.millis("rush-duration"), 0);
         status.change(player, Attribute.MOVEMENT_SPEED, "wind_rush", Operation.ADD_SCALAR, rune.number("rush-speed") / 100, rune.ticks("rush-duration"));
+        if (rune.has("rush-attack")) status.change(player, Attribute.ATTACK_SPEED, "wind_rush_attack", Operation.ADD_SCALAR, rune.number("rush-attack") / 100, rune.ticks("rush-duration"));
+        if (rune.has("gale-damage")) epic.gale(player, rune);
         fx.ground("gust", player.getLocation(), 3.4f);
         fx.ring(player.getLocation(), 1.2, "cloud");
         fx.sound(player.getLocation(), rune, "rush");
@@ -477,6 +663,19 @@ public final class RuneCombat implements Listener {
         Player player = event.getPlayer();
         Fighter fighter = fighter(player);
         int sneak = ++fighter.sneaks; // 뗐다가 다시 누르면 처음부터
+        if (event.isSneaking() && active()) REALMS.forEach((element, skill) -> {
+            Worn realm = worn(player, element);
+            if (realm != null && RuneLaw.full(realm, skill.getFirst())) Scheduler.runPlayerLater(plugin, player, () -> {
+                Worn now = worn(player, element);
+                if (fighter.sneaks != sneak || !player.isSneaking() || player.isDead() || status.held(player) || !active() || now == null || !RuneLaw.full(now, skill.getFirst())) return;
+                switch (element) {
+                    case "creation" -> epic.realm(player, now);
+                    case "order" -> law.court(player, now);
+                    default -> law.tree(player, now);
+                }
+            }, Math.max(1, realm.top().ticks(skill.getLast())));
+        });
+        if (event.isSneaking() && active()) darkforest.runes().focus(player, id -> fighter.sneaks == sneak && player.isSneaking() && !player.isDead() && !status.held(player) && active() ? worn(player, id) : null);
         Rune rune = event.isSneaking() && active() ? held(player) : null;
         if (rune == null) return;
         // 계속 웅크린 채 같은 룬을 들고 있는 동안만 그 룬을 돌려줌
@@ -484,14 +683,26 @@ public final class RuneCombat implements Listener {
             Rune now = held(player);
             return fighter.sneaks == sneak && player.isSneaking() && !player.isDead() && !player.isInsideVehicle() && !status.held(player) && active() && now != null && now.id().equals(rune.id()) ? now : null;
         };
-        boolean blink = rune.is("wind") && rune.has("blink-distance");
-        if (!blink && !(rune.is("blood") && rune.has("focus-reduce"))) return;
+        List<String> skill = FOCUS.get(rune.element().id());
+        if (skill == null || !rune.has(skill.getFirst())) return;
         Scheduler.runPlayerLater(plugin, player, () -> {
             Rune now = focused.get();
             if (now == null) return;
-            if (blink) blink(player, now);
-            else blood.focus(player, now, focused);
-        }, Math.max(1, rune.ticks(blink ? "blink-charge" : "focus-charge")));
+            switch (now.element().id()) {
+                case "void" -> blink(player, now);
+                case "blood" -> blood.focus(player, now, focused);
+                case "light" -> rare.ray(player, now);
+                case "dark" -> rare.step(player, now);
+                case "space" -> might.gate(player, now);
+                case "destruction" -> might.doom(player, now);
+                case "war" -> might.charge(player, now);
+                case "devour" -> might.maw(player, now);
+                case "time" -> reality.rewind(player, now);
+                case "chaos" -> reality.swap(player, now);
+                case "fate" -> reality.scale(player, now);
+                default -> rare.slam(player, now);
+            }
+        }, Math.max(1, rune.ticks(skill.getLast())));
     }
 
     /** 바라보는 쪽으로 순간이동. 벽을 지나지 않고, 설 수 있는 곳까지만 감 */
@@ -508,22 +719,22 @@ public final class RuneCombat implements Listener {
             Location spot = eye.clone().add(way.clone().multiply(at)).subtract(0, feet, 0);
             for (double up = 0; up <= 1.01 && to == null; up += 0.5) if (roomy(spot.clone().add(0, up, 0))) to = spot.clone().add(0, up, 0);
         }
-        if (to == null || !player.getWorld().getWorldBorder().isInside(to) || !take(player, "wind-blink", rune.millis("blink-every"))) return;
+        if (to == null || !player.getWorld().getWorldBorder().isInside(to) || !take(player, "void-blink", rune.millis("blink-every"))) return;
         Location from = player.getLocation(), goal = to;
-        fx.slash("slash_wind", eye.clone().add(way).add(0, -0.6, 0), 2.6f, 0);
-        for (double at = 0; at < from.distance(goal); at += 0.6) fx.particles(from.clone().add(way.clone().multiply(at)).add(0, 1, 0), "cloud", 2, 0.12);
-        fx.ground("gust", from, 2.6f);
+        for (double at = 0; at < from.distance(goal); at += 0.6) fx.particles(from.clone().add(way.clone().multiply(at)).add(0, 1, 0), "reverse_portal", 3, 0.12);
+        fx.burst("void", from.clone().add(0, 1, 0), 2.6f);
         fx.sound(from, rune, "blink");
+        epic.leapt(player, rune, from);
         player.setFallDistance(0);
         Scheduler.teleport(plugin, player, goal);
         Scheduler.runPlayerLater(plugin, player, () -> {
-            fx.ground("gust", player.getLocation(), 3f);
-            fx.particles(player.getLocation().add(0, 1, 0), "cloud", 16, 0.4);
+            fx.burst("void", player.getLocation().add(0, 1, 0), 2.6f);
+            fx.particles(player.getLocation().add(0, 1, 0), "reverse_portal", 20, 0.4);
         }, 2);
     }
 
     /** 몸이 들어갈 자리인지. 네 모서리와 발, 허리, 머리를 확인 */
-    private static boolean roomy(Location at) {
+    static boolean roomy(Location at) {
         for (double x : new double[] {-0.3, 0.3}) for (double z : new double[] {-0.3, 0.3}) for (double y : new double[] {0.05, 0.9, 1.75}) {
             Block block = at.clone().add(x, y, z).getBlock();
             if (!block.isPassable() || block.getType() == Material.LAVA) return false;
@@ -532,10 +743,12 @@ public final class RuneCombat implements Listener {
     }
 
     // ------------------------------------------------------------ 대지
-    private void earth(Player player, Fighter fighter, Rune rune, LivingEntity target) {
-        boolean spike = rune.has("spike-damage") && counted(fighter, "earth", rune.whole("spike-every"));
+    private void earth(Player player, Fighter fighter, Rune rune, LivingEntity target, double weight) {
+        boolean spike = rune.has("spike-damage") && counted(fighter, rune, "spike", weight);
+        long now = System.currentTimeMillis();
+        wounds.merge(target.getUniqueId(), new Wound(rune.number("wound"), now + rune.millis("duration")), (before, fresh) -> before.until() > now && before.percent() > fresh.percent() ? before : fresh);
         on(target, () -> {
-            status.change(target, Attribute.ARMOR, "earth_armor", Operation.MULTIPLY_SCALAR_1, -Math.min(100, rune.number("break")) / 100, rune.ticks("duration"));
+            badges.put(target, "crack", rune.millis("duration"), 0);
             fx.dust(RuneFx.middle(target), AMBER, 1.1f, 6, 0.3);
             if (!spike) return;
             Location ground = target.getLocation();
@@ -543,7 +756,7 @@ public final class RuneCombat implements Listener {
             fx.ground("quake", ground, 2.6f);
             fx.debris(ground, Material.STONE, 25, 0.5);
             fx.sound(ground, rune, "spike");
-            force.damage(player, target, rune.number("spike-damage"), false, enemy -> force.push(enemy, enemy.getLocation(), 0, rune.number("spike-lift")));
+            force.damage(player, target, rune.number("spike-damage"), true, enemy -> force.push(enemy, enemy.getLocation(), 0, rune.number("spike-lift")));
         });
     }
 
@@ -565,20 +778,24 @@ public final class RuneCombat implements Listener {
             fx.rise("earth", at.clone().add(Math.cos(angle) * radius * 0.55, 0, Math.sin(angle) * radius * 0.55), 2f, 2f);
         }
         fx.sound(at, rune, "quake");
-        for (LivingEntity enemy : force.enemies(player, at, radius)) force.damage(player, enemy, rune.number("quake-damage"), true, hit -> status.root(hit, rune.ticks("quake-root")));
+        for (LivingEntity enemy : force.enemies(player, at, radius)) force.damage(player, enemy, rune.number("quake-damage"), true, hit -> {
+            status.root(hit, rune.ticks("quake-root"));
+            badges.put(hit, "root", rune.millis("quake-root"), 0);
+        });
     }
 
     // ------------------------------------------------------------ 물
-    /** 갑옷에 새기는 룬이라 수치는 새긴 부위만큼 더해짐 */
+    /** 적에게 맞았을 때. 수치는 새긴 부위만큼 더해짐 */
     private void water(Player player, Fighter fighter, Worn worn) {
         Rune rune = worn.top();
         double heal = worn.sum("heal");
+        badges.put(player, "regen", rune.millis("duration"), 0);
         status.loop(player, "water", 20, rune.ticks("duration"), self -> {
             force.heal(self, heal);
             fx.ground("splash", self.getLocation(), 1.6f);
             fx.particles(self.getLocation().add(0, 1, 0), "splash", 6, 0.35);
         });
-        if (!rune.has("shield") || !counted(fighter, "water", rune.whole("wash-every"))) return;
+        if (!rune.has("shield") || !counted(fighter, rune, "wash", 1)) return;
         force.wash(player);
         force.absorb(player, worn.sum("shield"), rune.ticks("shield-time"));
         fx.burst("splash", player.getLocation().add(0, 1, 0), 2.2f);
@@ -606,6 +823,7 @@ public final class RuneCombat implements Listener {
                 fx.particles(at.clone().add(0, 0.5, 0), "splash", 30, 0.9);
                 for (LivingEntity enemy : force.enemies(player, at, 2.2)) if (done.add(enemy.getUniqueId())) force.damage(player, enemy, damage, true, hit -> {
                     force.push(hit, from, push, 0.15);
+                    badges.put(hit, "soaked", rune.millis("wave-slow-time"), 0);
                     status.change(hit, Attribute.MOVEMENT_SPEED, "water_slow", Operation.MULTIPLY_SCALAR_1, -Math.min(100, slow) / 100, rune.ticks("wave-slow-time"));
                     Scheduler.runEntity(plugin, player, () -> force.heal(player, heal));
                 });
@@ -614,12 +832,24 @@ public final class RuneCombat implements Listener {
     }
 
     // ------------------------------------------------------------ 강철
+    /** 다른 계산이 모두 끝난 뒤 죽을 피해인지 봄 */
+    private void survive(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || absolute(event.getCause()) || !active()) return;
+        Worn order = worn(player, "order");
+        if (order != null) law.cap(player, order, event);
+        if (event.getFinalDamage() < player.getHealth()) return;
+        Rune fate = held(player);
+        if (fate != null && fate.is("fate")) reality.refuse(player, fate, event);
+        Worn soul = event.isCancelled() ? null : worn(player, "soul");
+        if (soul != null) rare.revive(player, soul, event);
+    }
+
     /** 고정 피해는 방어구, 보호 인챈트, 저항을 무시함 */
     @SuppressWarnings("deprecation") // 줄어든 몫을 하나씩 지우는 다른 방법이 없음
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onPure(EntityDamageByEntityEvent event) {
-        if (!force.pure()) return;
-        for (var part : List.of(EntityDamageEvent.DamageModifier.ARMOR, EntityDamageEvent.DamageModifier.RESISTANCE, EntityDamageEvent.DamageModifier.MAGIC)) if (event.isApplicable(part)) event.setDamage(part, 0);
+    public void onFinal(EntityDamageEvent event) {
+        if (force.pure() && event instanceof EntityDamageByEntityEvent) for (var part : List.of(EntityDamageEvent.DamageModifier.ARMOR, EntityDamageEvent.DamageModifier.RESISTANCE, EntityDamageEvent.DamageModifier.MAGIC)) if (event.isApplicable(part)) event.setDamage(part, 0);
+        survive(event);
     }
 
     private static boolean absolute(DamageCause cause) { return cause == DamageCause.VOID || cause == DamageCause.KILL || cause == DamageCause.SUICIDE; }
@@ -632,8 +862,13 @@ public final class RuneCombat implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onGuard(EntityDamageEvent event) {
         if (force.pure() || absolute(event.getCause()) || !(event.getEntity() instanceof Player player)) return;
-        double focus = blood.reduce(player); // 정신집중하는 동안
-        if (focus > 0) event.setDamage(event.getDamage() * (1 - Math.min(100, focus) / 100));
+        for (double less : new double[] {blood.reduce(player), epic.reduce(player), might.reduce(player, active() ? held(player) : null)}) if (less > 0) event.setDamage(event.getDamage() * (1 - Math.min(80, less) / 100)); // 정신집중하는 동안과 창세의 영역 안
+        Worn soul = active() ? worn(player, "soul") : null;
+        if (soul != null) event.setDamage(event.getDamage() * (1 - Math.min(80, rare.reduce(player, soul)) / 100));
+        if (active()) event.setDamage(event.getDamage() * darkforest.runes().received(player, id -> worn(player, id)));
+        Worn order = active() && event instanceof EntityDamageByEntityEvent ? worn(player, "order") : null;
+        LivingEntity source = order == null ? null : source((EntityDamageByEntityEvent) event);
+        if (source != null) event.setDamage(event.getDamage() * (1 - Math.min(80, law.reduce(player, order, source)) / 100));
         Worn rune = steel(event);
         if (rune == null) return;
         Fighter fighter = fighter(player);
@@ -655,27 +890,50 @@ public final class RuneCombat implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player player) || event.getFinalDamage() <= 0) return;
+        if (!(event.getEntity() instanceof Player player) || landed(event) <= 0) return;
         long now = System.currentTimeMillis();
         Fighter fighter = fighter(player);
-        if (event instanceof EntityDamageByEntityEvent by) engage(fighter, (by.getDamager() instanceof Projectile shot && shot.getShooter() instanceof LivingEntity shooter ? shooter : by.getDamager()).getUniqueId(), now);
+        if (event instanceof EntityDamageByEntityEvent by) {
+            Entity source = by.getDamager() instanceof Projectile shot && shot.getShooter() instanceof LivingEntity shooter ? shooter : by.getDamager();
+            engage(fighter, source.getUniqueId(), now);
+            if (blow(event.getCause()) && source instanceof LivingEntity attacker && attacker != player && active()) {
+                struckBy(player, fighter, attacker);
+                darkforest.runes().hurt(player, attacker, landed(event), id -> worn(player, id));
+            }
+        }
+        Worn soul = active() ? worn(player, "soul") : null;
+        if (soul != null) rare.despair(player, soul, player.getHealth() - event.getFinalDamage());
+        Worn creation = active() ? worn(player, "creation") : null;
+        if (creation != null) epic.remake(player, creation, player.getHealth() - event.getFinalDamage());
         Worn rune = steel(event);
-        if (rune != null) tempered(player, fighter, rune, now, event.getFinalDamage());
+        if (rune != null) tempered(player, fighter, rune, now, landed(event));
+    }
+
+    /** 적의 공격에 맞으면 나가는 갑옷 룬. 룬이 준 피해로는 나가지 않음 */
+    private void struckBy(Player player, Fighter fighter, LivingEntity attacker) {
+        Worn water = worn(player, "water"), soul = worn(player, "soul"), creation = worn(player, "creation"), order = worn(player, "order"), life = worn(player, "life");
+        if (order != null) law.struck(player, order, attacker, order.has("judge-damage") && counted(fighter, order.top(), "judge", 1));
+        if (life != null && life.has("erase") && counted(fighter, life.top(), "erase", 1)) law.erase(player, life, attacker);
+        if (water != null) water(player, fighter, water);
+        if (soul != null) rare.soul(player, soul, attacker);
+        if (creation != null && force.harmable(player, attacker)) epic.struck(player, creation, attacker);
     }
 
     /** 맞을 때마다 단단해짐 */
     private void tempered(Player player, Fighter fighter, Worn worn, long now, double taken) {
         Rune rune = worn.top();
         fighter.reducedUntil = now + rune.millis("duration");
+        badges.put(player, "guard", rune.millis("duration"), 0);
         if (fighter.stanceUntil > now) {
             fighter.soaked += taken;
             return;
         }
-        if (!rune.has("stance-hits") || cooldowns.getOrDefault(player.getUniqueId(), Map.of()).getOrDefault("steel", 0L) > now || !counted(fighter, "steel", rune.whole("stance-hits"))) return;
+        if (!rune.has("stance-hits") || cooldowns.getOrDefault(player.getUniqueId(), Map.of()).getOrDefault("steel", 0L) > now || !counted(fighter, rune, "stance", 1)) return;
         take(player, "steel", rune.millis("stance-time") + rune.millis("stance-every"));
         int ticks = rune.ticks("stance-time");
         fighter.stanceUntil = now + rune.millis("stance-time");
         fighter.soaked = 0;
+        badges.put(player, "stance", rune.millis("stance-time"), 0);
         status.change(player, Attribute.KNOCKBACK_RESISTANCE, "steel_stance", Operation.ADD_NUMBER, Math.min(1, worn.pieces().size() / (double) ARMOR_PIECES), ticks);
         fx.burst("steel", player.getLocation().add(0, 1.1, 0), 3f);
         fx.sound(player.getLocation(), rune, "stance");
@@ -691,12 +949,7 @@ public final class RuneCombat implements Listener {
 
     // ------------------------------------------------------------ 전투 중에 저절로 나가는 기술
     private void timed(Player player, Fighter fighter, String element, Rune rune) {
-        String every = switch (element) {
-            case "flame" -> "strike-every";
-            case "earth" -> "quake-every";
-            case "water" -> "wave-every";
-            default -> null;
-        };
+        String every = TIMED.get(element);
         if (every == null || !rune.has(every)) return;
         long now = System.currentTimeMillis();
         Long due = fighter.due.putIfAbsent(element, now + rune.millis(every)); // 전투를 시작하고 그만큼 지나야 처음 나감
@@ -705,6 +958,13 @@ public final class RuneCombat implements Listener {
         switch (element) {
             case "flame" -> flameStrike(player, fighter, rune);
             case "earth" -> quake(player, rune);
+            case "gravity" -> rare.field(player, rune, fighter.target);
+            case "space" -> might.distort(player, rune, fighter.target);
+            case "destruction" -> might.wreck(player, rune, fighter.target);
+            case "war" -> might.cry(player, rune);
+            case "devour" -> might.feed(player, rune);
+            case "time" -> reality.zone(player, rune, fighter.target);
+            case "chaos" -> reality.world(player, rune, fighter.target);
             default -> {
                 Worn water = worn(player, "water");
                 if (water != null) wave(player, water);
@@ -714,9 +974,17 @@ public final class RuneCombat implements Listener {
 
     /** 허공에 쓰지 않도록 맞을 만한 적이 있을 때까지 기다림 */
     private boolean near(Player player, Fighter fighter, Rune rune) {
+        double reach = switch (rune.element().id()) { // 마지막으로 때린 적의 자리에 나가는 기술
+            case "gravity", "space", "destruction" -> 16;
+            case "time", "chaos" -> 48;
+            default -> 0;
+        };
+        if (reach > 0) return fighter.target != null && fighter.target.isValid() && fighter.target.getWorld() == player.getWorld() && fighter.target.getLocation().distanceSquared(player.getLocation()) < reach * reach && force.harmable(player, fighter.target);
         double range = switch (rune.element().id()) {
             case "flame" -> rune.number("strike-range");
             case "earth" -> rune.number("quake-radius");
+            case "war" -> rune.number("cry-radius");
+            case "devour" -> rune.number("feed-radius");
             default -> rune.number("wave-length");
         };
         if (rune.is("flame") && fighter.ranged && fighter.target != null && fighter.target.isValid() && force.harmable(player, fighter.target)) return true;
@@ -728,9 +996,16 @@ public final class RuneCombat implements Listener {
         long now = System.currentTimeMillis();
         cooldowns.values().forEach(own -> own.values().removeIf(until -> until < now));
         cooldowns.values().removeIf(Map::isEmpty);
+        wounds.values().removeIf(wound -> wound.until() < now);
         frosts.values().removeIf(frost -> frost.until() < now && frost.immune() < now);
+        trails.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
         status.prune();
         blood.prune();
+        rare.prune();
+        epic.prune();
+        might.prune();
+        reality.prune();
+        law.prune();
         if (!active()) return;
         for (Player player : Bukkit.getOnlinePlayers()) {
             Fighter fighter = fighters.get(player.getUniqueId());
@@ -739,8 +1014,15 @@ public final class RuneCombat implements Listener {
                 if (player.isDead() || status.held(player)) return;
                 Rune rune = held(player);
                 Worn water = worn(player, "water");
+                if (rune != null && rune.is("war")) might.rouse(player, rune);
+                if (rune != null && rune.is("time")) reality.remember(player, rune);
                 if (rune != null && !rune.is("water")) timed(player, fighter, rune.element().id(), rune);
                 if (water != null) timed(player, fighter, "water", water.top());
+                Worn creation = worn(player, "creation");
+                if (creation != null) epic.sustain(player, creation);
+                Worn life = worn(player, "life");
+                if (life != null) law.sustain(player, life);
+                darkforest.runes().tick(player, id -> worn(player, id));
             });
         }
     }
@@ -748,10 +1030,16 @@ public final class RuneCombat implements Listener {
     // ------------------------------------------------------------ 화살과 삼지창
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onShoot(EntityShootBowEvent event) {
-        if (!(event.getEntity() instanceof Player player) || !(event.getProjectile() instanceof Projectile shot)) return;
+        if (!(event.getEntity() instanceof Player) || !(event.getProjectile() instanceof Projectile shot)) return;
+        if (!drawn(event)) return; // 살짝 당긴 화살에는 룬이 실리지 않음
         tag(shot, event.getBow());
         Rune rune = shown(runes.engravedRune(event.getBow()));
-        if (rune != null && runes.fits(rune, event.getBow()) && active() && runes.config().getBoolean("combat.slash.bow", true)) slash(player, rune);
+        if (rune != null && runes.fits(rune, event.getBow()) && active()) trail(shot, rune);
+    }
+
+    /** 활을 끝까지 당겼는지. 쇠뇌는 언제나 true */
+    private boolean drawn(EntityShootBowEvent event) {
+        return event.getBow() == null || event.getBow().getType() != Material.BOW || event.getForce() * 100 >= runes.config().getDouble("combat.min-draw", 90) - 1e-3;
     }
 
     @SuppressWarnings("removal") // Spigot에는 아직 새 이름이 없음
@@ -770,10 +1058,18 @@ public final class RuneCombat implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         fighters.remove(event.getPlayer().getUniqueId());
+        badges.clear(event.getPlayer().getUniqueId());
         blood.quit(event.getPlayer());
+        rare.quit(event.getPlayer());
+        epic.quit(event.getPlayer());
+        might.quit(event.getPlayer());
+        reality.died(event.getPlayer());
+        law.died(event.getPlayer());
     }
 
     public void shutdown() {
+        epic.shutdown();
+        badges.shutdown();
         blood.shutdown();
         status.shutdown();
     }

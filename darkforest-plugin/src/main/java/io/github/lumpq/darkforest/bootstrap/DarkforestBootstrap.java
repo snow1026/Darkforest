@@ -226,7 +226,7 @@ public final class DarkforestBootstrap {
     private Outcome startMaterials() {
         darkforest.startMaterials();
         return Outcome.ok("채굴 " + onOff(config().getBoolean("materials.mining.enabled", true)) + ", 낚시 " + onOff(config().getBoolean("materials.fishing.enabled", true))
-                + ", 제작 " + onOff(config().getBoolean("materials.crafting.enabled", true)) + ", 분해 " + onOff(config().getBoolean("materials.dismantle.enabled", true)) + ", 룬 " + onOff(darkforest.runes().enabled()));
+                + ", 제작 " + onOff(config().getBoolean("materials.crafting.enabled", true)) + ", 분해 " + onOff(config().getBoolean("materials.dismantle.enabled", true)) + ", 룬 " + onOff(darkforest.runeService().enabled()));
     }
 
     private Outcome startAvatars() {

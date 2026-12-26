@@ -3,6 +3,8 @@ package io.github.lumpq.darkforest.core.rune;
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.core.family.FamilyData;
 import io.github.lumpq.darkforest.core.scheduler.Scheduler;
+import io.github.lumpq.darkforest.rune.event.RuneDamageEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
@@ -24,6 +26,7 @@ import org.bukkit.util.Vector;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.ToDoubleFunction;
@@ -38,8 +41,12 @@ final class RuneForce {
     /** 치유 감소를 알아내는 방법 */
     private final ToDoubleFunction<LivingEntity> healing;
 
+    /** 두 사람이 서로 직접 때리며 싸우는 중인지 */
+    private final BiPredicate<Player, Player> fighting;
+
     /** @param healing 회복량에 곱할 값 */
-    RuneForce(DarkforestImpl darkforest, RuneService runes, ToDoubleFunction<LivingEntity> healing) {
+    RuneForce(DarkforestImpl darkforest, RuneService runes, ToDoubleFunction<LivingEntity> healing, BiPredicate<Player, Player> fighting) {
+        this.fighting = fighting;
         this.darkforest = darkforest;
         this.plugin = darkforest.plugin();
         this.runes = runes;
@@ -51,18 +58,31 @@ final class RuneForce {
     private boolean option(String name, boolean fallback) { return runes.config().getBoolean("combat." + name, fallback); }
 
     // ------------------------------------------------------------ 맞을 적
-    private boolean family(Player player, Player other) {
+    boolean family(Player player, Player other) {
         if (darkforest.familyService() == null) return false;
         FamilyData own = darkforest.familyService().familyOf(player.getUniqueId());
         FamilyData theirs = darkforest.familyService().familyOf(other.getUniqueId());
         return own != null && theirs != null && own.familyName().equalsIgnoreCase(theirs.familyName());
     }
 
+    /** 같은 가문에게도 룬이 통하는지. direct 면 직접 때려 싸움이 붙은 상대에게만 */
+    private boolean spared(Player caster, Player other) {
+        if (!family(caster, other)) return false;
+        return switch (runes.config().getString("combat.family", "direct").toLowerCase(java.util.Locale.ROOT)) {
+            case "all" -> false;
+            case "none" -> true;
+            default -> !fighting.test(caster, other);
+        };
+    }
+
+    /** 함께 지킬 사람인지: 자신이거나, 싸우고 있지 않은 같은 가문 */
+    boolean allied(Player owner, Player other) { return owner == other || family(owner, other) && !harmable(owner, other); }
+
     /** 룬으로 해칠 수 있는 대상인지. 직접 때린 상대에게도 적용 */
     boolean harmable(Player caster, Entity entity) {
         if (!(entity instanceof LivingEntity living) || entity == caster || living.isDead() || !living.isValid() || living.isInvulnerable() || living instanceof ArmorStand) return false;
         if (living instanceof Player other) {
-            return other.getWorld().getPVP() && (other.getGameMode() == GameMode.SURVIVAL || other.getGameMode() == GameMode.ADVENTURE) && (option("hit-family", false) || !family(caster, other));
+            return other.getWorld().getPVP() && (other.getGameMode() == GameMode.SURVIVAL || other.getGameMode() == GameMode.ADVENTURE) && !spared(caster, other);
         }
         return !(living instanceof Tameable pet) || !pet.isTamed() || pet.getOwner() == null || !(pet.getOwner() instanceof Player owner) || owner != caster && !family(caster, owner);
     }
@@ -107,10 +127,13 @@ final class RuneForce {
         double full = cap > 0 ? Math.min(cap, amount) : amount;
         Scheduler.runEntity(plugin, target, () -> { // 계기가 된 피해 처리가 끝난 뒤
             if (!harmable(caster, target)) return;
+            RuneDamageEvent event = new RuneDamageEvent(caster, target, full);
+            Bukkit.getPluginManager().callEvent(event);
+            if (event.isCancelled() || !(event.getDamage() > 0)) return;
             int ticks = target.getNoDamageTicks();
             double last = target.getLastDamage();
             double before = target.getHealth() + target.getAbsorptionAmount();
-            double dealt = pure ? full : armored(full, value(target, Attribute.ARMOR), value(target, Attribute.ARMOR_TOUGHNESS));
+            double dealt = pure ? event.getDamage() : armored(event.getDamage(), value(target, Attribute.ARMOR), value(target, Attribute.ARMOR_TOUGHNESS));
             target.setNoDamageTicks(0);
             this.pure.set(pure);
             try {
@@ -126,6 +149,18 @@ final class RuneForce {
             target.setLastDamage(last);
             if (hurt) then.accept(target);
         });
+    }
+
+    /** 남은 체력을 모두 깎음. 한 번에 줄 수 있는 피해의 제한을 받지 않음. 토템은 막을 수 있음 */
+    void finish(Player caster, LivingEntity target) {
+        if (!harmable(caster, target)) return;
+        target.setNoDamageTicks(0);
+        pure.set(true);
+        try {
+            target.damage(target.getHealth() + target.getAbsorptionAmount() + 1, DamageSource.builder(DamageType.MAGIC).withCausingEntity(caster).withDirectEntity(caster).build());
+        } finally {
+            pure.remove();
+        }
     }
 
     // ------------------------------------------------------------ 회복과 움직임

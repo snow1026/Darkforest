@@ -2,6 +2,7 @@ package io.github.lumpq.darkforest.core.family;
 
 import io.github.lumpq.darkforest.core.DarkforestImpl;
 import io.github.lumpq.darkforest.family.Family;
+import io.github.lumpq.darkforest.family.FamilyVote;
 import io.github.lumpq.darkforest.family.FamilyApi;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -49,6 +50,11 @@ public final class FamilyApiImpl implements FamilyApi {
     public Collection<Player> online(String family) {
         FamilyData data = isEnabled() ? darkforest.familyService().store().byName(family) : null;
         return data == null ? List.of() : List.copyOf(darkforest.familyService().online(data));
+    }
+
+    @Override
+    public Collection<FamilyVote> votes(String family) {
+        return darkforest.votes() == null || !darkforest.votes().enabled() ? List.of() : darkforest.votes().of(family).stream().map(darkforest.votes()::view).toList();
     }
 
     static Family view(FamilyData data) {

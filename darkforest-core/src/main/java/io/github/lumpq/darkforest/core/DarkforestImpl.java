@@ -1,9 +1,12 @@
 package io.github.lumpq.darkforest.core;
 
+import io.github.lumpq.darkforest.core.hud.Hud;
 import io.github.lumpq.darkforest.core.materials.DismantleGui;
 import io.github.lumpq.darkforest.core.common.gui.ClickSounds;
+import io.github.lumpq.darkforest.core.materials.MaterialApiImpl;
 import io.github.lumpq.darkforest.core.materials.MaterialService;
 import io.github.lumpq.darkforest.core.rune.RuneAltar;
+import io.github.lumpq.darkforest.core.rune.RuneApiImpl;
 import io.github.lumpq.darkforest.core.rune.RuneCombat;
 import io.github.lumpq.darkforest.core.rune.RuneEngraver;
 import io.github.lumpq.darkforest.core.rune.RuneLoot;
@@ -98,6 +101,8 @@ public final class DarkforestImpl implements Darkforest, Listener {
     private final EndApiImpl end = new EndApiImpl(this);
     private final GameApiImpl game = new GameApiImpl(this);
     private final PylonApiImpl pylons = new PylonApiImpl(this);
+    private final RuneApiImpl runes = new RuneApiImpl(this);
+    private final MaterialApiImpl materials = new MaterialApiImpl(this);
 
     private AuthService auth;
     private FamilyService familyService;
@@ -121,10 +126,13 @@ public final class DarkforestImpl implements Darkforest, Listener {
     private ServerWatch watch;
     private StorageAudit storageAudit;
     private VoteService votes;
-    private MaterialService materials;
-    private RuneService runes;
+    private MaterialService materialService;
+    private RuneService runeService;
     private RuneEngraver engraver;
+    private RuneAltar altar;
+    private DismantleGui dismantle;
     private RuneCombat runeCombat;
+    private Hud hud;
     private FamilyBoard board;
     private FamilyRestore familyRestore;
     private EndListener endListener;
@@ -165,6 +173,8 @@ public final class DarkforestImpl implements Darkforest, Listener {
     @Override public EndApiImpl end() { return end; }
     @Override public GameApiImpl game() { return game; }
     @Override public PylonApiImpl pylons() { return pylons; }
+    @Override public RuneApiImpl runes() { return runes; }
+    @Override public MaterialApiImpl materials() { return materials; }
 
     public JavaPlugin plugin() { return plugin; }
     public VersionBridge bridge() { return bridge; }
@@ -198,9 +208,13 @@ public final class DarkforestImpl implements Darkforest, Listener {
     public ServerWatch watch() { return watch; }
     public StorageAudit storageAudit() { return storageAudit; }
     public VoteService votes() { return votes; }
-    public MaterialService materials() { return materials; }
-    public RuneService runes() { return runes; }
+    public MaterialService materialService() { return materialService; }
+    public RuneService runeService() { return runeService; }
     public RuneEngraver engraver() { return engraver; }
+    public RuneAltar altar() { return altar; }
+    public DismantleGui dismantle() { return dismantle; }
+    public RuneCombat runeCombat() { return runeCombat; }
+    public Hud hud() { return hud; }
     public FamilyBoard board() { return board; }
     public FamilyRestore familyRestore() { return familyRestore; }
 
@@ -288,21 +302,26 @@ public final class DarkforestImpl implements Darkforest, Listener {
 
     /** 강화석과 마법가루 얻기(채굴, 낚시, 제작, 분해)와, 모루에서 이어지는 룬 */
     public void startMaterials() {
-        materials = new MaterialService(this);
-        listen(materials);
+        materialService = new MaterialService(this);
+        listen(materialService);
         listen(new ClickSounds(plugin));
-        runes = new RuneService(this);
-        listen(runes);
-        runeCombat = new RuneCombat(this, runes);
+        runeService = new RuneService(this);
+        listen(runeService);
+        runeCombat = new RuneCombat(this, runeService);
         listen(runeCombat);
         listen(runeCombat.statuses());
-        listen(new RuneLoot(this, runes));
+        listen(new RuneLoot(this, runeService));
         Scheduler.runGlobalTimer(plugin, guarded("룬", runeCombat::tick), 20L, 10L);
-        engraver = new RuneEngraver(this, runes);
-        RuneAltar altar = new RuneAltar(this, runes);
+        Scheduler.runGlobalTimer(plugin, guarded("상태 아이콘", runeCombat.badges()::tick), 20L, 2L);
+        hud = new Hud(this);
+        listen(hud);
+        Scheduler.runGlobalTimer(plugin, guarded("HUD", hud::tick), 20L, 2L);
+        engraver = new RuneEngraver(this, runeService);
+        altar = new RuneAltar(this, runeService);
         altar.engraver(engraver);
         engraver.altar(altar);
-        new DismantleGui(this, materials).register();
+        dismantle = new DismantleGui(this, materialService);
+        dismantle.register();
     }
 
     public void startAvatars() {
@@ -406,12 +425,13 @@ public final class DarkforestImpl implements Darkforest, Listener {
     }
 
     // ------------------------------------------------------------ 종료
-    /** 애드온이 꺼지면 그 애드온이 등록한 효과, 비용 종류, lore 요소를 해제합니다. */
+    /** 애드온이 꺼지면 그 애드온이 등록한 효과, 룬 효과, 비용 종류, lore 요소를 해제합니다. */
     @EventHandler
     public void onPluginDisable(PluginDisableEvent event) {
         if (event.getPlugin() == plugin) return;
         enhance.unregisterAll(event.getPlugin());
         pylons.unregisterAll(event.getPlugin());
+        runes.unregisterAll(event.getPlugin());
     }
 
     /** 모든 모듈을 정리합니다. 한 단계가 실패해도 나머지는 계속합니다. */
@@ -423,8 +443,10 @@ public final class DarkforestImpl implements Darkforest, Listener {
             if (pylonTask != null) pylonTask.cancel();
             if (pylonService != null) pylonService.shutdown();
         });
-        safely("재료 조합법", () -> { if (materials != null) materials.shutdown(); });
+        safely("재료 조합법", () -> { if (materialService != null) materialService.shutdown(); });
+        safely("룬 효과", runes::shutdown);
         safely("룬", () -> { if (runeCombat != null) runeCombat.shutdown(); });
+        safely("HUD", () -> { if (hud != null) hud.shutdown(); });
         safely("이름표 패킷", () -> nameTagPackets.unregister(plugin));
         safely("게임룰", () -> { if (gameRules != null) gameRules.stop(); });
         safely("아바타", () -> { if (avatarManager != null) avatarManager.shutdown(); });

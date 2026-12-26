@@ -116,12 +116,11 @@ public final class DragonListener implements Listener {
         if (!e.getLootTable().getKey().getKey().startsWith("chests/")) return;
 
         CustomItems items = darkforest.enhanceEngine().costs().items();
-        addStructureLoot(e, cfg, items, "enchant-dust", 12);
-        addStructureLoot(e, cfg, items, "enhance-stone", 10);
+        for (String id : cfg.getKeys(false)) if (cfg.isConfigurationSection(id)) addStructureLoot(e, cfg, items, id);
     }
 
     private void addStructureLoot(LootGenerateEvent event, org.bukkit.configuration.ConfigurationSection cfg,
-                                  CustomItems items, String id, int defaultMax) {
+                                  CustomItems items, String id) {
         var section = cfg.getConfigurationSection(id);
         if (section == null || !section.getBoolean("enabled", true)) return;
         CostItems.Def definition = items.get(id);
@@ -130,7 +129,7 @@ public final class DragonListener implements Listener {
         double chance = Math.clamp(section.getDouble("chance", 0.2), 0.0, 1.0);
         int stackLimit = Math.max(1, definition.material().getMaxStackSize());
         int min = Math.clamp(section.getInt("min-amount", 1), 1, stackLimit);
-        int max = Math.clamp(section.getInt("max-amount", defaultMax), min, stackLimit);
+        int max = Math.clamp(section.getInt("max-amount", 10), min, stackLimit);
         int maxStacks = Math.clamp(section.getInt("max-stacks", 2), 0, 2);
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < maxStacks; i++) {

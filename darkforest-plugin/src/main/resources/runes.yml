@@ -10,7 +10,7 @@ runes:
   enabled: true
 
   # ============================== 등급 ==============================
-  # 낮은 등급부터 순서대로. 기본 속성은 일반~전설, 희귀 속성은 희귀~신화까지 오릅니다. 창세는 앞으로 나올 에픽 속성의 등급입니다.
+  # 낮은 등급부터 순서대로. 기본 속성은 일반~전설, 희귀 속성은 희귀~신화, 에픽 속성과 권능 속성은 에픽~창세까지 오릅니다.
   #   color   이름 앞에 붙는 색     glint   반짝이는 효과
   #   sound, particle   그 등급으로 강화에 성공했을 때. particle 은 주변 사람에게도 보임
   # 룬 돌과 설명창 테두리의 색은 그림이라 color 를 바꿔도 달라지지 않습니다.
@@ -30,7 +30,7 @@ runes:
 
   # ============================== 룬의 종류 ==============================
   # 속성마다 아래의 kind 로 정합니다. groups 는 items.yml 의 groups 이름
-  #   갑옷 룬은 네 부위에 하나씩 새길 수 있고 수치는 새긴 부위만큼 더해집니다. 갑옷에서 동작하는 속성은 steel, water 입니다.
+  #   갑옷 룬은 네 부위에 하나씩 새길 수 있고 수치는 새긴 부위만큼 더해집니다. 갑옷에서 동작하는 속성은 steel, water, soul, creation, order, life 입니다.
   kinds:
     weapon: { name: "무기", groups: [sword, spear, axe, trident, mace] }
     bow: { name: "활", groups: [bow, crossbow] }
@@ -65,14 +65,14 @@ runes:
         slash: [{ sound: "item.firecharge.use", volume: 0.5, pitch: 1.5 }, { sound: "entity.blaze.shoot", volume: 0.35, pitch: 1.4 }]
         strike: [{ sound: "entity.player.attack.sweep", volume: 0.9, pitch: 0.8 }, { sound: "item.firecharge.use", volume: 0.45, pitch: 1.3 }]
       skills:
-        - { name: "화상", when: "공격 적중 시", needs: damage, stats: ["피해|1초마다 <damage>|!true-damage", "고정 피해|1초마다 <damage>|true-damage", "지속 시간|<duration>초"] }
+        - { name: "화상", when: "공격 적중 시", needs: damage, stats: ["고정 피해|1초마다 <damage>", "지속 시간|<duration>초", "번짐|주변 <spread-radius>블록의 다른 적 <spread-targets>명도 불탐|spread-targets"] }
         - { name: "화염 일격", when: "전투 중 <strike-every>초마다", needs: strike-hits, stats: ["고정 피해|<strike-damage> × <strike-hits>회", "범위|앞쪽 <strike-range>블록"] }
       levels:
-        common: { duration: 3, damage: 1 }
-        rare: { damage: 2 }
-        epic: { true-damage: true }
+        common: { duration: 3, damage: 0.25 }
+        rare: { duration: 4, damage: 0.5 }
+        epic: { duration: 4, damage: 0.9, spread-targets: 1, spread-radius: 2.5 }
         # strike-time 동안 strike-hits 번 벰. 앞쪽 strike-range 안의 적이 모두 맞음
-        legendary: { strike-every: 5, strike-hits: 5, strike-time: 1, strike-damage: 1.2, strike-range: 4.5 }
+        legendary: { duration: 5, damage: 1.1, spread-targets: 2, spread-radius: 3, strike-every: 8, strike-hits: 5, strike-time: 1, strike-damage: 1, strike-range: 4.5 }
     thunder:
       name: "전기"
       material: GLOWSTONE_DUST
@@ -83,14 +83,14 @@ runes:
         hit: [{ sound: "item.trident.hit", volume: 0.5, pitch: 1.9 }]
         strike: [{ sound: "item.trident.thunder", volume: 0.35, pitch: 1.7 }]
       skills:
-        - { name: "감전", when: "공격 적중 시", needs: damage, stats: ["추가 피해|<damage>", "경직|<stun>초|stun"] }
-        - { name: "낙뢰", when: "<strike-every>번째 공격마다", needs: strikes, stats: ["고정 피해|<strike-damage> × <strikes>회"] }
+        - { name: "감전", when: "공격 적중 시", needs: damage-percent, stats: ["추가 고정 피해|입힌 피해의 <damage-percent>%", "경직|<stun-every>번째 공격마다 <stun>초|stun"] }
+        - { name: "낙뢰", when: "<strike-every>번째 공격마다", needs: strikes, stats: ["고정 피해|<strike-damage> × <strikes>회", "재사용 대기|<strike-wait>초"] }
       levels:
-        common: { damage: 1 }
-        rare: { damage: 2 }
-        epic: { stun: 0.1 }
+        common: { damage-percent: 5 }
+        rare: { damage-percent: 12 }
+        epic: { damage-percent: 18, stun: 0.15, stun-every: 3, stun-wait: 1.5 }
         # vanilla-lightning: true 면 원래 번개 모양과 천둥소리도 함께 나옴
-        legendary: { strike-every: 10, strikes: 5, strike-damage: 2, vanilla-lightning: false }
+        legendary: { damage-percent: 24, stun: 0.2, strike-every: 8, strike-wait: 4, strikes: 5, strike-damage: 0.6, vanilla-lightning: false }
     wind:
       name: "바람"
       material: FEATHER
@@ -99,18 +99,18 @@ runes:
       sounds:
         slash: [{ sound: "entity.breeze.shoot", volume: 0.5, pitch: 1.4 }, { sound: "entity.player.attack.sweep", volume: 0.6, pitch: 1.5 }]
         rush: [{ sound: "entity.breeze.jump", volume: 1.0, pitch: 1.2 }]
-        blink: [{ sound: "entity.breeze.wind_burst", volume: 0.8, pitch: 1.4 }]
+        gale: [{ sound: "item.trident.throw", volume: 1.0, pitch: 0.7 }, { sound: "entity.breeze.wind_burst", volume: 0.7, pitch: 1.3 }]
       skills:
         - { name: "순풍", when: "공격 적중 시", needs: attack-speed, stats: ["공격 속도|+<attack-speed>%", "이동 속도|+<speed>%|speed", "지속 시간|<duration>초"] }
-        - { name: "전력질주", when: "<rush-window>초 안에 적 최대 체력의 <rush-percent>%를 깎으면", needs: rush-speed, stats: ["이동 속도|+<rush-speed>%", "지속 시간|<rush-duration>초", "재사용 대기|<rush-every>초"] }
-        - { name: "정신집중 - 순간이동", when: "<blink-charge>초 웅크리기", needs: blink-distance, stats: ["거리|<blink-distance>~<blink-max>블록 (빠를수록 멀리)", "재사용 대기|<blink-every>초"] }
+        - { name: "전력질주", when: "<rush-window>초 안에 적 최대 체력의 <rush-percent>%를 깎으면", needs: rush-speed, stats: ["이동 속도|+<rush-speed>%", "공격 속도|+<rush-attack>%|rush-attack", "지속 시간|<rush-duration>초", "재사용 대기|<rush-every>초"] }
+        - { name: "질풍 참격", when: "전력질주가 시작될 때", needs: gale-damage, stats: ["고정 피해|<gale-damage> (모든 적 관통)", "거리|<gale-range>블록"] }
       levels:
-        common: { duration: 3, attack-speed: 25 }
-        rare: { speed: 20 }
+        common: { duration: 3, attack-speed: 5 }
+        rare: { duration: 3, attack-speed: 9, speed: 8 }
         # rush-window 안에 적 최대 체력의 rush-percent% 만큼 피해를 입히면 발동
-        epic: { rush-window: 3, rush-percent: 10, rush-duration: 3, rush-speed: 50, rush-every: 8 }
-        # 거리 = blink-distance x (지금 이동 속도 / 기본 이동 속도). 최대 blink-max. 벽은 지나갈 수 없음
-        legendary: { blink-charge: 1, blink-distance: 6, blink-max: 14, blink-every: 10 }
+        epic: { duration: 4, attack-speed: 14, speed: 12, rush-window: 3, rush-percent: 15, rush-duration: 3, rush-speed: 30, rush-every: 12 }
+        # 전력질주가 강해짐: rush-attack 은 순풍의 공격 속도에 더해지고, 바라보는 곳으로 참격이 날아감. gale-speed: 한 틱에 가는 블록
+        legendary: { duration: 5, attack-speed: 18, speed: 15, rush-speed: 50, rush-attack: 20, rush-every: 11, gale-damage: 5, gale-range: 24, gale-speed: 1.4, gale-size: 3.6 }
     earth:
       name: "대지"
       material: CLAY_BALL
@@ -121,14 +121,15 @@ runes:
         spike: [{ sound: "item.mace.smash_ground", volume: 0.7, pitch: 0.9 }]
         quake: [{ sound: "item.mace.smash_ground_heavy", volume: 0.9, pitch: 0.7 }, { sound: "entity.warden.sonic_boom", volume: 0.25, pitch: 0.6 }]
       skills:
-        - { name: "균열", when: "공격 적중 시", needs: break, stats: ["적의 방어력|-<break>%", "지속 시간|<duration>초"] }
-        - { name: "바위 가시", when: "<spike-every>번째 공격마다", needs: spike-damage, stats: ["피해|<spike-damage>", "추가 효과|적을 띄움"] }
+        - { name: "균열", when: "공격 적중 시", needs: wound, stats: ["적이 받는 공격 피해|+<wound>%", "지속 시간|<duration>초"] }
+        - { name: "바위 가시", when: "<spike-every>번째 공격마다", needs: spike-damage, stats: ["고정 피해|<spike-damage>", "추가 효과|적을 띄움", "재사용 대기|<spike-wait>초"] }
         - { name: "지진", when: "전투 중 <quake-every>초마다", needs: quake-damage, stats: ["고정 피해|<quake-damage>", "발 묶임|<quake-root>초", "범위|주변 <quake-radius>블록"] }
       levels:
-        common: { duration: 3, break: 8 }
-        rare: { break: 16 }
-        epic: { spike-every: 4, spike-damage: 4, spike-lift: 0.42 }
-        legendary: { quake-every: 8, quake-radius: 5, quake-damage: 4, quake-root: 1 }
+        # wound: 이 적이 받는 모든 플레이어의 공격 피해가 늘어남. 여러 명이 걸어도 가장 큰 것만 적용
+        common: { duration: 3, wound: 5 }
+        rare: { duration: 3, wound: 11 }
+        epic: { duration: 4, wound: 14, spike-every: 5, spike-wait: 4, spike-damage: 1.7, spike-lift: 0.35 }
+        legendary: { duration: 5, wound: 18, spike-damage: 2, spike-lift: 0.42, quake-every: 10, quake-radius: 5, quake-damage: 3.5, quake-root: 0.8 }
     frost:
       name: "서리"
       material: PRISMARINE_CRYSTALS
@@ -139,14 +140,14 @@ runes:
         freeze: [{ sound: "block.glass.place", volume: 1.0, pitch: 0.6 }, { sound: "entity.player.hurt_freeze", volume: 1.0, pitch: 0.8 }]
         thaw: [{ sound: "block.glass.break", volume: 1.0, pitch: 0.9 }]
       skills:
-        - { name: "냉기", when: "화살 적중 시", needs: slow, stats: ["이동 속도|-<slow>%", "공격 속도|-<attack-slow>%|attack-slow", "지속 시간|<duration>초"] }
+        - { name: "냉기", when: "끝까지 당긴 화살 적중 시", needs: slow, stats: ["이동 속도|-<slow>%", "공격 속도|-<attack-slow>%|attack-slow", "지속 시간|<duration>초"] }
         - { name: "빙결", when: "서리 <stacks>개가 쌓이면", needs: freeze, stats: ["서리 하나마다|피해 +<stack-damage>%", "빙결|<freeze>초", "서리 유지|<stack-keep>초"] }
       levels:
-        common: { duration: 2, slow: 15 }
-        rare: { slow: 30 }
-        epic: { attack-slow: 30 }
+        common: { duration: 2, slow: 10 }
+        rare: { duration: 2.5, slow: 25 }
+        epic: { duration: 3, slow: 30, attack-slow: 10 }
         # stack-keep: 맞히지 않으면 서리가 사라지는 시간. immune: 빙결이 풀린 뒤 서리가 쌓이지 않는 시간
-        legendary: { stacks: 5, stack-damage: 3, stack-keep: 6, freeze: 2.5, immune: 4 }
+        legendary: { duration: 3.5, slow: 35, attack-slow: 12, stacks: 7, stack-damage: 2, stack-keep: 6, freeze: 1.2, immune: 6 }
     poison:
       name: "독"
       material: SPIDER_EYE
@@ -157,13 +158,13 @@ runes:
         burst: [{ sound: "entity.splash_potion.break", volume: 0.9, pitch: 0.7 }, { sound: "block.brewing_stand.brew", volume: 0.8, pitch: 0.7 }]
       skills:
         # 맹독은 겹겹이 쌓이고, 겹마다 1초에 damage 만큼 고정 피해
-        - { name: "맹독", when: "화살 적중 시", needs: stacks, stats: ["고정 피해|한 겹에 1초마다 <damage>", "중첩|최대 <stacks>겹", "회복량 감소|<heal-cut>%|heal-cut", "지속 시간|<duration>초"] }
+        - { name: "맹독", when: "끝까지 당긴 화살 적중 시", needs: stacks, stats: ["고정 피해|한 겹에 1초마다 <damage>", "중첩|최대 <stacks>겹", "회복량 감소|<heal-cut>%|heal-cut", "지속 시간|<duration>초"] }
         - { name: "독 폭발", when: "다 쌓인 적을 맞히면", needs: burst-damage, stats: ["고정 피해|<burst-damage>", "전염|주변 <burst-radius>블록의 적에게 <spread>겹", "재사용 대기|<burst-every>초"] }
       levels:
-        common: { duration: 4, stacks: 3, damage: 0.3 }
-        rare: { stacks: 5 }
-        epic: { heal-cut: 40 }
-        legendary: { burst-damage: 6, burst-every: 8, burst-radius: 3.5, spread: 3 }
+        common: { duration: 4, stacks: 2, damage: 0.1 }
+        rare: { duration: 4, stacks: 3, damage: 0.15 }
+        epic: { duration: 5, stacks: 4, damage: 0.18, heal-cut: 20 }
+        legendary: { duration: 6, stacks: 5, damage: 0.2, heal-cut: 35, burst-damage: 3.5, burst-every: 10, burst-radius: 3.5, spread: 3 }
     # 아래 둘은 갑옷 룬. 수치는 한 부위 기준이며 네 부위를 모두 새기면 4배
     steel:
       name: "강철"
@@ -180,11 +181,11 @@ runes:
         - { name: "방패", when: "공격을 받을 때", needs: block, stats: ["완전히 막을 확률|<block>% (4부위 <block*4>%)"] }
         - { name: "강철 태세", when: "<stance-hits>번 맞으면", needs: stance-hits, stats: ["받는 피해|-<stance-reduce>% (4부위 -<stance-reduce*4>%)", "받은 피해 반사|<stance-return>% (4부위 <stance-return*4>%)", "밀려남|-25% (4부위 -100%)", "지속 시간|<stance-time>초", "재사용 대기|<stance-every>초"] }
       levels:
-        common: { duration: 1, reduce: 2.5 }
-        rare: { reduce: 3.75 }
-        epic: { block: 2.5 }
+        common: { duration: 2, reduce: 1.25 }
+        rare: { duration: 2.5, reduce: 2.75 }
+        epic: { duration: 3, reduce: 3.25, block: 1.5 }
         # 태세 동안에는 reduce 대신 stance-reduce 만큼 줄어듦. 끝나면 받은 피해의 stance-return% 를 돌려줌 (한 부위에 최대 stance-max)
-        legendary: { stance-hits: 7, stance-time: 3, stance-reduce: 10, stance-return: 15, stance-max: 2, stance-radius: 4, stance-every: 10 }
+        legendary: { duration: 4, reduce: 3.75, block: 1.75, stance-hits: 8, stance-time: 3, stance-reduce: 9, stance-return: 12.5, stance-max: 1.25, stance-radius: 4, stance-every: 12 }
     water:
       name: "물"
       material: HEART_OF_THE_SEA
@@ -195,15 +196,15 @@ runes:
         wash: [{ sound: "item.bucket.fill", volume: 0.6, pitch: 1.4 }]
         wave: [{ sound: "item.trident.riptide_3", volume: 0.7, pitch: 0.8 }]
       skills:
-        - { name: "치유의 물결", when: "공격 적중 시", needs: heal, stats: ["체력 회복|1초마다 <heal> (4부위 <heal*4>)", "지속 시간|<duration>초"] }
-        - { name: "정화", when: "<wash-every>번째 공격마다", needs: shield, stats: ["보호막|<shield> (4부위 <shield*4>)", "추가 효과|해로운 효과 하나 제거"] }
+        - { name: "치유의 물결", when: "적에게 맞으면", needs: heal, stats: ["체력 회복|1초마다 <heal> (4부위 <heal*4>)", "지속 시간|<duration>초"] }
+        - { name: "정화", when: "<wash-every>번 맞을 때마다", needs: shield, stats: ["보호막|<shield> (4부위 <shield*4>)", "추가 효과|해로운 효과 하나 제거", "재사용 대기|<wash-wait>초"] }
         - { name: "해일", when: "전투 중 <wave-every>초마다", needs: wave-damage, stats: ["고정 피해|<wave-damage> (4부위 <wave-damage*4>)", "이동 속도 감소|<wave-slow>% (4부위 <wave-slow*4>%)", "맞은 적마다 회복|<wave-heal> (4부위 <wave-heal*4>)", "거리|<wave-length>블록"] }
       levels:
-        common: { duration: 3, heal: 0.075 }
-        rare: { heal: 0.125 }
-        epic: { wash-every: 4, shield: 0.5, shield-time: 4 }
+        common: { duration: 3, heal: 0.05 }
+        rare: { duration: 3, heal: 0.11 }
+        epic: { duration: 4, heal: 0.14, wash-every: 5, wash-wait: 6, shield: 0.35, shield-time: 5 }
         # 바라보는 방향으로 wave-length 만큼 나아가며 적을 밀어냄
-        legendary: { wave-every: 8, wave-length: 7, wave-damage: 1, wave-push: 0.225, wave-slow: 7.5, wave-slow-time: 3, wave-heal: 0.25 }
+        legendary: { duration: 5, heal: 0.17, wash-wait: 5, shield: 0.4, wave-every: 10, wave-length: 7, wave-damage: 0.5, wave-push: 0.225, wave-slow: 7.5, wave-slow-time: 3, wave-heal: 0.15 }
     # ---------- 희귀 속성. 희귀에서 시작해 신화까지 ----------
     blood:
       name: "피"
@@ -224,27 +225,372 @@ runes:
         - { name: "정신집중 - 피의 촉수", when: "웅크리는 동안", needs: focus-reduce, stats: ["받는 피해|-<focus-reduce>%", "촉수|주변 <drain-radius>블록의 적 최대 <drain-targets>명", "고정 피해|<drain-every>초마다 <drain-damage>", "체력 회복|촉수 하나에 <drain-every>초마다 <drain-heal>"] }
       levels:
         # 회복은 적에게서 날아온 피가 몸에 닿을 때 됨. blood-speed: 처음 속도(한 틱에 블록), blood-boost: 틱마다 빨라지는 정도
-        rare: { steal: 5, blood-speed: 0.5, blood-boost: 0.06 }
-        epic: { steal: 10 }
+        rare: { steal: 12, blood-speed: 0.5, blood-boost: 0.06 }
+        epic: { steal: 24 }
         # 서로 다른 적 marks 명에게 표식을 남기면 터짐. 그사이 죽은 적도 수에 들어감
-        legendary: { marks: 10, mark-time: 120, burst-damage: 5, burst-heal: 30 }
+        legendary: { steal: 36, marks: 8, mark-time: 120, burst-damage: 4, burst-heal: 30 }
         # 웅크리고 focus-charge 초 뒤부터 뗄 때까지. 시간 제한 없음
-        mythic: { focus-charge: 0.5, focus-reduce: 10, drain-radius: 6, drain-targets: 4, drain-every: 1, drain-damage: 0.5, drain-heal: 0.5 }
+        mythic: { steal: 45, marks: 6, burst-damage: 6, burst-heal: 40, focus-charge: 0.5, focus-reduce: 15, drain-radius: 6, drain-targets: 4, drain-every: 1, drain-damage: 0.6, drain-heal: 0.5 }
 
+    light:
+      name: "빛"
+      material: GLOW_INK_SAC
+      kind: bow
+      particle: end_rod
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 1.6 }, { sound: "block.amethyst_block.chime", volume: 0.8, pitch: 1.6 }]
+        hit: [{ sound: "block.amethyst_block.chime", volume: 0.7, pitch: 1.9 }]
+        warn: [{ sound: "block.beacon.power_select", volume: 0.5, pitch: 1.9 }]
+        pillar: [{ sound: "item.trident.thunder", volume: 0.3, pitch: 1.9 }, { sound: "block.beacon.activate", volume: 0.8, pitch: 1.8 }]
+        ray: [{ sound: "entity.warden.sonic_boom", volume: 0.5, pitch: 1.8 }, { sound: "block.beacon.activate", volume: 0.8, pitch: 2.0 }]
+      skills:
+        - { name: "섬광", when: "끝까지 당긴 화살 적중 시", needs: damage, stats: ["추가 고정 피해|<damage>", "발광|<lit-time>초", "빛나는 적에게 주는 피해|+<lit-damage>% (<far-range>블록 밖에서 쏘면 <far-rate>배)", "실명|<blind-every>번째 적중마다 <blind>초|blind"] }
+        - { name: "빛의 심판", when: "<pillar-every>번째 적중마다", needs: pillar-damage, stats: ["고정 피해|<pillar-damage>", "범위|맞은 자리 <pillar-radius>블록", "체력 회복|<pillar-heal>"] }
+        - { name: "정신집중 - 광선", when: "<ray-charge>초 웅크리기", needs: ray-damage, stats: ["고정 피해|<ray-damage> (모든 적 관통)", "거리|<ray-range>블록", "재사용 대기|<ray-every>초"] }
+      levels:
+        rare: { damage: 0.3, lit-time: 4, lit-damage: 6, far-range: 20, far-rate: 1.5 }
+        epic: { damage: 0.5, lit-time: 5, lit-damage: 10, far-rate: 1.75, blind-every: 4, blind: 1 }
+        # pillar-delay: 예고가 보인 뒤 기둥이 떨어지기까지
+        legendary: { damage: 0.6, lit-time: 6, lit-damage: 12, far-rate: 2, blind: 1.25, pillar-every: 5, pillar-damage: 3, pillar-radius: 3, pillar-delay: 0.6, pillar-heal: 1 }
+        mythic: { damage: 0.8, lit-time: 7, lit-damage: 15, far-rate: 2.25, blind: 1.5, pillar-every: 4, pillar-damage: 4, pillar-heal: 1.5, ray-charge: 1.5, ray-damage: 6, ray-range: 24, ray-width: 1.2, ray-every: 14 }
+    dark:
+      name: "어둠"
+      material: INK_SAC
+      kind: weapon
+      particle: smoke
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 0.9 }, { sound: "entity.phantom.flap", volume: 0.6, pitch: 0.7 }]
+        ambush: [{ sound: "entity.player.attack.crit", volume: 0.8, pitch: 0.6 }]
+        clone: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 1.0 }]
+        step: [{ sound: "entity.illusioner.mirror_move", volume: 0.8, pitch: 0.7 }]
+      skills:
+        - { name: "암습", when: "적의 뒤에서 공격하면", needs: ambush, stats: ["피해|+<ambush>%", "실명|<blind>초|blind"] }
+        - { name: "그림자 분신", when: "<clone-every>번째 공격마다", needs: clones, stats: ["고정 피해|<clone-damage> × 분신 <clones>명", "재사용 대기|<clone-wait>초"] }
+        - { name: "정신집중 - 그림자 걸음", when: "적을 바라보고 <step-charge>초 웅크리기", needs: step-range, stats: ["이동|<step-range>블록 안의 적 등 뒤로", "추가 효과|<step-veil>초 안의 다음 공격은 무조건 암습", "재사용 대기|<step-every>초"] }
+      levels:
+        rare: { ambush: 30 }
+        epic: { ambush: 45, blind: 1.5 }
+        legendary: { ambush: 55, blind: 2, clone-every: 6, clone-wait: 4, clones: 3, clone-damage: 1 }
+        mythic: { ambush: 70, blind: 2.5, clone-every: 5, clone-wait: 3.5, clones: 4, clone-damage: 1.1, step-charge: 0.8, step-range: 10, step-veil: 3, step-every: 12 }
+    gravity:
+      name: "중력"
+      material: ENDER_PEARL
+      kind: weapon
+      particle: reverse_portal
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.6, pitch: 0.6 }, { sound: "item.mace.smash_air", volume: 0.4, pitch: 0.6 }]
+        pull: [{ sound: "entity.illusioner.cast_spell", volume: 0.7, pitch: 0.6 }]
+        field: [{ sound: "block.beacon.deactivate", volume: 0.9, pitch: 0.6 }]
+        collapse: [{ sound: "item.mace.smash_ground_heavy", volume: 0.8, pitch: 0.7 }]
+        lift: [{ sound: "block.beacon.ambient", volume: 1.0, pitch: 1.8 }, { sound: "entity.shulker.shoot", volume: 0.7, pitch: 0.6 }]
+        slam: [{ sound: "item.mace.smash_ground_heavy", volume: 0.9, pitch: 0.9 }]
+      skills:
+        - { name: "중압", when: "공격 적중 시", needs: slow, stats: ["이동 속도|-<slow>%", "점프력|-<jump-cut>%", "지속 시간|<duration>초"] }
+        - { name: "인력", when: "<pull-every>번째 공격마다", needs: pull-damage, stats: ["고정 피해|<pull-damage>", "끌어당김|주변 <pull-radius>블록의 적을 맞은 적 쪽으로", "재사용 대기|<pull-wait>초"] }
+        - { name: "중력장", when: "전투 중 <field-every>초마다", needs: field-damage, stats: ["끌어당김|<field-time>초 동안 주변 <field-radius>블록", "고정 피해|끝날 때 <field-damage>"] }
+        - { name: "정신집중 - 추락", when: "<slam-charge>초 웅크리기", needs: slam-damage, stats: ["효과|주변 <slam-radius>블록의 적을 띄웠다가 내리꽂음", "고정 피해|<slam-damage>", "재사용 대기|<slam-every>초"] }
+      levels:
+        rare: { duration: 2, slow: 25, jump-cut: 30 }
+        epic: { duration: 2.5, slow: 30, jump-cut: 40, pull-every: 5, pull-wait: 3.5, pull-damage: 1.5, pull-radius: 4, pull-power: 0.6 }
+        legendary: { duration: 3, slow: 35, jump-cut: 50, pull-wait: 3, pull-damage: 2, field-every: 12, field-time: 2, field-radius: 4, field-power: 0.18, field-damage: 5 }
+        # slam-lift: 공중 부양의 세기
+        mythic: { duration: 4, slow: 40, jump-cut: 60, pull-every: 4, pull-wait: 2.5, pull-damage: 2.5, field-every: 10, field-radius: 5, field-damage: 6, slam-charge: 1, slam-radius: 6, slam-time: 1, slam-lift: 4, slam-damage: 7, slam-every: 16 }
+    # 갑옷 룬. 수치는 한 부위 기준
+    soul:
+      name: "영혼"
+      material: SOUL_LANTERN
+      kind: armor
+      particle: soul
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 1.3 }, { sound: "particle.soul_escape", volume: 1.0, pitch: 1.0 }]
+        gather: [{ sound: "particle.soul_escape", volume: 0.8, pitch: 1.3 }]
+        burst: [{ sound: "entity.vex.charge", volume: 0.8, pitch: 0.7 }, { sound: "item.mace.smash_ground", volume: 0.6, pitch: 1.3 }]
+        revive: [{ sound: "item.totem.use", volume: 0.8, pitch: 0.7 }]
+      skills:
+        - { name: "영혼 수집", when: "적에게 맞으면 영혼 1개", needs: souls, stats: ["영혼 하나마다 받는 피해|-<soul-reduce>% (4부위 -<soul-reduce*4>%)", "영혼|최대 <souls>개, <soul-keep>초 유지"] }
+        - { name: "수확", when: "적을 처치하면", needs: kill-heal, stats: ["체력 회복|<kill-heal> (4부위 <kill-heal*4>)", "추가 영혼|<kill-souls>개"] }
+        - { name: "영혼 폭발", when: "체력이 <burst-below>% 아래로 떨어지면", needs: burst-damage, stats: ["고정 피해|영혼마다 <burst-damage> (4부위 <burst-damage*4>)", "체력 회복|영혼마다 <burst-heal> (4부위 <burst-heal*4>)", "범위|주변 <burst-radius>블록", "재사용 대기|<burst-every>초"] }
+        - { name: "귀환", when: "죽을 피해를 받으면", needs: revive-heal, stats: ["효과|<revive-pieces>부위를 모두 새겼을 때 한 번 버팀", "체력|<revive-heal*4>로 살아남음", "재사용 대기|<revive-every>초"] }
+      levels:
+        # soul-every: 영혼을 다시 얻을 수 있는 시간. 아주 빠르게 맞아도 한꺼번에 쌓이지 않음
+        rare: { souls: 10, soul-keep: 15, soul-every: 0.5, soul-reduce: 0.3 }
+        epic: { soul-keep: 20, soul-reduce: 0.45, kill-heal: 0.75, kill-souls: 3 }
+        legendary: { soul-keep: 25, soul-reduce: 0.55, kill-heal: 1, kill-souls: 4, burst-below: 30, burst-damage: 0.1, burst-heal: 0.1, burst-radius: 5, burst-every: 30 }
+        # 토템을 들고 있으면 토템이 먼저 발동. revive-safe: 살아난 뒤 피해를 받지 않는 시간
+        mythic: { soul-keep: 30, soul-reduce: 0.6, kill-heal: 1.25, kill-souls: 5, burst-damage: 0.13, burst-heal: 0.13, revive-pieces: 4, revive-heal: 1.5, revive-safe: 1, revive-every: 600 }
+    # ---------- 에픽 속성. 에픽에서 시작해 창세까지 ----------
+    void:
+      name: "공허"
+      material: ECHO_SHARD
+      kind: weapon
+      particle: reverse_portal
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 0.7 }, { sound: "entity.enderman.teleport", volume: 0.25, pitch: 0.5 }]
+        sever: [{ sound: "item.trident.throw", volume: 1.0, pitch: 0.5 }, { sound: "entity.warden.sonic_boom", volume: 0.3, pitch: 1.6 }]
+        rift: [{ sound: "block.end_portal.spawn", volume: 0.3, pitch: 1.7 }]
+        blink: [{ sound: "entity.enderman.teleport", volume: 0.8, pitch: 0.6 }]
+        execute: [{ sound: "entity.warden.sonic_boom", volume: 0.6, pitch: 0.7 }]
+      skills:
+        - { name: "절단", when: "<sever-every>번째 공격마다", needs: sever-damage, stats: ["고정 피해|<sever-damage> (모든 적 관통)", "거리|<sever-range>블록", "재사용 대기|<sever-wait>초"] }
+        - { name: "균열", when: "절단이 처음 맞은 자리에", needs: rift-damage, stats: ["고정 피해|1초마다 <rift-damage>", "범위|<rift-radius>블록", "지속 시간|<rift-time>초"] }
+        - { name: "정신집중 - 공허 도약", when: "<blink-charge>초 웅크리기", needs: blink-distance, stats: ["이동|바라보는 곳으로 <blink-distance>~<blink-max>블록", "추가 효과|떠난 자리에 균열, <blink-ready>초 안의 다음 공격은 바로 절단", "재사용 대기|<blink-every>초"] }
+        - { name: "소멸", when: "절단에 맞은 뒤", needs: execute-below, stats: ["즉시 처치|체력이 <execute-below>% 이하인 적 (보스 제외)"] }
+      levels:
+        epic: { sever-every: 3, sever-wait: 3, sever-damage: 3, sever-range: 16, sever-speed: 1.5, sever-size: 3.4 }
+        legendary: { sever-damage: 4, sever-range: 20, sever-size: 3.6, rift-damage: 0.5, rift-radius: 2.5, rift-time: 3 }
+        # 거리 = blink-distance x (지금 이동 속도 / 기본 이동 속도). 최대 blink-max. 벽은 지나갈 수 없음
+        mythic: { sever-wait: 2.8, sever-damage: 5, sever-range: 24, sever-size: 3.8, rift-damage: 0.75, blink-charge: 0.8, blink-distance: 8, blink-max: 16, blink-every: 12, blink-ready: 3 }
+        # execute-max: 남은 체력이 이보다 많으면 처치하지 않음. 체력이 아주 많은 몹에게 지나치게 강해지는 것을 막음
+        genesis: { sever-every: 2, sever-wait: 2.5, sever-damage: 6, sever-range: 30, sever-size: 4.2, rift-damage: 1, rift-radius: 3, blink-every: 9, execute-below: 10, execute-max: 30 }
+    # 갑옷 룬. 수치는 한 부위 기준
+    creation:
+      name: "창조"
+      material: NETHER_STAR
+      kind: armor
+      particle: end_rod
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 1.4 }, { sound: "block.amethyst_block.resonate", volume: 0.8, pitch: 1.2 }]
+        shield: [{ sound: "block.beacon.power_select", volume: 0.5, pitch: 1.6 }]
+        forge: [{ sound: "block.amethyst_block.chime", volume: 0.8, pitch: 0.8 }]
+        blade: [{ sound: "item.trident.hit", volume: 0.6, pitch: 1.6 }]
+        remake: [{ sound: "block.beacon.activate", volume: 1.0, pitch: 1.4 }, { sound: "block.amethyst_block.resonate", volume: 1.0, pitch: 0.8 }]
+        realm: [{ sound: "block.end_portal.spawn", volume: 0.5, pitch: 1.3 }, { sound: "block.beacon.activate", volume: 1.0, pitch: 0.8 }]
+      skills:
+        - { name: "보호의 빛", when: "전투 중 <shield-every>초마다", needs: shield, stats: ["보호막|<shield> (4부위 <shield*4>)"] }
+        - { name: "창조의 검", when: "전투 중 <blade-every>초마다 하나씩 생김", needs: blade-damage, stats: ["고정 피해|맞을 때마다 검 하나가 때린 적에게 날아가 <blade-damage>", "최대|새긴 부위마다 1개"] }
+        - { name: "재창조", when: "체력이 <remake-below>% 아래로 떨어지면", needs: remake-heal, stats: ["체력 회복|<remake-heal> (4부위 <remake-heal*4>)", "추가 효과|해로운 효과 제거, 검을 모두 채움", "재사용 대기|<remake-every>초"] }
+        - { name: "정신집중 - 창세", when: "<realm-pieces>부위를 모두 새기고 <realm-charge>초 웅크리기", needs: realm-heal, stats: ["영역|주변 <realm-radius>블록, <realm-time>초", "나와 가문의 회복|1초마다 <realm-heal*4>", "나와 가문이 받는 피해|-<realm-reduce*4>%", "적의 이동 속도|-<realm-slow*4>%", "재사용 대기|<realm-every>초"] }
+      levels:
+        epic: { shield-every: 7, shield: 1.25, shield-time: 7 }
+        legendary: { shield: 1.35, blade-every: 4, blade-damage: 1.5 }
+        mythic: { shield-every: 6.5, shield: 1.5, blade-every: 3.5, blade-damage: 1.75, remake-below: 30, remake-heal: 1.5, remake-every: 60 }
+        genesis: { shield-every: 6, shield: 1.5, blade-every: 3, blade-damage: 1.75, remake-heal: 1.75, remake-every: 50, realm-pieces: 4, realm-charge: 2, realm-radius: 6, realm-time: 6, realm-heal: 0.25, realm-reduce: 5, realm-slow: 7.5, realm-every: 45 }
+    # ---------- 권능 속성. 에픽에서 시작해 창세까지 ----------
+    space:
+      name: "공간"
+      material: PRISMARINE_SHARD
+      kind: weapon
+      particle: reverse_portal
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 1.2 }, { sound: "block.end_portal_frame.fill", volume: 0.5, pitch: 1.6 }]
+        cut: [{ sound: "item.trident.throw", volume: 1.0, pitch: 0.6 }, { sound: "block.end_portal_frame.fill", volume: 1.0, pitch: 0.6 }]
+        burst: [{ sound: "block.glass.break", volume: 1.0, pitch: 0.5 }, { sound: "entity.warden.sonic_boom", volume: 0.35, pitch: 1.4 }]
+        gate: [{ sound: "block.end_portal.spawn", volume: 0.4, pitch: 1.6 }]
+        leap: [{ sound: "entity.enderman.teleport", volume: 0.9, pitch: 0.8 }]
+        raise: [{ sound: "item.mace.smash_ground_heavy", volume: 0.9, pitch: 0.6 }, { sound: "entity.illusioner.cast_spell", volume: 0.8, pitch: 0.6 }]
+        crush: [{ sound: "item.mace.smash_ground_heavy", volume: 1.0, pitch: 0.8 }, { sound: "block.glass.break", volume: 1.0, pitch: 0.6 }]
+      skills:
+        - { name: "공간절단", when: "<cut-every>번째 공격마다", needs: cut-damage, stats: ["참격|앞과 양옆으로 <cut-range>블록, 고정 피해 <cut-damage>", "폭발|<cut-delay>초 뒤 베인 자리마다 고정 피해 <cut-burst>", "재사용 대기|<cut-wait>초"] }
+        - { name: "공간 접기", when: "폭발하기 직전", needs: fold-power, stats: ["추가 효과|<fold-radius>블록 안의 적을 베인 자리로 끌어당김"] }
+        - { name: "정신집중 - 차원문", when: "<gate-charge>초 웅크리기", needs: gate-damage, stats: ["문|선 자리에 <gate-time>초 동안 열림. 다시 웅크리면 돌아감", "고정 피해|돌아갈 때 양쪽 <gate-radius>블록에 <gate-damage>", "재사용 대기|<gate-every>초"] }
+        - { name: "공간왜곡", when: "전투 중 <distort-every>초마다", needs: distort-damage, stats: ["가둠|주변 지형이 솟아 <distort-radius>블록 안의 적을 <distort-time>초", "고정 피해|무너질 때 <distort-damage>"] }
+      levels:
+        # cut-angle: 양옆으로 나가는 참격이 벌어지는 각도. cut-radius: 베인 자리에서 폭발이 닿는 거리
+        epic: { cut-every: 4, cut-wait: 4, cut-damage: 1.3, cut-range: 9, cut-speed: 1.2, cut-size: 4.2, cut-angle: 60, cut-delay: 2, cut-burst: 3.2, cut-radius: 2 }
+        legendary: { cut-damage: 1.8, cut-range: 11, cut-size: 4.6, cut-burst: 5.4, cut-radius: 2.2, fold-power: 0.7, fold-radius: 4 }
+        mythic: { cut-wait: 3.6, cut-damage: 2.3, cut-range: 13, cut-size: 5, cut-burst: 6.4, cut-radius: 2.4, fold-power: 0.8, fold-radius: 4.5, gate-charge: 0.8, gate-time: 8, gate-damage: 5, gate-radius: 3, gate-every: 14 }
+        # 솟아오르는 지형은 보이기만 하며 실제 블록은 바뀌지 않음
+        genesis: { cut-wait: 3.4, cut-damage: 2.6, cut-range: 15, cut-size: 5.4, cut-burst: 7.4, cut-radius: 2.6, fold-power: 0.9, fold-radius: 5, gate-damage: 6, gate-every: 12, distort-every: 14, distort-radius: 4, distort-time: 1.5, distort-damage: 7 }
+    destruction:
+      name: "파괴"
+      material: NETHERITE_SCRAP
+      kind: weapon
+      particle: lava
+      sounds:
+        slash: [{ sound: "item.mace.smash_air", volume: 0.6, pitch: 0.6 }, { sound: "item.firecharge.use", volume: 0.4, pitch: 0.6 }]
+        shatter: [{ sound: "item.mace.smash_ground", volume: 0.9, pitch: 0.7 }, { sound: "entity.zombie.break_wooden_door", volume: 0.4, pitch: 1.4 }]
+        wreck: [{ sound: "item.mace.smash_ground_heavy", volume: 1.0, pitch: 0.5 }, { sound: "entity.generic.explode", volume: 0.6, pitch: 0.7 }]
+        doom: [{ sound: "entity.wither.shoot", volume: 0.6, pitch: 0.5 }]
+        ruin: [{ sound: "entity.generic.explode", volume: 0.9, pitch: 0.6 }, { sound: "entity.warden.sonic_boom", volume: 0.5, pitch: 0.6 }]
+      skills:
+        - { name: "붕괴", when: "공격 적중 시", needs: shatter-percent, stats: ["쌓임|입힌 피해의 <shatter-percent>%", "고정 피해|<shatter-every>번째 공격마다 쌓인 피해가 터짐", "추가 효과|방패를 <shield-break>초 동안 쓰지 못함"] }
+        - { name: "파멸의 일격", when: "전투 중 <wreck-every>초마다", needs: wreck-damage, stats: ["고정 피해|<wreck-damage>", "범위|적이 있는 자리 <wreck-radius>블록", "추가 효과|보호막을 먼저 <wreck-strip> 부숨"] }
+        - { name: "정신집중 - 멸망의 구체", when: "<doom-charge>초 웅크리기", needs: doom-damage, stats: ["고정 피해|날아가 터지며 <doom-damage>", "범위|<doom-radius>블록", "재사용 대기|<doom-every>초"] }
+        - { name: "종말", when: "공격할 때", needs: end-damage, stats: ["피해|적이 잃은 체력에 비례해 최대 +<end-damage>%"] }
+      levels:
+        epic: { shatter-percent: 24, shatter-every: 5, shield-break: 3 }
+        legendary: { shatter-percent: 30, shield-break: 4, wreck-every: 10, wreck-damage: 4.5, wreck-radius: 3.5, wreck-strip: 4 }
+        mythic: { shatter-percent: 40, shield-break: 5, wreck-every: 9, wreck-damage: 6, wreck-radius: 4, wreck-strip: 6, doom-charge: 1.2, doom-damage: 6, doom-radius: 4, doom-range: 20, doom-speed: 0.6, doom-every: 14 }
+        genesis: { shatter-percent: 48, wreck-every: 8, wreck-damage: 7, wreck-radius: 4.5, wreck-strip: 8, doom-damage: 7, doom-radius: 5, doom-every: 12, end-damage: 20 }
+    war:
+      name: "전쟁"
+      material: BLAZE_ROD
+      kind: weapon
+      particle: crit
+      sounds:
+        slash: [{ sound: "entity.player.attack.sweep", volume: 0.8, pitch: 0.7 }, { sound: "item.trident.hit_ground", volume: 0.5, pitch: 0.8 }]
+        cry: [{ sound: "event.raid.horn", volume: 2.0, pitch: 1.2 }, { sound: "entity.ravager.roar", volume: 0.6, pitch: 1.2 }]
+        charge: [{ sound: "entity.ravager.roar", volume: 0.5, pitch: 1.6 }, { sound: "item.trident.riptide_1", volume: 0.7, pitch: 0.7 }]
+        impact: [{ sound: "item.mace.smash_ground", volume: 0.9, pitch: 0.9 }]
+        avatar: [{ sound: "item.totem.use", volume: 0.6, pitch: 0.6 }, { sound: "entity.ravager.roar", volume: 1.0, pitch: 0.7 }]
+      skills:
+        - { name: "전의", when: "전투가 <war-every>초 이어질 때마다", needs: war-damage, stats: ["쌓임마다 피해|+<war-damage>%", "최대|<war-stacks>번, 전투가 끝나면 사라짐"] }
+        - { name: "전장의 함성", when: "전투 중 <cry-every>초마다", needs: cry-heal, stats: ["나와 가문|체력 <cry-heal> 회복, 이동 속도 +<cry-speed>%", "적|주는 피해 -<cry-weaken>%", "범위와 시간|<cry-radius>블록, <cry-time>초"] }
+        - { name: "정신집중 - 돌격", when: "<charge-time>초 웅크리기", needs: charge-damage, stats: ["돌진|앞으로 돌진하며 부딪친 적에게", "고정 피해|<charge-damage>, 전의마다 +<charge-bonus>", "재사용 대기|<charge-every>초"] }
+        - { name: "전쟁의 화신", when: "전의가 다 쌓이면", needs: avatar-time, stats: ["피해|+<avatar-damage>%", "받는 피해|-<avatar-reduce>%", "지속 시간|<avatar-time>초", "재사용 대기|<avatar-every>초"] }
+      levels:
+        epic: { war-every: 1.8, war-stacks: 8, war-damage: 4.4 }
+        legendary: { war-every: 1.6, war-stacks: 10, war-damage: 5, cry-every: 12, cry-radius: 6, cry-heal: 3, cry-speed: 15, cry-weaken: 15, cry-time: 4 }
+        mythic: { war-every: 1.4, war-stacks: 11, war-damage: 6.5, cry-heal: 4, cry-speed: 20, cry-weaken: 18, charge-time: 0.6, charge-damage: 3, charge-bonus: 0.2, charge-power: 1.6, charge-every: 12 }
+        genesis: { war-every: 1.2, war-stacks: 12, war-damage: 7, cry-every: 11, cry-heal: 5, cry-weaken: 20, charge-damage: 3.6, charge-bonus: 0.25, charge-every: 10, avatar-time: 8, avatar-damage: 25, avatar-reduce: 20, avatar-every: 30 }
+    devour:
+      name: "포식"
+      material: PHANTOM_MEMBRANE
+      kind: weapon
+      particle: smoke
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 0.6 }, { sound: "entity.warden.heartbeat", volume: 0.8, pitch: 0.8 }]
+        feed: [{ sound: "entity.warden.tendril_clicks", volume: 1.0, pitch: 0.6 }, { sound: "entity.evoker_fangs.attack", volume: 0.5, pitch: 0.6 }]
+        drain: [{ sound: "entity.warden.heartbeat", volume: 0.5, pitch: 1.4 }]
+        maw: [{ sound: "entity.evoker_fangs.attack", volume: 1.0, pitch: 0.5 }, { sound: "entity.warden.roar", volume: 0.5, pitch: 1.2 }]
+      skills:
+        - { name: "검은 촉수", when: "전투 중 <feed-every>초마다", needs: feed-health, stats: ["촉수|주변 <feed-radius>블록의 적 최대 <feed-targets>명", "최대 체력 흡수|<feed-health>", "공격력 흡수|<feed-attack>%", "방어력 흡수|<feed-armor>", "중첩|적마다 최대 <feed-stacks>번, <feed-time>초 유지"] }
+        - { name: "뿌리내린 촉수", when: "촉수가 박힌 <drain-time>초 동안", needs: drain-damage, stats: ["고정 피해|1초마다 <drain-damage>", "체력 회복|촉수 하나에 1초마다 <drain-heal>"] }
+        - { name: "정신집중 - 심연의 아가리", when: "<maw-charge>초 웅크리기", needs: maw-damage, stats: ["고정 피해|주변 <maw-radius>블록의 적을 물어 <maw-damage>", "추가 효과|끌어당기고 능력치를 한 번 더 흡수", "재사용 대기|<maw-every>초"] }
+        - { name: "탐식", when: "빼앗은 힘이 있는 동안", needs: gorge-damage, stats: ["피해|빼앗은 최대 체력 1마다 +<gorge-damage>%"] }
+      levels:
+        # 빼앗긴 적은 최대 체력, 공격력, 방어력이 실제로 줄고 그만큼 내 것이 늘어남. 내가 가질 수 있는 양은 feast-stacks 번 치까지
+        # feed-floor: 적의 최대 체력은 이 비율(%) 아래로 줄지 않음
+        epic: { feed-every: 6, feed-radius: 6, feed-targets: 2, feed-health: 1.5, feed-attack: 3, feed-armor: 0.2, feed-stacks: 2, feast-stacks: 3, feed-time: 12, feed-floor: 50 }
+        legendary: { feed-every: 5, feed-targets: 3, feed-health: 1.7, feed-attack: 3.2, feed-armor: 0.22, feed-stacks: 3, feast-stacks: 4, feed-time: 13, drain-time: 2, drain-damage: 0.4, drain-heal: 0.3 }
+        mythic: { feed-every: 4.5, feed-radius: 7, feed-targets: 4, feed-health: 2, feed-attack: 3.8, feed-armor: 0.27, feed-stacks: 4, feast-stacks: 5, feed-time: 14, drain-damage: 0.5, drain-heal: 0.4, maw-charge: 1, maw-radius: 6, maw-damage: 4, maw-pull: 0.7, maw-every: 16 }
+        genesis: { feed-every: 4, feed-radius: 8, feed-targets: 5, feed-health: 2.5, feed-attack: 4.4, feed-armor: 0.32, feed-stacks: 5, feast-stacks: 6, feed-time: 15, drain-damage: 0.6, drain-heal: 0.5, maw-radius: 7, maw-damage: 5.5, maw-every: 14, gorge-damage: 0.8 }
+    time:
+      name: "시간"
+      material: CLOCK
+      kind: bow
+      particle: end_rod
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.4, pitch: 1.5 }, { sound: "block.note_block.hat", volume: 1.0, pitch: 1.6 }]
+        echo: [{ sound: "block.note_block.hat", volume: 1.0, pitch: 0.8 }, { sound: "item.trident.hit", volume: 0.4, pitch: 1.4 }]
+        stop: [{ sound: "block.bell.resonate", volume: 0.8, pitch: 1.6 }, { sound: "block.beacon.deactivate", volume: 0.7, pitch: 1.6 }]
+        rewind: [{ sound: "block.beacon.activate", volume: 0.8, pitch: 1.7 }, { sound: "entity.illusioner.mirror_move", volume: 0.8, pitch: 1.4 }]
+        zone: [{ sound: "block.bell.use", volume: 1.0, pitch: 0.5 }, { sound: "block.bell.resonate", volume: 1.0, pitch: 0.7 }]
+        flow: [{ sound: "block.bell.use", volume: 1.0, pitch: 1.2 }, { sound: "item.trident.thunder", volume: 0.25, pitch: 1.9 }]
+      skills:
+        - { name: "시간의 메아리", when: "끝까지 당긴 화살 적중 시", needs: echo-percent, stats: ["고정 피해|<echo-delay>초 뒤 입힌 피해의 <echo-percent>%가 되풀이됨"] }
+        - { name: "시간 정지", when: "<stop-every>번째 적중마다", needs: stop-time, stats: ["정지|적이 <stop-time>초 동안 아무것도 하지 못함", "재사용 대기|<stop-wait>초"] }
+        - { name: "정신집중 - 역행", when: "전투 중 <rewind-charge>초 웅크리기", needs: rewind-heal, stats: ["되돌림|<rewind-back>초 전에 있던 자리로", "체력|그때의 체력까지, 최대 <rewind-heal> 회복", "재사용 대기|<rewind-every>초"] }
+        - { name: "멈춘 세계", when: "전투 중 <zone-every>초마다", needs: zone-damage, stats: ["영역|적이 있는 자리 <zone-radius>블록, <zone-time>초", "적의 이동 속도|-<zone-slow>%", "적의 공격 속도|-<zone-attack>%", "고정 피해|시간이 다시 흐를 때 <zone-damage>"] }
+      levels:
+        epic: { echo-percent: 24, echo-delay: 1.5 }
+        legendary: { echo-percent: 30, stop-every: 6, stop-wait: 9, stop-time: 1 }
+        mythic: { echo-percent: 40, stop-time: 1.2, rewind-charge: 1, rewind-back: 4, rewind-heal: 8, rewind-every: 25 }
+        genesis: { echo-percent: 50, stop-every: 5, stop-wait: 8, stop-time: 1.4, rewind-heal: 10, rewind-every: 22, zone-every: 15, zone-radius: 5, zone-time: 4, zone-slow: 50, zone-attack: 20, zone-damage: 4 }
+    chaos:
+      name: "혼돈"
+      material: FERMENTED_SPIDER_EYE
+      kind: bow
+      particle: witch
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 1.0 }, { sound: "entity.illusioner.mirror_move", volume: 0.4, pitch: 1.8 }]
+        warp: [{ sound: "entity.illusioner.mirror_move", volume: 0.6, pitch: 1.4 }]
+        charm: [{ sound: "entity.illusioner.prepare_blindness", volume: 0.8, pitch: 1.5 }, { sound: "block.amethyst_block.resonate", volume: 1.0, pitch: 1.5 }]
+        swap: [{ sound: "entity.enderman.teleport", volume: 0.9, pitch: 1.4 }, { sound: "entity.illusioner.cast_spell", volume: 0.8, pitch: 1.3 }]
+        world: [{ sound: "entity.illusioner.cast_spell", volume: 1.0, pitch: 0.5 }, { sound: "block.portal.trigger", volume: 0.4, pitch: 1.8 }]
+      skills:
+        - { name: "뒤틀림", when: "끝까지 당긴 화살 적중 시", needs: warp-damage, stats: ["고정 피해|<warp-damage>", "무작위로 하나|이동 속도 -<warp-slow>%, 주는 피해 -<warp-weaken>%, 시선이 돌아감, 튕겨 나감", "지속 시간|<warp-time>초"] }
+        - { name: "매혹", when: "<charm-every>번째 적중마다", needs: charm-time, stats: ["매혹|<charm-time>초 동안 나에게 끌려오고 나를 해치지 못함", "몬스터|<charm-mob>초 동안 자기편을 공격", "재사용 대기|<charm-wait>초"] }
+        - { name: "정신집중 - 현실 조작", when: "적을 바라보고 <swap-charge>초 웅크리기", needs: swap-damage, stats: ["뒤바꿈|<swap-range>블록 안의 적과 자리를 바꿈", "고정 피해|<swap-damage>, 뒤틀림도 걸림", "재사용 대기|<swap-every>초"] }
+        - { name: "혼돈의 세계", when: "전투 중 <world-every>초마다", needs: world-damage, stats: ["영역|적이 있는 자리 <world-radius>블록, <world-time>초", "고정 피해|1초마다 <world-damage>", "추가 효과|1초마다 다른 뒤틀림이 걸림"] }
+      levels:
+        epic: { warp-damage: 0.7, warp-slow: 30, warp-weaken: 15, warp-turn: 70, warp-push: 0.5, warp-time: 2 }
+        legendary: { warp-damage: 1.1, warp-slow: 35, warp-weaken: 18, charm-every: 6, charm-wait: 9, charm-time: 1.2, charm-pull: 0.16, charm-mob: 5 }
+        mythic: { warp-damage: 1.5, warp-slow: 40, warp-weaken: 20, charm-wait: 8.5, charm-time: 1.5, charm-mob: 7, swap-charge: 1, swap-range: 24, swap-damage: 4, swap-every: 12 }
+        genesis: { warp-damage: 2, warp-slow: 45, warp-weaken: 22, charm-every: 5, charm-wait: 8, charm-time: 1.8, charm-mob: 10, swap-range: 30, swap-damage: 5, swap-every: 10, world-every: 15, world-radius: 5, world-time: 4, world-damage: 1.5 }
+    fate:
+      name: "운명"
+      material: RABBIT_FOOT
+      kind: bow
+      particle: enchant
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.4, pitch: 1.4 }, { sound: "block.enchantment_table.use", volume: 0.4, pitch: 1.6 }]
+        crit: [{ sound: "entity.player.attack.crit", volume: 1.0, pitch: 1.3 }, { sound: "entity.experience_orb.pickup", volume: 0.5, pitch: 1.5 }]
+        miss: [{ sound: "entity.player.attack.nodamage", volume: 0.8, pitch: 1.4 }]
+        dice: [{ sound: "block.bone_block.hit", volume: 1.0, pitch: 1.4 }, { sound: "block.note_block.pling", volume: 0.8, pitch: 1.2 }]
+        win: [{ sound: "ui.toast.challenge_complete", volume: 0.5, pitch: 1.6 }]
+        lose: [{ sound: "block.note_block.bass", volume: 0.9, pitch: 0.7 }]
+        refuse: [{ sound: "item.totem.use", volume: 0.7, pitch: 1.4 }]
+      skills:
+        - { name: "운명의 화살", when: "끝까지 당긴 화살 적중 시", needs: crit-chance, stats: ["대성공|<crit-chance>% 확률로 입힌 피해의 <crit-damage>%를 고정 피해로 더함", "불운|적의 공격이 <miss-time>초 동안 <miss>% 확률로 빗나감"] }
+        - { name: "운명의 주사위", when: "<dice-every>번째 적중마다", needs: dice-damage, stats: ["고정 피해|나온 눈(1~6)마다 <dice-damage>", "6이 나올 때|주변 <dice-radius>블록의 적도 함께 맞음"] }
+        - { name: "정신집중 - 운명의 저울", when: "적을 바라보고 <scale-charge>초 웅크리기", needs: scale-win, stats: ["성공|<scale-chance>% 확률로 고정 피해 <scale-win>, 체력 <scale-heal> 회복", "실패|고정 피해 <scale-lose>", "거리|<scale-range>블록", "재사용 대기|<scale-every>초"] }
+        - { name: "운명 거부", when: "활을 든 채 죽을 피해를 받으면", needs: refuse-chance, stats: ["효과|<refuse-chance>% 확률로 그 피해가 없던 일이 됨", "재사용 대기|<refuse-every>초"] }
+      levels:
+        epic: { crit-chance: 25, crit-damage: 70, miss: 7, miss-time: 4 }
+        legendary: { crit-chance: 28, crit-damage: 85, miss: 10, dice-every: 5, dice-damage: 0.55, dice-radius: 4 }
+        mythic: { crit-chance: 32, crit-damage: 100, miss: 14, miss-time: 5, dice-every: 4, dice-damage: 0.75, scale-charge: 1, scale-range: 24, scale-chance: 60, scale-win: 7, scale-lose: 2.5, scale-heal: 3, scale-every: 14 }
+        genesis: { crit-chance: 38, crit-damage: 115, miss: 18, dice-damage: 0.95, scale-chance: 70, scale-win: 8, scale-lose: 3, scale-heal: 4, scale-every: 12, refuse-chance: 50, refuse-every: 120 }
+    # 갑옷 룬. 수치는 한 부위 기준
+    order:
+      name: "질서"
+      material: QUARTZ
+      kind: armor
+      particle: end_rod
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.5, pitch: 1.6 }, { sound: "block.bell.use", volume: 0.4, pitch: 1.8 }]
+        judge: [{ sound: "block.bell.use", volume: 1.0, pitch: 0.7 }, { sound: "item.trident.thunder", volume: 0.25, pitch: 1.5 }]
+        cap: [{ sound: "item.shield.block", volume: 0.8, pitch: 1.4 }]
+        court: [{ sound: "block.beacon.activate", volume: 1.0, pitch: 0.7 }, { sound: "block.bell.resonate", volume: 1.0, pitch: 0.8 }]
+      skills:
+        - { name: "규율", when: "같은 적에게 거듭 맞으면", needs: law-reduce, stats: ["맞을 때마다 받는 피해|-<law-reduce>% (4부위 -<law-reduce*4>%)", "중첩|최대 <law-stacks>번, <law-time>초 유지"] }
+        - { name: "심판", when: "<judge-hits>번 맞을 때마다", needs: judge-damage, stats: ["고정 피해|때린 적에게 <judge-damage> (4부위 <judge-damage*4>)", "봉인|<seal>초 동안 적의 룬이 멈춤", "재사용 대기|<judge-wait>초"] }
+        - { name: "절대 법칙", when: "<cap-pieces>부위를 모두 새기면", needs: cap, stats: ["한 번에 받는 피해|최대 체력의 <cap>%까지"] }
+        - { name: "정신집중 - 질서의 법정", when: "<court-pieces>부위를 모두 새기고 <court-charge>초 웅크리기", needs: court-weaken, stats: ["영역|주변 <court-radius>블록, <court-time>초", "적|룬이 모두 멈추고 주는 피해 -<court-weaken*4>%", "재사용 대기|<court-every>초"] }
+      levels:
+        epic: { law-reduce: 1.1, law-stacks: 5, law-time: 4 }
+        legendary: { law-reduce: 1.25, law-time: 5, judge-hits: 8, judge-wait: 10, judge-damage: 0.5, seal: 1.5 }
+        mythic: { law-reduce: 1.45, law-time: 6, judge-damage: 0.7, seal: 2, cap-pieces: 4, cap: 18 }
+        genesis: { law-reduce: 1.5, judge-hits: 7, judge-damage: 0.85, seal: 2.2, court-pieces: 4, court-charge: 2, court-radius: 6, court-time: 6, court-weaken: 5, court-every: 45 }
+    life:
+      name: "생명"
+      material: GHAST_TEAR
+      kind: armor
+      particle: happy_villager
+      sounds:
+        slash: [{ sound: "item.trident.hit_ground", volume: 0.4, pitch: 1.6 }, { sound: "block.azalea_leaves.break", volume: 0.9, pitch: 0.8 }]
+        seed: [{ sound: "item.bone_meal.use", volume: 0.9, pitch: 1.2 }]
+        birth: [{ sound: "entity.allay.ambient_with_item", volume: 0.9, pitch: 1.3 }, { sound: "block.amethyst_block.chime", volume: 0.7, pitch: 1.5 }]
+        spirit: [{ sound: "entity.allay.item_thrown", volume: 0.6, pitch: 1.4 }]
+        erase: [{ sound: "entity.wither.hurt", volume: 0.5, pitch: 0.6 }, { sound: "block.azalea_leaves.break", volume: 1.0, pitch: 0.5 }]
+        tree: [{ sound: "block.beacon.activate", volume: 0.8, pitch: 1.2 }, { sound: "item.bone_meal.use", volume: 1.0, pitch: 0.7 }]
+      skills:
+        - { name: "생명 치유", when: "전투 중", needs: vital, stats: ["최대 체력|+<vital> (4부위 +<vital*4>)", "체력 회복|<seed-every>초마다 <seed-heal> (4부위 <seed-heal*4>)"] }
+        - { name: "생명 창조", when: "전투 중 <spirit-every>초마다", needs: spirit-damage, stats: ["정령|<spirit-time>초 동안 따라다니며 1초마다 공격", "고정 피해와 회복|<spirit-damage> (4부위 <spirit-damage*4>)"] }
+        - { name: "생명 삭제", when: "<erase-hits>번 맞을 때마다", needs: erase, stats: ["고정 피해|때린 적의 지금 체력의 <erase>% (4부위 <erase*4>%), 최대 <erase-max>", "재사용 대기|<erase-wait>초"] }
+        - { name: "정신집중 - 생명의 나무", when: "<tree-pieces>부위를 모두 새기고 <tree-charge>초 웅크리기", needs: tree-heal, stats: ["영역|주변 <tree-radius>블록, <tree-time>초", "나와 가문의 회복|1초마다 <tree-heal*4>", "적|1초마다 고정 피해 <tree-drain*4>, 회복량 -<tree-cut>%", "재사용 대기|<tree-every>초"] }
+      levels:
+        epic: { vital: 1, seed-every: 6, seed-heal: 0.75 }
+        legendary: { vital: 1.25, seed-heal: 0.9, spirit-every: 10, spirit-time: 6, spirit-damage: 0.08, spirit-range: 10 }
+        mythic: { vital: 1.5, seed-every: 5.5, seed-heal: 1.05, spirit-damage: 0.09, erase-hits: 8, erase-wait: 12, erase: 2, erase-max: 6 }
+        genesis: { vital: 1.75, seed-heal: 1.1, spirit-damage: 0.1, erase: 2.5, erase-max: 8, tree-pieces: 4, tree-charge: 2, tree-radius: 6, tree-time: 6, tree-heal: 0.3, tree-drain: 0.15, tree-cut: 50, tree-every: 45 }
   # ============================== 전투 ==============================
   combat:
     min-charge: 50                # 공격 게이지가 이만큼(%) 차야 룬이 발동. 빠르게 눌러 발동 횟수를 늘리는 것을 막음. 0: 제한 없음
     # 전투 중: 마지막으로 때리거나 맞은 뒤 combat-seconds 초까지. 전투가 끝나면 "전투 중 N초마다"의 시간과 "N번째 공격"의 횟수를 모두 지우고 멈춤
     combat-seconds: 5
     end-with-last-enemy: true     # true: 싸우던 상대가 모두 죽으면 시간이 남았어도 바로 전투가 끝남
+    # 활 룬은 이만큼(%) 당긴 화살에만 실림. 살짝 당겨 빠르게 쏘며 중첩을 쌓는 것을 막음. 쇠뇌는 언제나 실림. 0: 제한 없음
+    min-draw: 90
+    # "N번째 공격마다"를 셀 때 한 번의 공격을 몇 번으로 칠지. 느린 무기도 검과 비슷한 간격으로 발동하게 함. 적지 않은 무기는 1
+    #   반대로 +10강 검처럼 아주 빠른 무기는 기술마다의 재사용 대기(-wait)가 발동 횟수를 막아 줌
+    hit-weight: { spear: 1.5, axe: 1.5, trident: 1.5, mace: 2.5 }
     max-damage: 9                 # 룬이 한 번에 줄 수 있는 피해의 최대. 0: 제한 없음
     only-during-game: false       # true: 팀 게임 중에만 발동
     hit-mobs: true                # 범위 기술이 적대적인 몹도 맞힘. 동물과 주민은 맞히지 않음
-    hit-family: false             # true: 같은 가문도 맞음
-    # 전설부터 휘두르거나 쏠 때마다 나가는 속성 검격. 적을 맞히지 않아도 나가며 피해는 없음
-    #   bow: 활을 쏠 때도 나감. armor: 무기에 검격이 나갈 룬이 없으면 갑옷에 가장 많이 새긴 룬의 검격이 나감
+    # 같은 가문에게도 룬이 통하는지
+    #   direct  직접 때려 싸움이 붙은 상대에게만. 옆에 있던 가족은 범위 기술에 맞지 않음
+    #   none    통하지 않음     all  범위 기술까지 모두 맞음
+    family: direct
+    # 전설부터 무기를 휘두를 때마다 나가는 속성 검격. 적을 맞히지 않아도 나가며 피해는 없음
+    #   armor: 무기에 검격이 나갈 룬이 없으면 갑옷에 가장 많이 새긴 룬의 검격이 나감
     #   소리와 파티클은 elements 의 sounds.slash 와 particle. min-charge 는 공격 게이지(%)로, 빠르게 눌러도 이만큼 찬 뒤에만 나감
-    slash: { enabled: true, grades: [legendary, mythic, genesis], size: 3.4, min-charge: 50, bow: true, armor: true }
+    slash: { enabled: true, grades: [legendary, mythic, genesis], size: 3.4, min-charge: 50, armor: true }
+    # 활은 검격 대신 화살이 지나간 자리에 속성의 빛줄기가 남음. 나가는 등급은 slash 의 grades. max-ticks: 그리는 시간(20 = 1초)
+    trail: { enabled: true, width: 0.6, max-ticks: 60 }
+    # 룬에 걸린 상태를 머리 위에 아이콘으로 표시. 자기 것은 HUD에 보임 (config.yml 의 hud). 투명한 상대에게는 뜨지 않음
+    #   buffs: 이로운 상태도 표시. max: 한 번에 보이는 수. distance: 보이는 거리
+    overhead: { enabled: true, buffs: true, max: 6, size: 0.4, distance: 24 }
     # 리소스팩으로 그린 검기와 방패 같은 그림. 적용하지 않은 사람에게는 바닐라 파티클만 보임
     effects: { enabled: true, view-distance: 40, frame-ticks: 1 }
 
@@ -274,13 +620,17 @@ runes:
     # 올라갈 등급마다
     #   chance   성공 확률(%). 실패하면 재료만 사라지고 룬은 그대로 남음
     #   costs    비용. 형식은 items.yml 의 costs 와 같음. 창에는 앞의 두 가지가 칸에 보임
+    #   costs-armor  그 종류(kinds)의 룬에만 쓰는 비용. 갑옷은 네 부위를 모두 올려야 하므로 한 부위의 비용이 무기의 3분의 1
+    # 마법 조각 하나는 마법 파편 9개. 성공할 때까지 드는 기댓값(파편으로 계산)은 등급마다 약 2배씩 늘어남
+    #   희귀 8 / 에픽 28 / 전설 80 / 신화 180 / 창세 380.   파편은 1시간에 약 40개 (items.yml 의 materials.hunting)
     refund-on-fail: 0             # 실패했을 때 비용을 돌려주는 비율(%)
     grades:
-      rare: { chance: 75, costs: [{ type: item, item: enchant-dust, amount: 10 }, { type: item, item: enhance-stone, amount: 6 }] }
-      epic: { chance: 50, costs: [{ type: item, item: enchant-dust, amount: 20 }, { type: item, item: enhance-stone, amount: 15 }] }
-      legendary: { chance: 30, costs: [{ type: item, item: enchant-dust, amount: 35 }, { type: item, item: enhance-stone, amount: 30 }] }
-      mythic: { chance: 15, costs: [{ type: item, item: enchant-dust, amount: 60 }, { type: item, item: enhance-stone, amount: 50 }] }
-    broadcast-grades: [legendary, mythic] # 이 등급으로 올리면 모두에게 알림. 비우면 알리지 않음
+      rare: { chance: 80, costs: [{ type: item, item: magic-shard, amount: 6 }], costs-armor: [{ type: item, item: magic-shard, amount: 2 }] }
+      epic: { chance: 60, costs: [{ type: item, item: magic-shard, amount: 8 }, { type: item, item: magic-piece, amount: 1 }], costs-armor: [{ type: item, item: magic-shard, amount: 6 }] }
+      legendary: { chance: 40, costs: [{ type: item, item: magic-shard, amount: 14 }, { type: item, item: magic-piece, amount: 2 }], costs-armor: [{ type: item, item: magic-shard, amount: 2 }, { type: item, item: magic-piece, amount: 1 }] }
+      mythic: { chance: 25, costs: [{ type: item, item: magic-shard, amount: 18 }, { type: item, item: magic-piece, amount: 3 }], costs-armor: [{ type: item, item: magic-shard, amount: 6 }, { type: item, item: magic-piece, amount: 1 }] }
+      genesis: { chance: 15, costs: [{ type: item, item: magic-shard, amount: 21 }, { type: item, item: magic-piece, amount: 4 }], costs-armor: [{ type: item, item: magic-shard, amount: 2 }, { type: item, item: magic-piece, amount: 2 }] }
+    broadcast-grades: [legendary, mythic, genesis] # 이 등급으로 올리면 모두에게 알림. 비우면 알리지 않음
     effect:                       # 강화할 때의 연출. 끄면 바로 결과가 나옴
       enabled: true
       charge-loops: 2             # 힘이 가운데로 모이는 그림 8장을 되풀이하는 횟수
@@ -311,8 +661,10 @@ runes:
   engrave:
     enabled: true
     allow-replace: true           # true: 이미 새긴 장비에 새로 새기면 예전 룬은 사라짐 | false: 새길 수 없음
-    # 장비의 설명 맨 아래에 적는 줄. 강화나 인챈트를 다시 해도 맨 아래에 남음. 한 줄에 <effects> 만 적으면 능력치가 들어감
-    lore: ["", "<rune-color>◈ <rune>", "<effects>"]
+    # 장비의 설명 맨 아래에 적는 줄. 강화나 인챈트를 다시 해도 맨 아래에 남음
+    #   <skills>  기술 이름만 한 줄에. 자세한 수치는 룬 각인 창에 장비를 올리면 보임
+    #   <effects> 능력치를 모두 적음 (한 줄에 이것만 적기). 설명이 길어짐
+    lore: ["", "<rune-color>◈ <rune>", "<dark_gray>  <#8b93a0><skills>"]
     group-names: { sword: "검", spear: "창", axe: "도끼", pickaxe: "곡괭이", shovel: "삽", hoe: "괭이", trident: "삼지창", mace: "철퇴", bow: "활", crossbow: "쇠뇌", helmet: "투구", chestplate: "흉갑", leggings: "레깅스", boots: "부츠", elytra: "겉날개", horse-armor: "말 갑옷", nautilus-armor: "앵무조개 갑옷" }
     menu:
       title: "룬 각인"

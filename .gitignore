@@ -34,5 +34,6 @@ out
 .gradle
 
 CHANGELOG.md
+CLAUDE.md
 
 *.hprof

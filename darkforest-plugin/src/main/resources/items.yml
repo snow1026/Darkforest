@@ -33,6 +33,27 @@ custom:
     glow: false
     match: [material, custom-model-data]
     texture: item/enhance_stone
+  # 룬 강화 재료 (runes.yml 의 upgrade). 파편 9개를 제작대에 넣으면 조각 1개
+  magic-shard:
+    material: AMETHYST_SHARD
+    name: "<#c9a2ff>마법 파편"
+    lore:
+      - "<gray>룬을 강화할 때 사용합니다."
+      - "<dark_gray>9개를 모으면 마법 조각이 됩니다."
+    custom-model-data: 1003
+    glow: false
+    match: [material, custom-model-data]
+    texture: item/magic_shard
+  magic-piece:
+    material: ECHO_SHARD
+    name: "<gradient:#ff9ae8:#8f7bff>마법 조각"
+    lore:
+      - "<gray>에픽부터의 룬 강화에 사용합니다."
+      - "<dark_gray>마법 파편 9개로 만들 수 있습니다."
+    custom-model-data: 1004
+    glow: true
+    match: [material, custom-model-data]
+    texture: item/magic_piece
   protect-stone:
     material: AMETHYST_SHARD
     name: "<#8fd0ff>보호석"
@@ -62,10 +83,11 @@ custom:
     glow: false
     match: [marker]
 
-# ============================== 강화석과 마법가루 얻기 ==============================
+# ============================== 강화 재료 얻기 ==============================
 # 기본값은 한 가지에 집중했을 때 1시간에 강화석 약 50개, 마법가루 약 65개를 얻도록 맞췄습니다.
 #   강화석   광산에서 1시간: 채굴로 약 30개 + 캔 철 원석 40개로 제작해 20개
 #   마법가루 낚시로 1시간: 낚시로 약 43개 + 청금석과 레드스톤 28개씩으로 제작해 21개
+#   마법 파편 사냥으로 1시간: 몹 200마리에 약 40개. 탐험하면 구조물 상자(world.yml 의 structure-loot)에서도 비슷하게 나옴
 # 얻은 재료는 게임 중이고 가문이 있으면 파일런의 선물보관함으로 들어갑니다. 제작과 분해로 얻은 것은 바로 인벤토리에 들어갑니다.
 # 기본으로 적혀 있는 항목은 줄을 지우면 기본값을 쓰므로, 없애려면 0 이나 enabled: false 로 바꾸세요.
 materials:
@@ -100,6 +122,18 @@ materials:
     drops:
       enchant-dust: { chance: 13, min: 1, max: 3 }   # 확률(%)과 개수
 
+  # 플레이어가 적대적인 몹을 잡았을 때
+  hunting:
+    enabled: true
+    only-during-game: false
+    allow-spawner: false          # true: 스포너에서 나온 몹도 떨어뜨림
+    drops:
+      # chance: 적어 두지 않은 모든 적대적인 몹의 확률(%). mobs: 몹마다의 확률
+      # hourly-limit: 한 사람이 1시간에 얻을 수 있는 개수. 몹 농장으로 끝없이 얻는 것을 막음. 0: 제한 없음
+      magic-shard: { chance: 10, min: 1, max: 3, hourly-limit: 60, mobs: { ENDERMAN: 5, SLIME: 3, MAGMA_CUBE: 3, SILVERFISH: 0, ENDERMITE: 0, ENDER_DRAGON: 0 } }
+      # 강한 몹은 조각을 바로 떨어뜨림
+      magic-piece: { chance: 0, min: 1, max: 2, hourly-limit: 8, mobs: { WARDEN: 100, WITHER: 100, ELDER_GUARDIAN: 100, RAVAGER: 20, EVOKER: 10, PIGLIN_BRUTE: 10 } }
+
   # 제작대 조합법. shape 는 1~3줄이고 빈칸은 공백입니다. 재료는 재질 이름, custom 의 ID, 또는 [재질, 재질] 처럼 아무거나 되는 목록입니다.
   crafting:
     enabled: true
@@ -122,6 +156,14 @@ materials:
           L: LAPIS_LAZULI
           R: REDSTONE
           B: BONE_MEAL
+
+      magic-piece:
+        enabled: true
+        result: magic-piece
+        amount: 1
+        shape: ["MMM", "MMM", "MMM"]
+        ingredients:
+          M: magic-shard
 
   # 장비 분해. 숫돌을 누르면 열리는 창에서 장비를 골라 분해합니다.
   dismantle:
@@ -159,6 +201,21 @@ materials:
       NETHERITE_AXE: 6
       NETHERITE_SHOVEL: 4
       NETHERITE_HOE: 5
+    # 장비에 새기지 않은 룬도 분해할 수 있음. 등급마다 나오는 재료. 그 등급까지 올리는 데 드는 양의 기댓값보다 항상 적음
+    runes:
+      enabled: true
+      common: { item: magic-shard, amount: 2 }
+      rare: { item: magic-shard, amount: 5 }
+      epic: { item: magic-piece, amount: 2 }
+      legendary: { item: magic-piece, amount: 5 }
+      mythic: { item: magic-piece, amount: 12 }
+      genesis: { item: magic-piece, amount: 28 }
+      armor:                      # 갑옷 룬은 강화 비용이 적은 만큼 덜 나옴. 다른 종류도 이렇게 따로 정할 수 있음 (weapon, bow)
+        rare: { item: magic-shard, amount: 3 }
+        epic: { item: magic-shard, amount: 8 }
+        legendary: { item: magic-piece, amount: 2 }
+        mythic: { item: magic-piece, amount: 5 }
+        genesis: { item: magic-piece, amount: 12 }
     sounds:                       # sound: none 이면 소리 없음
       select: { sound: "item.armor.equip_iron", volume: 1.0, pitch: 1.1 }
       success: { sound: "block.grindstone.use", volume: 1.0, pitch: 1.0 }
@@ -179,7 +236,7 @@ materials:
         material: PAPER
         texture: item/button_info
         name: "<#ffd86b>분해 안내"
-        lore: ["<gray>1. 아래 인벤토리에서 장비를 클릭합니다.", "<gray>2. 나올 개수를 확인합니다.", "<gray>3. 숫돌 버튼을 누르면 분해합니다.", "", "<gray>철과 다이아몬드, 네더라이트 장비를 분해할 수 있습니다.", "<red>분해한 장비는 되돌릴 수 없습니다."]
+        lore: ["<gray>1. 아래 인벤토리에서 장비를 클릭합니다.", "<gray>2. 나올 개수를 확인합니다.", "<gray>3. 숫돌 버튼을 누르면 분해합니다.", "", "<gray>철과 다이아몬드, 네더라이트 장비는 강화석이,", "<gray>룬은 마법 파편과 마법 조각이 됩니다.", "<red>분해한 장비는 되돌릴 수 없습니다."]
       button:
         slot: 31
         empty: { material: GRINDSTONE, texture: item/button_dismantle_off, name: "<gray>장비를 먼저 선택하세요" }
@@ -188,6 +245,7 @@ materials:
   # 값은 문자열(채팅)이거나 chat, actionbar, title, subtitle, sound 항목을 가질 수 있습니다.
   messages:
     mined: { actionbar: "<item> <white>+<amount>", sound: "entity.experience_orb.pickup" }
+    hunted: { actionbar: "<item> <white>+<amount>", sound: "entity.experience_orb.pickup" }
     fished: { actionbar: "<item> <white>+<amount>", sound: "entity.experience_orb.pickup" }
     dismantled: "<green>분해했습니다. <item> <gray>→ <result> <white><amount>개"
     not-dismantlable: "<red>분해할 수 없는 아이템입니다."
